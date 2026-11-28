@@ -75,6 +75,7 @@ Medaljet e aftësive: PR #36; vlerësimet demo që arrijnë medalje me një tent
 - **Zgjedhja e kompanisë** te lista e vlerësimeve tregon fillimin e ID-së dhe rolin, e shënuar si e papërfunduar, derisa kompanitë të kenë emra (Milestone 8).
 - **Fshirja e llogarisë dhe eksporti i të dhënave (GDPR):** sot fshihet vetëm profili i kandidatit; është te Milestone 16 në STATUS.md.
 - **Mesazhi "Nuk ka lidhje" në telefon:** riprovoje tani që degët për offline janë në `main`.
+- **Kompani pa pronar pas fshirjes së llogarisë:** kur fshihet llogaria e pronarit të fundit aktiv, kompania mbetet pa pronar (regjistrohet si `company.owner_missing` në audit). Më vonë: ngrit automatikisht administratorin aktiv më të vjetër; nëse nuk ka, mjeti i administratorit në M15.
 - **Gjenerimi në pjesë ose me streaming:** për vlerësime të mëdha, gjenero pyetjet në grupe (p.sh. 4 për thirrje) ose me streaming, që asnjë thirrje të mos i afrohet kufirit të kohës. Grupet duhen bashkuar dhe kontrolluar së bashku (pa pyetje të përsëritura, peshat e rubrikës).
 - **Test ndoshta i paqëndrueshëm:** testet e `@skillprove/api-client` dështuan një herë lokalisht më 2026-11-25 dhe kaluan kur u rinisën. Hetoje nëse ndodh përsëri.
 

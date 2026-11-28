@@ -80,3 +80,29 @@ export const myCompanySchema = z.object({
 });
 export const myCompanyListSchema = z.object({ items: z.array(myCompanySchema) });
 export type MyCompany = z.infer<typeof myCompanySchema>;
+
+// ---------------------------------------------------------------------------
+// Team members
+// ---------------------------------------------------------------------------
+
+/** A role change and/or suspending or reactivating a member. Removing is DELETE, not a status here. */
+export const memberUpdateSchema = z
+  .object({
+    role: z.enum(COMPANY_ROLES, msg("invalidChoice")).optional(),
+    status: z.enum(["ACTIVE", "SUSPENDED"], msg("invalidChoice")).optional(),
+  })
+  .refine((value) => value.role !== undefined || value.status !== undefined, { message: msg("required"), path: ["role"] });
+export type MemberUpdateInput = z.infer<typeof memberUpdateSchema>;
+
+export const companyMemberSchema = z.object({
+  id: z.uuid(),
+  userId: z.uuid(),
+  email: z.string().nullable(),
+  role: z.enum(COMPANY_ROLES),
+  status: z.enum(["ACTIVE", "SUSPENDED"]),
+  /** True for the signed-in user's own row, which cannot be changed. */
+  isYou: z.boolean(),
+  createdAt: z.iso.datetime(),
+});
+export const companyMemberListSchema = z.object({ items: z.array(companyMemberSchema) });
+export type CompanyMember = z.infer<typeof companyMemberSchema>;

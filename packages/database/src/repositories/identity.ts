@@ -91,18 +91,28 @@ export async function anonymizeIdentity(client: PrismaClient, authSubject: strin
       data: { status: "DELETED", deletedAt: now },
     });
 
+    // Anonymized before the memberships go, so the last-owner trigger lets them go: deleting an
+    // account is never blocked. A company whose only active owner this was is left without one
+    // until a platform administrator assigns another; it is recorded below so it can be found.
+    const anonymized = await tx.user.update({
+      where: { id: userId },
+      data: { status: "ANONYMIZED", anonymizedAt: now, email: null, authSubject: null },
+    });
+
+    const ownerships = await tx.companyMember.findMany({ where: { userId, role: "OWNER", status: "ACTIVE" }, select: { companyId: true } });
     await tx.companyMember.updateMany({
       where: { userId, status: { not: "REMOVED" } },
       data: { status: "REMOVED", removedAt: now },
     });
+    for (const { companyId } of ownerships) {
+      const ownersLeft = await tx.companyMember.count({ where: { companyId, role: "OWNER", status: "ACTIVE" } });
+      if (ownersLeft === 0) {
+        await tx.auditLog.create({ data: { action: "company.owner_missing", actorType: "SYSTEM", companyId, targetType: "company", targetId: companyId } });
+      }
+    }
     await tx.platformAdmin.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: now },
-    });
-
-    const anonymized = await tx.user.update({
-      where: { id: userId },
-      data: { status: "ANONYMIZED", anonymizedAt: now, email: null, authSubject: null },
     });
     await tx.auditLog.create({
       data: {

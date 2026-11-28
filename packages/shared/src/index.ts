@@ -27,6 +27,8 @@ export const API_ERROR_CODES = [
   "RETRIES_EXHAUSTED",
   /** The action needs a verified email (creating a company). Clients ask the user to verify it. */
   "EMAIL_UNVERIFIED",
+  /** The change would leave a company without an active owner. Clients ask to make someone else an owner first. */
+  "LAST_OWNER",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];

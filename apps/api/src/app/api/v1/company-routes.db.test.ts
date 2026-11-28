@@ -1,9 +1,11 @@
 import { createSign, generateKeyPairSync, randomUUID } from "node:crypto";
 import { createPrismaClient, type PrismaClient } from "@skillprove/database";
 import { COMPANY_LIMITS } from "@skillprove/shared";
-import { companySchema, myCompanyListSchema } from "@skillprove/validation";
+import { companyMemberListSchema, companyMemberSchema, companySchema, myCompanyListSchema } from "@skillprove/validation";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { resetClerkForTests } from "../../../lib/auth/clerk";
+import { DELETE as removeMemberRoute, PUT as putMemberRoute } from "./companies/[companyId]/members/[memberId]/route";
+import { GET as listMembersRoute } from "./companies/[companyId]/members/route";
 import { GET as getCompanyRoute, PUT as putCompanyRoute } from "./companies/[companyId]/route";
 import { POST as postCompanyRoute } from "./companies/route";
 import { GET as myCompaniesRoute } from "./me/companies/route";
@@ -162,5 +164,54 @@ describe.skipIf(!isLocal)("company API routes", () => {
     });
     expect(response.status).toBe(409);
     expect(response.body.error?.fields).toEqual({ slug: "duplicate" });
+  });
+  describe("members", () => {
+    async function teamWith(role: "ADMIN" | "RECRUITER" | "VIEWER") {
+      const { owner, company } = await createdCompany();
+      const member = await signedInUser();
+      const row = await db().companyMember.create({ data: { companyId: company.id, userId: member.user.id, role } });
+      return { owner, company, member, memberId: row.id };
+    }
+
+    it("lists the team for members only, marking the caller's own row", async () => {
+      const { owner, company, member } = await teamWith("VIEWER");
+      const params = { companyId: company.id };
+      const list = companyMemberListSchema.parse((await call(listMembersRoute, { token: member.token, params })).body.data);
+      expect(list.items.map((m) => [m.role, m.isYou])).toEqual([["OWNER", false], ["VIEWER", true]]);
+      expect(list.items[0]?.email).toBe(owner.user.email);
+      const outsider = await signedInUser();
+      expect((await call(listMembersRoute, { token: outsider.token, params })).status).toBe(403);
+    });
+
+    it("lets owners and admins change roles, not recruiters, and never one's own", async () => {
+      const { owner, company, member, memberId } = await teamWith("RECRUITER");
+      const params = { companyId: company.id, memberId };
+      expect((await call(putMemberRoute, { token: member.token, method: "PUT", params, body: { role: "VIEWER" } })).status).toBe(403);
+      const changed = await call(putMemberRoute, { token: owner.token, method: "PUT", params, body: { role: "VIEWER" } });
+      expect(changed.status).toBe(200);
+      expect(companyMemberSchema.parse(changed.body.data)).toMatchObject({ role: "VIEWER", isYou: false });
+
+      const own = (await db().companyMember.findFirstOrThrow({ where: { companyId: company.id, userId: owner.user.id } })).id;
+      expect((await call(putMemberRoute, { token: owner.token, method: "PUT", params: { companyId: company.id, memberId: own }, body: { role: "ADMIN" } })).status).toBe(403);
+    });
+
+    it("refuses an admin making an owner, validates the body and treats a bad member ID as not found", async () => {
+      const { company, member, memberId } = await teamWith("ADMIN");
+      const target = await signedInUser();
+      const targetId = (await db().companyMember.create({ data: { companyId: company.id, userId: target.user.id, role: "VIEWER" } })).id;
+      expect((await call(putMemberRoute, { token: member.token, method: "PUT", params: { companyId: company.id, memberId: targetId }, body: { role: "OWNER" } })).status).toBe(403);
+      expect((await call(putMemberRoute, { token: member.token, method: "PUT", params: { companyId: company.id, memberId: targetId }, body: {} })).status).toBe(400);
+      expect((await call(putMemberRoute, { token: member.token, method: "PUT", params: { companyId: company.id, memberId: "x" }, body: { role: "VIEWER" } })).status).toBe(404);
+      expect(memberId).toBeTruthy();
+    });
+
+    it("removes a member, who then no longer appears or has access", async () => {
+      const { owner, company, member, memberId } = await teamWith("VIEWER");
+      const params = { companyId: company.id, memberId };
+      expect((await call(removeMemberRoute, { token: owner.token, method: "DELETE", params })).status).toBe(200);
+      const list = companyMemberListSchema.parse((await call(listMembersRoute, { token: owner.token, params: { companyId: company.id } })).body.data);
+      expect(list.items.map((m) => m.role)).toEqual(["OWNER"]);
+      expect((await call(getCompanyRoute, { token: member.token, params: { companyId: company.id } })).status).toBe(403);
+    });
   });
 });
