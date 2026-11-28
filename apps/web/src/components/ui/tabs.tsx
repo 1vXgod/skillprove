@@ -24,6 +24,21 @@ interface TabsProps {
  * The WAI-ARIA tabs pattern with automatic activation: only the selected tab is in the tab
  * order, arrow keys, Home and End move between tabs, and each panel is labelled by its tab.
  */
+/**
+ * Shared by every tab bar (these tabs and the Profile link tabs). The row scrolls sideways only
+ * when the tabs really overflow, with no visible scrollbar and never vertically. The baseline is an
+ * inset shadow and the underline sits inside each tab, so nothing pokes out of the row and makes it
+ * scroll; the focus ring is drawn inside the tab, so the row's overflow cannot clip it.
+ */
+export const TAB_ROW = "scrollbar-none flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-border)]";
+
+export function tabItemClasses(selected: boolean) {
+  return cn(
+    "inline-flex h-10 shrink-0 items-center gap-2 border-b-2 px-3 type-label transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+    selected ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+  );
+}
+
 export function Tabs({ items, label, value, defaultValue, onValueChange, className }: TabsProps) {
   const [internal, setInternal] = useState(defaultValue ?? items[0]?.value ?? "");
   const selected = value ?? internal;
@@ -50,7 +65,7 @@ export function Tabs({ items, label, value, defaultValue, onValueChange, classNa
 
   return (
     <div className={cn("flex flex-col gap-4", className)}>
-      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex gap-1 overflow-x-auto border-b border-border">
+      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className={TAB_ROW}>
         {items.map((item, index) => {
           const isSelected = item.value === selected;
           return (
@@ -66,10 +81,7 @@ export function Tabs({ items, label, value, defaultValue, onValueChange, classNa
               aria-controls={`${id}-panel-${item.value}`}
               tabIndex={isSelected ? 0 : -1}
               onClick={() => select(item.value)}
-              className={cn(
-                "-mb-px inline-flex h-10 shrink-0 items-center gap-2 border-b-2 px-3 type-label transition-colors duration-150",
-                isSelected ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
+              className={tabItemClasses(isSelected)}
             >
               {item.icon && <span aria-hidden="true">{item.icon}</span>}
               {item.label}
