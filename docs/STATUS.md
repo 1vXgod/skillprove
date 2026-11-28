@@ -27,11 +27,11 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | 1. Company creates an assessment | ✅ Built and tested in CI #6 (web wizard, editor, AI generation with a mock provider, publish). There is no way for a company to sign up yet (Milestone 8), so this only works for companies created directly in the database |
 | 2. Company invites a candidate | ❌ No assessment invitations. `CompanyInvitation` is for company team members, not candidates |
 | 3. Candidate takes the assessment | ✅ Milestone 7 slices 5–8, 13–14 and 17–18: published, fully objective `PUBLIC` assessments can be browsed and taken on mobile and web, with a server-side time limit. Assessments with short-answer, scenario or practical questions cannot be taken yet; their authors see a notice saying so (slice 20) |
-| 4. Evaluation | ✅ Automatic only, for multiple choice, true/false and multiple select (slices 1–2, 9–10). AI-assisted evaluation with human review is Milestone 12 |
+| 4. Evaluation | ✅ Automatic only, for multiple choice, true/false and multiple select (slices 1–2, 9–10). AI-assisted evaluation with human review is Milestone 13 |
 | 5. Verified score appears in the Skill Passport | ✅ Scoring writes verified scores through `recordVerifiedSkillScore`; the result screens and Skill Passport show them with a level and, from confidence 50, a medal. Checked on an iPhone and on the web |
 | 6. Company reviews and compares | ❌ No company access to attempts, results or candidates |
 
-**The loop does not work end to end yet.** Steps 1 and 3–5 work (step 1 only for companies created directly in the database); steps 2 and 6 need Milestones 8–10.
+**The loop does not work end to end yet.** Steps 1 and 3–5 work (step 1 only for companies created directly in the database); steps 2 and 6 need Milestone 10 (applicants) and Milestone 12 (invitations).
 
 ## Status by vision section
 
@@ -264,28 +264,93 @@ These are rules, not features. Current gaps against them: principle 3 (the candi
 
 ## Roadmap
 
-M1–M7 stay as they are. M8 onward is reordered by dependency, core loop first. Names and order are proposals until the team agrees.
+M1–M7 stay as they are. M8 onward was reordered on 2026-11-28 for job posts with a fit score and a mobile-first app (see [the plan](#plan-jobs-fit-score-and-a-mobile-first-app-decided-2026-11-28)): jobs and applications come before assessment invitations, and push notifications move earlier. Old numbers: invitations were M9, company results M10, discovery M11, AI evaluation M12, notifications M13.
 
 | # | Milestone | Unblocks | Status |
 |---|---|---|---|
 | 1–6 | Foundations, database, auth, profiles and Skill Passport, design system and i18n, assessment creation | | Built. Database, route and browser tests passed in CI #6 |
-| 7 | Candidates take assessments; **automatic** scoring of objective questions; verified scores | Loop steps 3–5 | ✅ Done (slices 1–21). Open-ended questions wait for Milestone 12 |
-| 8 | Company onboarding: create a company, profile, owner membership, team invitations | Loop step 1 for real companies | Not started |
-| 9 | Assessment invitations: invite a candidate, accept/decline, deadlines, optional company passing score, in-app notifications | Loop step 2 | Not started |
-| 10 | Company results: attempts and results through candidate privacy, evaluation reports, comparison | Loop step 6 | Not started |
-| 11 | Candidate discovery: search and filters, saved candidates, company dashboard | Vision §5 | Not started |
-| 12 | AI-assisted evaluation with human review, for short-answer, scenario and practical questions | Vision §6 AI evaluation | Not started |
-| 13 | Notifications: Expo push and email | Vision §7 | Not started |
+| 7 | Candidates take assessments; **automatic** scoring of objective questions; verified scores | Loop steps 3–5 | ✅ Done (slices 1–21). Open-ended questions wait for Milestone 13 (AI evaluation) |
+| — | **Before M9:** expand the skill catalogue (35 skills today: more technology, design, marketing, languages and soft skills in `skill-taxonomy-data.ts`), so jobs can state their requirements | Jobs and fit | Not started |
+| 8 | Company onboarding: create a company, profile, owner membership, team invitations. Unverified companies can draft jobs; publishing needs verification | Loop step 1 for real companies; jobs | Not started |
+| 9 | **Jobs and fit:** job posts (web editor), the candidate jobs feed and job detail (mobile first), fit `fit-v1` shown to the candidate (live), **company follow** (candidates follow companies; the feed shows their new jobs and assessments; companies see a follower count only) | Mobile-first jobs | Not started |
+| 10 | **Applications:** one-tap apply with a dated fit snapshot, the candidate's applications, the company applicants table through `getCandidateView`, status changes, in-app notifications | Loop step 6 for applicants | Not started |
+| 11 | **Mobile-first platform:** Expo push (opt-in, at most one a day, new jobs only at fit ≥ 70), device registration, a sending job (the queue part of M16 moves here), the "what to do next" Home, the new tabs (Home, Jobs, Skills, Profile), company authoring read-only on mobile, a shareable Skill Passport link and QR (verified skills only, revocable) | Vision §7 push | Not started |
+| 12 | **Discovery and invitations:** discoverable candidates ranked by fit per job, **saved candidates** (private to the company; the candidate is not notified), assessment invitations (accept/decline, deadlines, optional passing score), company results for invited candidates | Loop step 2; Vision §5 | Not started |
+| 13 | AI-assisted evaluation with human review, for short-answer, scenario and practical questions (makes them takeable) | Vision §6 AI evaluation | Not started |
 | 14 | Files and media (Cloudflare R2): profile photos, file submissions | Vision §4 photo, §11 file access | Not started |
-| 15 | Platform administration: users, companies, moderation, AI usage, audit log viewer | Vision §3 administrators | Not started |
-| 16 | Production readiness: monitoring, general rate limiting, job queue, production database, toasts, a **delete-account endpoint and data export** (GDPR: today a candidate can delete only their profile, and Account and settings points there), and a **privacy policy and terms of use** (required before real users, since SkillProve stores personal data; the landing page footer links to them once they exist) | Launch | Not started. The landing page is being built in the M7 polish pass |
-| 17 | Shareable Skill Passport, per-company sharing (old M8) | Vision §3 sharing | Postponed |
+| 15 | Platform administration: users, companies (including verification for publishing jobs), moderation, AI usage, audit log viewer | Vision §3 administrators | Not started |
+| 16 | Production readiness: monitoring, general rate limiting, production database, toasts, email notifications, a **delete-account endpoint and data export** (GDPR: today a candidate can delete only their profile, and Account and settings points there), a **privacy impact note** for job matching and fit (required before launch), and a **privacy policy and terms of use** (required before real users; the landing page footer links to them once they exist) | Launch | Not started |
+| 17 | Per-company Skill Passport sharing (the public link moved to M11) | Vision §3 sharing | Postponed |
 | 18 | Entitlements, pricing, more countries | Vision §8, §10 | Out of scope for now |
+
+**Not planned:** candidate-to-candidate friends or follow. Maybe later; it needs a design for blocking, reporting and moderation first.
+
+## Plan: jobs, fit score and a mobile-first app (decided 2026-11-28)
+
+A new direction, not in VISION.md: companies post jobs, and candidates see how well they fit, with an explanation. The app becomes mobile first for candidates; companies work mainly on the web. Nothing here is built yet.
+
+### Decisions
+
+| Question | Decision |
+|---|---|
+| Who can publish jobs | Unverified companies can draft; publishing needs `verificationStatus` VERIFIED |
+| Who can see jobs | Signed-in users only |
+| Fit for companies and candidates | The company sees the **snapshot taken when the candidate applied, with its date**; the candidate sees a **live** fit |
+| Formula weights | `fit-v1` as below, documented as "to be tuned" |
+| Salary | Shown on the job as information only; never part of fit |
+| Company authoring on mobile | Read-only; authoring is on the web |
+| Push notifications | Opt-in only, at most one a day, new jobs only when fit ≥ 70 |
+| Shareable Skill Passport link | Verified skills and medals only; never self-reported skills or contact details; revocable |
+| Order | Apply (M10) comes before assessment invitations (M12) |
+| Candidate-to-candidate follow | Not planned (see the roadmap note) |
+
+### Fit formula `fit-v1` (to be tuned)
+
+A pure, tested function in `packages/shared`, versioned like `auto-v1`; every stored fit carries its version.
+
+Credit per skill (0 to 1), comparing the candidate's level with the job's minimum (Beginner 1 … Expert 4):
+
+| Evidence | At or above the minimum | 1 below | 2 below | Lower or none |
+|---|---|---|---|---|
+| Verified, confidence ≥ 50 (the level the medal shows) | 1.0 | 0.6 | 0.3 | 0 |
+| Verified, confidence < 50 (level from the score) | 0.7 | 0.4 | 0.2 | 0 |
+| Self-reported only | 0.5 | 0.3 | 0.1 | 0 |
+
+- Medals are not a separate input: a medal is the verified level, so counting it again would double-count.
+- **fit = round(70·R + 15·O + 15·G)**: R is the average credit over required skills, O over optional skills (if a job has none, their 15 points go to R), G the average of work mode, employment type and location (remote job 1; onsite or hybrid: same city 1, same country 0.5, else 0; a preference the candidate left empty counts 0.5).
+- Never an input: name, photo, age, gender, nationality, languages, education.
+- "What would raise it": for each skill below full credit, the gain if it were verified at the minimum level, ranked, linked to a takeable assessment when one exists.
+
+Example, "Backend developer" (required SQL Intermediate, JavaScript Advanced, TypeScript Intermediate; optional React Beginner; hybrid, full-time, Prishtinë). A candidate with SQL verified Advanced (1.0), JavaScript verified Intermediate (0.6), TypeScript self-reported Advanced (0.5), no React, and matching logistics: R = 0.70, O = 0, G = 1, so fit = 49 + 0 + 15 = **64%**. Verifying TypeScript at Intermediate would add about 12; React at Beginner about 15.
+
+### Data model (all new tables)
+
+- `JobPost`: company, title, description, city, country, work mode, employment type, language, optional salary (information only), status (draft, open, closed), publish and close dates.
+- `JobPostSkill`: skill, required or optional, minimum level.
+- `JobApplication`: job, candidate, status (submitted, viewed, shortlisted, declined, withdrawn), fit snapshot with version, breakdown and date. One per job and candidate.
+- `SavedJob`; `CompanyFollow` (candidate, company; companies see a count only); `SavedCandidate` (M12, private to the company); `PassportShareLink` (token hash, expiry, revoked).
+- `NotificationType` gains `JOB_MATCH` and `APPLICATION_UPDATE`; payloads stay IDs only.
+
+### Endpoints (summary)
+
+Company: jobs CRUD with publish and close, applicants with their fit snapshot (through `getCandidateView`), application status. Candidate: jobs feed ranked by fit, job detail, live fit, apply and withdraw, applications, saved jobs, follow and unfollow. Mobile platform: device registration, notifications, share-link create and revoke, and a public `GET /passport/:token` added to `public-routes.ts` on purpose.
+
+### Mobile first
+
+Tabs Home, Jobs, Skills (Passport and Take together), Profile. Home is a "what to do next" list (finish your profile, jobs that fit, the assessment that would raise your fit most, application updates). One-tap apply shows what the company will see under the candidate's privacy settings. Push permission is asked after the first application, not at launch.
+
+### Fairness and privacy
+
+- Fit is **advisory**: no automatic rejection, no hiding below a cutoff; the company screen says so.
+- Self-reported skills are capped at half credit and labelled in every breakdown.
+- **The company-side fit uses only what `getCandidateView` shows**, so a fit can never reveal skills or a location the candidate hid. The candidate is told which fit the company sees.
+- A company sees fit only for applicants, and later (M12) for discoverable candidates whose visibility allows it.
+- GDPR Article 22 (profiling): fit stays advisory and explainable; a **privacy impact note** is required before launch (M16).
 
 ## Milestone 7 plan
 
 Decisions (2026-11-25):
-- **Scoring is automatic only**, for multiple choice, true/false and multiple select. Only assessments that are fully objective can be taken. Multiple select is all or nothing. AI-assisted scoring with human review is Milestone 12.
+- **Scoring is automatic only**, for multiple choice, true/false and multiple select. Only assessments that are fully objective can be taken. Multiple select is all or nothing. AI-assisted scoring with human review is Milestone 13 (Milestone 12 before the 2026-11-28 reorder).
 - Scoring runs server-side after submit, from stored answers only. The result endpoint re-triggers it if a submitted attempt still has no evaluation after about a minute; idempotency prevents duplicates.
 - Time limit from `durationMinutes`, otherwise `attemptTtlHours`, otherwise 24 hours, judged by the server. Retakes up to `maxAttempts`; the most recent completed attempt per assessment counts.
 - Starting an attempt requires a candidate profile; without one the API refuses with `profile_required` and the app asks the candidate to create a profile first.
@@ -295,7 +360,7 @@ Decisions (2026-11-25):
 - No pass threshold in Milestone 7.
 - Formula `auto-v1`: difficulty-weighted average; confidence = min(100, 5 × answered questions). A level label (Beginner < 40 ≤ Intermediate < 60 ≤ Advanced < 80 ≤ Expert) is shown only when confidence ≥ 50; below that, "more assessments needed".
 - Candidates see overall and per-skill scores after submitting, never the correct answers.
-- Candidates pick from published `PUBLIC` assessments. Companies get no access to attempts or results until Milestone 10.
+- Candidates pick from published `PUBLIC` assessments. Companies get no access to attempts or results until Milestone 10 (since the 2026-11-28 reorder: applicants in M10, invited candidates in M12).
 
 | # | Slice | Status |
 |---|---|---|

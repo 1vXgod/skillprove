@@ -180,5 +180,5 @@ Candidate clients: **Take** on mobile and web (list, confirmation, attempt with 
 - Rubric criteria are ordered by key.
 - Content screening is pattern-based and can miss things or flag harmless text.
 - Manual phone checks were done on an iPhone (iOS, Expo Go). Android was not exercised.
-- Assessments with short-answer, scenario or practical questions can be published but **cannot be taken** until AI evaluation with human review (Milestone 12).
-- Companies cannot see attempts or results yet (Milestone 10).
+- Assessments with short-answer, scenario or practical questions can be published but **cannot be taken** until AI evaluation with human review (Milestone 13).
+- Companies cannot see attempts or results yet (applicants in Milestone 10, invited candidates in Milestone 12).

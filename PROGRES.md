@@ -39,11 +39,11 @@ Medaljet e aftësive: PR #36; vlerësimet demo që arrijnë medalje me një tent
 
 ## Pjesërisht gati
 - **Zgjedhja e gjuhës:** në mobile ka buton SQ/EN në krye të aplikacionit (`apps/mobile/src/components/shell/screen.tsx`), para dhe pas hyrjes, dhe te Cilësimet. Hyrja vetë është ekrani i Clerk-ut pa zgjedhës të veçantë. Web nuk u kontrollua.
-- **Vlerësimet me pyetje të hapura:** një vlerësim me pyetje me përgjigje të shkurtër, skenar ose detyrë praktike publikohet, por kandidatët nuk mund ta marrin, sepse vlerësimi automatik mbulon vetëm pyetjet objektive. Autorët shohin një njoftim për këtë (hapi 20); vlerësimi me AI vjen në Milestone 12.
+- **Vlerësimet me pyetje të hapura:** një vlerësim me pyetje me përgjigje të shkurtër, skenar ose detyrë praktike publikohet, por kandidatët nuk mund ta marrin, sepse vlerësimi automatik mbulon vetëm pyetjet objektive. Autorët shohin një njoftim për këtë (hapi 20); vlerësimi me AI vjen në Milestone 13.
 - **Hyrja në mobile** kërkon `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`; pa të shfaqet mesazh "nuk është konfiguruar".
 
 ## Nuk është nisur
-- Qasja e kompanive në tentativat dhe rezultatet e kandidatëve (Milestone 10), dhe ftesat për vlerësime (Milestone 9).
+- Punët dhe përputhshmëria (Milestone 9), aplikimet (Milestone 10), ftesat për vlerësime (Milestone 12).
 - Ndarja e profilit sipas kompanisë: vendim më 2026-11-18 ta heqim për tani. Privatësia = dukshmëri + kalime për detajet. Mund të vijë më vonë (tani milestone 17 te STATUS.md).
 - Kërkimi i kandidatëve nga kompanitë, mjetet e punësimit, pagesat.
 
@@ -91,4 +91,4 @@ Në dokumente emërtohen vetëm Milestone 6 dhe 7. Pjesa tjetër është rindër
 | 6 | Krijimi i vlerësimeve (me dorë ose me AI) | ✅ Gati |
 | 7 | Marrja dhe vlerësimi i testeve, rezultatet e verifikuara | ✅ Gati (hapat 1–21) |
 
-Roadmap-i nga milestone 8 e tutje (vendosur më 2026-11-25: M8 regjistrimi i kompanive → M9 ftesat → M10 rezultatet për kompanitë → M11 kërkimi → M12 vlerësimi me AI me rishikim nga njeriu → …) është te [docs/STATUS.md](docs/STATUS.md#roadmap).
+Roadmap-i nga milestone 8 e tutje (rirenditur më 2026-11-28: para M9 zgjerimi i katalogut të aftësive → M8 regjistrimi i kompanive → M9 punët, përputhshmëria `fit-v1` dhe ndjekja e kompanive → M10 aplikimet → M11 platforma mobile-first: njoftimet push, Ballina "çfarë të bësh tani", lidhja për ndarjen e Skill Passport → M12 kërkimi, kandidatët e ruajtur dhe ftesat → M13 vlerësimi me AI me rishikim nga njeriu → …) është te [docs/STATUS.md](docs/STATUS.md#roadmap), bashkë me planin e plotë.
