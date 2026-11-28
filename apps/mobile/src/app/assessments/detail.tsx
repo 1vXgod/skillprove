@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import { ASSESSMENT_STATUS_TONE } from "@skillprove/shared";
+import { ASSESSMENT_STATUS_TONE, unscorableQuestionCount } from "@skillprove/shared";
 import { controlHeights, radius, spacing } from "@skillprove/shared/design";
 import { formatDate, formatNumber } from "@skillprove/shared/i18n";
 import { useQuery } from "@tanstack/react-query";
@@ -9,7 +9,7 @@ import { STATUS_TILE } from "../../components/assessment-status";
 import { QueryState } from "../../components/query-state";
 import { Screen } from "../../components/shell/screen";
 import { SignedInGate } from "../../components/shell/signed-in-gate";
-import { AppText, Badge, Card, Chip, IconTile, Separator, type IconName } from "../../components/ui";
+import { Alert, AppText, Badge, Card, Chip, IconTile, Separator, type IconName } from "../../components/ui";
 import { queryKeys, useApiClient } from "../../lib/use-api";
 import { useI18n, useTheme } from "../../theme/preferences-provider";
 
@@ -36,6 +36,7 @@ function DetailContent() {
   const a = detail.data;
   const tile = STATUS_TILE[a.version.status];
   const jobId = a.aiJobId;
+  const unscorable = unscorableQuestionCount(a.questions.map((q) => q.kind));
   return (
     <View style={styles.gap}>
       <View style={styles.header}>
@@ -72,6 +73,9 @@ function DetailContent() {
           </View>
         )}
       </Card>
+
+      {/* Such an assessment publishes, but never appears to candidates until AI evaluation (Milestone 12). */}
+      {unscorable > 0 && <Alert tone="warning" title={t("assessments.notTakeable.title")} message={t("assessments.notTakeable.body", { count: unscorable })} />}
 
       {a.version.status === "DRAFT" && a.publishIssues.length > 0 && (
         <Card style={{ borderColor: colors.warning, backgroundColor: colors.warningSubtle }}>

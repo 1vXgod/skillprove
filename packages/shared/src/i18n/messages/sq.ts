@@ -825,6 +825,11 @@ export const sq: Messages = {
       issuesLeft: "{count} gjëra për t'u rregulluar para publikimit",
       questionActions: "Veprimet për pyetjen {position}",
     },
+    notTakeable: {
+      title: "Kandidatët nuk mund ta marrin ende këtë vlerësim",
+      body: "Pyetje që kërkojnë përgjigje me shkrim ose praktike (përgjigje e shkurtër, skenar ose detyrë praktike): {count}. Vlerësimi automatik mbulon vetëm zgjedhjen e shumëfishtë, të vërtetë ose të gabuar dhe zgjedhjen me disa përgjigje, prandaj kandidatët do ta marrin këtë vlerësim kur të jetë gati vlerësimi me AI me rishikim nga njeriu.",
+      publishNote: "Pas publikimit, kandidatët ende nuk mund ta marrin derisa të jetë gati vlerësimi me AI.",
+    },
     issues: {
       titleRequired: "Shto një titull.",
       instructionsRequired: "Shto udhëzime për kandidatët.",

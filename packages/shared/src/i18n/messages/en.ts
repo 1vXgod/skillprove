@@ -828,6 +828,11 @@ export const en = {
       issuesLeft: "{count} things to fix before publishing",
       questionActions: "Actions for question {position}",
     },
+    notTakeable: {
+      title: "Candidates cannot take this assessment yet",
+      body: "Questions that need a written or practical answer (short answer, scenario or practical task): {count}. Automatic scoring covers only multiple choice, true or false, and multiple select, so candidates can take this assessment once AI evaluation with human review is available.",
+      publishNote: "After publishing, candidates still cannot take it until AI evaluation is available.",
+    },
     issues: {
       titleRequired: "Add a title.",
       instructionsRequired: "Add instructions for candidates.",
