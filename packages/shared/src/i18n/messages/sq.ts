@@ -45,6 +45,7 @@ export const sq: Messages = {
     weightsMustTotal100: "Peshat e kritereve duhet të mblidhen saktësisht në 100%.",
     needsCorrectAnswer: "Shëno të paktën një përgjigje të saktë dhe sigurohu që përputhet me një opsion.",
     duplicateKey: "Çdo element duhet të ketë identifikues të ndryshëm.",
+    emailNotCompanyDomain: "Përdor një adresë email-i në domenin e uebfaqes së kompanisë, jo një ofrues falas email-i.",
   },
   errors: {
     conflict: "Kjo u ndryshua diku tjetër. Ringarko për të parë versionin më të ri dhe provo përsëri.",
@@ -939,6 +940,8 @@ export const sq: Messages = {
   },
   notifications: {
     companyInvitation: "Je ftuar të bashkohesh me ekipin e një kompanie.",
+    companyVerified: "Kompania jote u verifikua.",
+    companyRejected: "Verifikimi i kompanisë tënde nuk u miratua. Shih shënimin te cilësimet e kompanisë.",
   },
   take: {
     title: "Bëj një vlerësim",

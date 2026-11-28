@@ -49,6 +49,12 @@ enum CompanyMemberStatus {
   REMOVED
 }
 
+enum VerificationRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum InvitationStatus {
   PENDING
   ACCEPTED
@@ -255,23 +261,25 @@ model User {
   createdAt           DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  candidateProfile     CandidateProfile?
-  platformAdmin        PlatformAdmin?                  @relation("PlatformAdminUser")
-  platformAdminGrants  PlatformAdmin[]                 @relation("PlatformAdminGrantedBy")
-  companyMemberships   CompanyMember[]
-  invitationsSent      CompanyInvitation[]             @relation("InvitationSender")
-  invitationsAccepted  CompanyInvitation[]             @relation("InvitationAcceptor")
-  skills               UserSkill[]
-  verifiedSkillScores  VerifiedSkillScore[]
-  scoreCalculations    VerifiedSkillScoreCalculation[]
-  assessmentsCreated   Assessment[]
-  attempts             AssessmentAttempt[]
-  evaluationsPerformed Evaluation[]
-  evaluationReviews    EvaluationReview[]
-  aiJobsRequested      AIJob[]
-  notifications        Notification[]
-  devices              UserDevice[]
-  filesOwned           FileAsset[]
+  candidateProfile       CandidateProfile?
+  platformAdmin          PlatformAdmin?                  @relation("PlatformAdminUser")
+  platformAdminGrants    PlatformAdmin[]                 @relation("PlatformAdminGrantedBy")
+  companyMemberships     CompanyMember[]
+  invitationsSent        CompanyInvitation[]             @relation("InvitationSender")
+  invitationsAccepted    CompanyInvitation[]             @relation("InvitationAcceptor")
+  verificationsRequested CompanyVerificationRequest[]    @relation("VerificationSubmitter")
+  verificationsReviewed  CompanyVerificationRequest[]    @relation("VerificationReviewer")
+  skills                 UserSkill[]
+  verifiedSkillScores    VerifiedSkillScore[]
+  scoreCalculations      VerifiedSkillScoreCalculation[]
+  assessmentsCreated     Assessment[]
+  attempts               AssessmentAttempt[]
+  evaluationsPerformed   Evaluation[]
+  evaluationReviews      EvaluationReview[]
+  aiJobsRequested        AIJob[]
+  notifications          Notification[]
+  devices                UserDevice[]
+  filesOwned             FileAsset[]
 
   @@index([status])
   @@map("users")
@@ -309,12 +317,13 @@ model Company {
   createdAt          DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  logoFile    FileAsset?          @relation("CompanyLogo", fields: [logoFileId], references: [id], onDelete: SetNull)
-  members     CompanyMember[]
-  invitations CompanyInvitation[]
-  assessments Assessment[]
-  aiJobs      AIJob[]
-  files       FileAsset[]         @relation("CompanyFiles")
+  logoFile             FileAsset?                   @relation("CompanyLogo", fields: [logoFileId], references: [id], onDelete: SetNull)
+  members              CompanyMember[]
+  invitations          CompanyInvitation[]
+  assessments          Assessment[]
+  aiJobs               AIJob[]
+  files                FileAsset[]                  @relation("CompanyFiles")
+  verificationRequests CompanyVerificationRequest[]
 
   @@index([verificationStatus])
   @@map("companies")
@@ -337,6 +346,36 @@ model CompanyMember {
   @@unique([companyId, userId])
   @@index([userId])
   @@map("company_members")
+}
+
+/// An owner's request to have the company verified, checked by hand by the SkillProve team
+/// (docs/companies.md). One open request per company; decided ones are kept as history.
+model CompanyVerificationRequest {
+  id                 String                    @id @default(uuid()) @db.Uuid
+  companyId          String                    @map("company_id") @db.Uuid
+  legalName          String                    @map("legal_name")
+  /// Kosovo business number (NUI), digits only.
+  registrationNumber String                    @map("registration_number")
+  websiteUrl         String                    @map("website_url")
+  /// An address on the company's own domain, for the team's check. Always lowercase.
+  contactEmail       String                    @map("contact_email")
+  status             VerificationRequestStatus @default(PENDING)
+  submittedById      String?                   @map("submitted_by_id") @db.Uuid
+  reviewedById       String?                   @map("reviewed_by_id") @db.Uuid
+  /// PLATFORM_ADMIN from the API, SYSTEM from the dev script.
+  reviewerType       ActorType?                @map("reviewer_type")
+  /// Shown to the company's owners, so it says what to fix. No personal data.
+  reviewNote         String?                   @map("review_note")
+  createdAt          DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  reviewedAt         DateTime?                 @map("reviewed_at") @db.Timestamptz(3)
+
+  company     Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  submittedBy User?   @relation("VerificationSubmitter", fields: [submittedById], references: [id], onDelete: SetNull)
+  reviewedBy  User?   @relation("VerificationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([companyId, createdAt])
+  @@map("company_verification_requests")
 }
 
 model CompanyInvitation {

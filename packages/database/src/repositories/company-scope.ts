@@ -2,6 +2,7 @@ import type { PrismaClient } from "../generated/prisma/client";
 import { getCompany } from "./companies";
 import { listPendingInvitations } from "./company-invitations";
 import { listCompanyMembers } from "./company-members";
+import { getVerificationStatus } from "./company-verification";
 
 /**
  * The tenant boundary for company-facing reads. Every query is filtered by the company fixed
@@ -24,6 +25,9 @@ export function companyScope(client: PrismaClient, companyId: string) {
     listTeam: () => listCompanyMembers(client, companyId),
 
     listInvitations: () => client.companyInvitation.findMany({ where: { companyId } }),
+
+    /** Verification status and the latest decision, without the contact email. */
+    getVerificationStatus: () => getVerificationStatus(client, companyId),
 
     /** Pending, unexpired invitations, without tokens. */
     listPendingInvitations: () => listPendingInvitations(client, companyId),

@@ -1,9 +1,12 @@
 import { createSign, generateKeyPairSync, randomUUID } from "node:crypto";
 import { createPrismaClient, type PrismaClient } from "@skillprove/database";
 import { COMPANY_LIMITS } from "@skillprove/shared";
-import { companyMemberListSchema, companyMemberSchema, companySchema, invitationCreatedSchema, invitationListSchema, myCompanyListSchema, myInvitationListSchema } from "@skillprove/validation";
+import { companyMemberListSchema, companyMemberSchema, companySchema, invitationCreatedSchema, invitationListSchema, myCompanyListSchema, myInvitationListSchema, verificationRequestAdminListSchema, verificationStatusSchema } from "@skillprove/validation";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { resetClerkForTests } from "../../../lib/auth/clerk";
+import { POST as reviewVerificationRoute } from "./admin/companies/[companyId]/verification/route";
+import { GET as pendingVerificationsRoute } from "./admin/verification-requests/route";
+import { GET as verificationStatusRoute, POST as requestVerificationRoute } from "./companies/[companyId]/verification/route";
 import { DELETE as revokeInvitationRoute } from "./companies/[companyId]/invitations/[invitationId]/route";
 import { GET as listInvitationsRoute, POST as inviteRoute } from "./companies/[companyId]/invitations/route";
 import { POST as acceptByTokenRoute } from "./invitations/accept/route";
@@ -284,6 +287,53 @@ describe.skipIf(!isLocal)("company API routes", () => {
       const accepted = await call(acceptByIdRoute, { token: invitee.token, method: "POST", params: { invitationId: second.invitation.id } });
       expect(accepted.body.data).toEqual({ companyId: company.id, role: "RECRUITER" });
       expect((await call(acceptByIdRoute, { token: invitee.token, method: "POST", params: { invitationId: "x" } })).status).toBe(404);
+    });
+  });
+  describe("verification", () => {
+    const details = { legalName: "Shoqëria Test SH.P.K.", registrationNumber: "811 234 567", websiteUrl: "https://www.example.com", contactEmail: "hr@example.com" };
+
+    async function platformAdmin() {
+      const admin = await signedInUser();
+      await db().platformAdmin.create({ data: { userId: admin.user.id, role: "ADMIN" } });
+      return admin;
+    }
+
+    it("lets only owners request it, checks the company-domain email, and refuses a second request", async () => {
+      const { owner, company } = await createdCompany();
+      const params = { companyId: company.id };
+      const admin = await signedInUser();
+      await db().companyMember.create({ data: { companyId: company.id, userId: admin.user.id, role: "ADMIN" } });
+      expect((await call(requestVerificationRoute, { token: admin.token, method: "POST", params, body: details })).status).toBe(403);
+
+      const gmail = await call(requestVerificationRoute, { token: owner.token, method: "POST", params, body: { ...details, contactEmail: "boss@gmail.com" } });
+      expect(gmail.status).toBe(400);
+      expect(gmail.body.error?.fields).toEqual({ contactEmail: "emailNotCompanyDomain" });
+
+      expect((await call(requestVerificationRoute, { token: owner.token, method: "POST", params, body: details })).status).toBe(201);
+      expect((await call(requestVerificationRoute, { token: owner.token, method: "POST", params, body: details })).status).toBe(409);
+      const status = verificationStatusSchema.parse((await call(verificationStatusRoute, { token: admin.token, params })).body.data);
+      expect(status).toMatchObject({ status: "PENDING", latest: { status: "PENDING" } });
+      expect(JSON.stringify(status)).not.toContain("hr@example.com");
+    });
+
+    it("lets platform administrators list and decide, and nobody else", async () => {
+      const { owner, company } = await createdCompany();
+      await call(requestVerificationRoute, { token: owner.token, method: "POST", params: { companyId: company.id }, body: details });
+
+      expect((await call(pendingVerificationsRoute, { token: owner.token })).status).toBe(403);
+      expect((await call(reviewVerificationRoute, { token: owner.token, method: "POST", params: { companyId: company.id }, body: { decision: "VERIFIED" } })).status).toBe(403);
+
+      const admin = await platformAdmin();
+      const pending = verificationRequestAdminListSchema.parse((await call(pendingVerificationsRoute, { token: admin.token })).body.data);
+      expect(pending.items.find((r) => r.companyId === company.id)).toMatchObject({ registrationNumber: "811234567", contactEmail: "hr@example.com" });
+
+      const decided = await call(reviewVerificationRoute, { token: admin.token, method: "POST", params: { companyId: company.id }, body: { decision: "REJECTED", note: "The NUI does not match." } });
+      expect(decided.status).toBe(200);
+      const status = verificationStatusSchema.parse((await call(verificationStatusRoute, { token: owner.token, params: { companyId: company.id } })).body.data);
+      expect(status).toMatchObject({ status: "REJECTED", latest: { status: "REJECTED", reviewNote: "The NUI does not match." } });
+
+      expect((await call(reviewVerificationRoute, { token: admin.token, method: "POST", params: { companyId: company.id }, body: { decision: "VERIFIED" } })).status).toBe(404);
+      expect((await call(reviewVerificationRoute, { token: admin.token, method: "POST", params: { companyId: "x" }, body: { decision: "VERIFIED" } })).status).toBe(404);
     });
   });
 });

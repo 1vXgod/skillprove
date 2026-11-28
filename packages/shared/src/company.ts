@@ -28,3 +28,31 @@ export function companySlugBase(name: string): string {
     .replace(/-+$/g, "");
   return slug || "company";
 }
+
+/** Free email providers: an address there says nothing about the company, so it never counts as a company-domain email. */
+export const FREE_EMAIL_DOMAINS = ["gmail.com", "googlemail.com", "yahoo.com", "hotmail.com", "outlook.com", "live.com", "msn.com", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "gmx.com", "gmx.net", "mail.com", "yandex.com", "zoho.com"] as const;
+
+/** `URL` exists in browsers, Node and Hermes, but not in every TypeScript lib setting. */
+declare const URL: new (url: string) => { hostname: string };
+
+/** The website's host without "www.", or null for an invalid URL. */
+function websiteHost(url: string): string | null {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether an email is on the company's own domain: the same domain as the website, or one of
+ * them a subdomain of the other ("hr@mail.example.com" for "https://www.example.com"). Free
+ * providers never count. The team still checks by hand; this only catches obvious mismatches.
+ */
+export function isCompanyDomainEmail(email: string, websiteUrl: string): boolean {
+  const domain = email.trim().toLowerCase().split("@")[1];
+  const host = websiteHost(websiteUrl);
+  if (!domain || !host) return false;
+  if ((FREE_EMAIL_DOMAINS as readonly string[]).includes(domain)) return false;
+  return domain === host || domain.endsWith(`.${host}`) || host.endsWith(`.${domain}`);
+}
