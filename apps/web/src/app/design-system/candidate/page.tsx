@@ -7,6 +7,7 @@ import { SkillPassportView } from "../../../components/passport/skill-passport";
 import { HomeDashboard } from "../../../components/home/home-dashboard";
 import { PrivacySettings } from "../../../components/privacy/privacy-settings";
 import { ProfileOverview } from "../../../components/profile/profile-overview";
+import { ProfileTabs } from "../../../components/profile/profile-tabs";
 import { AppShell } from "../../../components/shell/app-shell";
 import { PageHeader } from "../../../components/shell/page-header";
 import { AttemptView } from "../../../components/take/attempt-view";
@@ -54,16 +55,19 @@ export default async function CandidateScreensPage({ searchParams }: { searchPar
             <AttemptView attemptId={id} />
           ) : screen === "account" ? (
             <>
+              <ProfileTabs current="account" />
               <PageHeader title={t("account.settingsTitle")} description={t("account.settingsDescription")} />
               <AccountSettings identity={{ name: "Arta Krasniqi", imageUrl: null }} portalUrl="https://example.accounts.dev/user" onSignOut={null} />
             </>
           ) : screen === "privacy" ? (
             <>
+              <ProfileTabs current="privacy" />
               <PageHeader title={t("privacy.title")} description={t("privacy.description")} />
               <PrivacySettings />
             </>
           ) : (
             <>
+              <ProfileTabs current="profile" />
               <PageHeader title={t("profile.title")} description={t("profile.description")} />
               <ProfileOverview />
             </>

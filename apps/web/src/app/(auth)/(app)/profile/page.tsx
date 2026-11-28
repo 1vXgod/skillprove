@@ -14,9 +14,6 @@ export default async function ProfilePage() {
           <Link href="/skill-passport" className={buttonClasses({ variant: "outline" })}>
             {t("nav.skillPassport")}
           </Link>
-          <Link href="/profile/privacy" className={buttonClasses({ variant: "outline" })}>
-            {t("nav.privacy")}
-          </Link>
         </div>
       </PageHeader>
       <ProfileOverview />

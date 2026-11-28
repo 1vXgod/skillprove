@@ -43,9 +43,9 @@ test.describe("without Clerk keys", () => {
 
 test.describe("with Clerk keys", () => {
   test.skip(!hasClerkKey, "Keys are not configured.");
-  test("/account redirects a signed-out visitor to our sign-in page", async ({ page }) => {
+  test("/account moves to /profile/account, and a signed-out visitor goes to our sign-in page", async ({ page }) => {
     await page.goto("/account");
-    await expect(page).toHaveURL(/\/sign-in\?redirect_url=/);
+    await expect(page).toHaveURL(/\/sign-in\?redirect_url=[^&]*profile%2Faccount/);
   });
   for (const path of ["/sign-in", "/sign-up"]) {
     test(`${path} renders Clerk's form`, async ({ page }) => {

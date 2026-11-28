@@ -670,6 +670,20 @@ test.describe("assessments to take", () => {
   });
 });
 
+test.describe("profile tabs", () => {
+  for (const [screen, current] of [["profile", "nav.profile"], ["privacy", "nav.privacy"], ["account", "nav.accountTab"]] as const) {
+    test(`${screen} marks its own tab and links to the other two`, async ({ page }) => {
+      await page.goto(`${HARNESS}?screen=${screen}`);
+      const tabs = page.getByRole("navigation", { name: t("nav.profileSections") });
+      await expect(tabs.getByRole("link", { name: t(current) })).toHaveAttribute("aria-current", "page");
+      await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);
+      await expect(tabs.getByRole("link", { name: t("nav.profile") })).toHaveAttribute("href", "/profile");
+      await expect(tabs.getByRole("link", { name: t("nav.privacy") })).toHaveAttribute("href", "/profile/privacy");
+      await expect(tabs.getByRole("link", { name: t("nav.accountTab") })).toHaveAttribute("href", "/profile/account");
+    });
+  }
+});
+
 test.describe("account and settings", () => {
   const me = { id: "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d", email: "arta@example.com", status: "ACTIVE", locale: "sq", hasCandidateProfile: true, isPlatformAdmin: false, companies: [] };
 
