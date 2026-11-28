@@ -2,7 +2,7 @@
 
 > Gjendja e plotë veçori për veçori, krahasuar me [vizionin](docs/VISION.md), dhe roadmap-i nga milestone 8 e tutje janë te [docs/STATUS.md](docs/STATUS.md). Ky skedar mban shënimet e punës dhe hapin tjetër.
 
-Gjendja sipas kodit, përditësuar më 2026-11-25. **CI #6** (bashkimi i PR #3) kaloi gjithçka: `@skillprove/database` 123/123 dhe `@skillprove/api` 105/105, **0 të anashkaluara**, si dhe `db:migrate:deploy`, build-i dhe testet në shfletues (`test:e2e`). Lokalisht, pa bazë testuese, 137 testet e bazës dhe të rrugëve ende anashkalohen; ato llogariten sepse i ekzekutoi CI.
+Gjendja sipas kodit, përditësuar më 2026-11-25 dhe më 2026-11-28 (Milestone 7 hapat 14 dhe 17–19, ridizajni hapat 1–5, medaljet). **CI #6** (bashkimi i PR #3) kaloi gjithçka: `@skillprove/database` 123/123 dhe `@skillprove/api` 105/105, **0 të anashkaluara**, si dhe `db:migrate:deploy`, build-i dhe testet në shfletues (`test:e2e`). Lokalisht, pa bazë testuese, 137 testet e bazës dhe të rrugëve ende anashkalohen; ato llogariten sepse i ekzekutoi CI.
 
 ## Çfarë funksionon
 | Veçoria | Skedarët |
@@ -12,6 +12,9 @@ Gjendja sipas kodit, përditësuar më 2026-11-25. **CI #6** (bashkimi i PR #3) 
 | Skill Passport (të vetëdeklaruara, të ndara nga të verifikuarat) | `apps/mobile/src/app/skill-passport.tsx`, `apps/mobile/src/app/profile/skill.tsx`, `apps/api/src/app/api/v1/me/skills/`, `.../me/skill-passport/route.ts` |
 | Privatësia (private si parazgjedhje, kalime për detajet) | `apps/mobile/src/app/profile/privacy.tsx`, `apps/api/src/app/api/v1/me/profile/privacy/route.ts`, `.../candidates/[profileId]/route.ts` |
 | Shqip dhe anglisht | `packages/shared/src/i18n/messages/sq.ts`, `en.ts`, `apps/mobile/src/app/settings.tsx` |
+| Marrja e vlerësimeve, vlerësimi automatik dhe rezultati (mobile dhe web) | `apps/mobile/src/app/take/`, `apps/web/src/components/take/`, `apps/api/src/app/api/v1/me/assessments/`, `.../me/attempts/`, `packages/assessment-engine` |
+| Medaljet e aftësive (ari nga 80, argjendi nga 60, bronzi nga 40, vetëm me besueshmëri ≥ 50) | `packages/shared/src/skill-medal.ts`, komponenti `SkillMedal` në të dy aplikacionet |
+| Ballina e kandidatit (web dhe mobile) | `apps/web/src/components/home/`, `apps/mobile/src/app/(tabs)/index.tsx` |
 | Mbrojtja e të dhënave | Triggera në `packages/database/prisma/migrations/`, `test-database-guard.ts`, `.github/workflows/ci.yml` |
 
 ## Çfarë u ndërtua përtej HARTA-s origjinale
@@ -22,15 +25,25 @@ Milestone 6 (commit `df1d6f7`, një commit i vetëm me 98 skedarë) shtoi **krij
 - Mobile: `apps/mobile/src/app/assessments/`
 - Modelet e kompanisë dhe roleve: `Company`, `CompanyMember`, `packages/permissions`
 
-Pjesa e kandidatit që *merr* vlerësime nuk ekziston ende.
+Pjesa e kandidatit që *merr* vlerësime u ndërtua në Milestone 7 (shih më poshtë).
+
+## Ridizajni dhe medaljet (gati më 2026-11-28)
+Ridizajni u bë në pesë hapa, secili i kontrolluar në shfletues (i çelët, i errët, 360 px) dhe, kur prek mobile, në iPhone:
+1. Design system-i i ri, logoja dhe faqja kryesore (PR #29, #30)
+2. Korniza e web-it pas hyrjes (PR #31)
+3. Ballina në web; tab-et, mirëseardhja dhe Ballina në mobile (PR #32, #33)
+4. Skill Passport dhe marrja e vlerësimeve (PR #34, #35)
+5. Profili dhe privatësia, Llogaria dhe cilësimet, vlerësimet e kompanisë: lista, gjenerimi, wizard-i dhe redaktori (PR #37, #38, #39, #42)
+
+Medaljet e aftësive: PR #36; vlerësimet demo që arrijnë medalje me një tentativë: PR #41. Gjatë ridizajnit u rregullua një gabim në redaktor për rubrikat pa përshkrim (PR #40). Detajet janë te [docs/STATUS.md](docs/STATUS.md#design-restyle-and-skill-medals-done-2026-11-28).
 
 ## Pjesërisht gati
 - **Zgjedhja e gjuhës:** në mobile ka buton SQ/EN në krye të aplikacionit (`apps/mobile/src/components/shell/screen.tsx`), para dhe pas hyrjes, dhe te Cilësimet. Hyrja vetë është ekrani i Clerk-ut pa zgjedhës të veçantë. Web nuk u kontrollua.
-- **Aftësitë e verifikuara:** shfaqja dhe ruajtja ekzistojnë, por asgjë nuk i prodhon ende, kështu që seksioni është bosh.
+- **Vlerësimet me pyetje të hapura:** një vlerësim me pyetje me përgjigje të shkurtër, skenar ose detyrë praktike publikohet, por kandidatët nuk mund ta marrin, sepse vlerësimi automatik mbulon vetëm pyetjet objektive. Hapi 20 shton njoftimin për autorët; vlerësimi me AI vjen në Milestone 12.
 - **Hyrja në mobile** kërkon `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`; pa të shfaqet mesazh "nuk është konfiguruar".
 
 ## Nuk është nisur
-- Marrja e vlerësimeve nga kandidati, dorëzimet, vlerësimi dhe rezultati i verifikuar (Milestone 7).
+- Qasja e kompanive në tentativat dhe rezultatet e kandidatëve (Milestone 10), dhe ftesat për vlerësime (Milestone 9).
 - Ndarja e profilit sipas kompanisë: vendim më 2026-11-18 ta heqim për tani. Privatësia = dukshmëri + kalime për detajet. Mund të vijë më vonë (tani milestone 17 te STATUS.md).
 - Kërkimi i kandidatëve nga kompanitë, mjetet e punësimit, pagesat.
 
@@ -41,7 +54,7 @@ Pjesa e kandidatit që *merr* vlerësime nuk ekziston ende.
 ## Hapi tjetër
 1. ~~Bëj që 137 testet e bazës të ekzekutohen~~: u krye në CI #6.
 2. Ekipi rishikon kodin kryesor (auth, profili, Skill Passport, privatësia, assessments) që secili ta shpjegojë pjesën e vet.
-3. Vazhdo Milestone 7 me hapa të vegjël (hapat 1–16 gati; mbeten versionet për web, njoftimi për autorët dhe dokumentimi). Lista e plotë e hapave është te [docs/STATUS.md](docs/STATUS.md#milestone-7-plan).
+3. Përfundo Milestone 7 (hapat 1–19 gati): mbeten **hapi 20**, njoftimi për autorët kur një vlerësim ka pyetje që nuk mund të vlerësohen automatikisht, dhe **hapi 21**, dokumentimi (`docs/assessments.md` për marrjen, vlerësimin dhe medaljet). Lista e plotë e hapave është te [docs/STATUS.md](docs/STATUS.md#milestone-7-plan).
    Vendim më 2026-11-25: vlerësimi në Milestone 7 është **vetëm automatik**, për pyetjet objektive. Vlerësimi me AI me rishikim nga njeriu vjen më vonë.
 
 ## Detyra për më vonë
@@ -56,7 +69,11 @@ Pjesa e kandidatit që *merr* vlerësime nuk ekziston ende.
 - **Versione Expo që kanë mbetur prapa (`expo install --check`, 2026-11-26):** `expo-web-browser` 58.0.7 (pritet ~58.1.0) dhe `react-native-safe-area-context` 5.10.1 (pritet ~5.11.1). Përditësoji në një hap të veçantë për varësitë, me `pnpm exec expo install --fix` nga `apps/mobile`, dhe provo hyrjen në telefon pas përditësimit.
 - **`expo-network` i fiksuar në 58.0.5:** 58.0.6 ishte më i ri se kufiri `minimumReleaseAge` i pnpm-it më 2026-11-26. Kthehu te `~58.0.x` në hapin e varësive.
 - **Rivlerësimi nga administratori:** një veprim për administratorin që rivlerëson tentativat me vlerësim automatik `FAILED`, pasi të rregullohen të dhënat. Kërkon rolin e administratorit (shih VISION §3).
-- **Modeli rezervë për AI:** kur Gemini kthen 503 ("high demand"), provo përsëri me një listë modelesh rezervë që konfigurohet (p.sh. `GEMINI_FALLBACK_MODELS`), sipas VISION §6 (riprovimi dhe pavarësia nga ofruesi).
+- ~~**Modeli rezervë për AI**~~: u krye në PR #20 (`GEMINI_FALLBACK_MODELS`).
+- **Dritarja e pyetjes në redaktor (web)** nuk u ridizajnua në 5f, që hapi të mbetej i vogël.
+- **Zgjedhja e kompanisë** te lista e vlerësimeve tregon fillimin e ID-së dhe rolin, e shënuar si e papërfunduar, derisa kompanitë të kenë emra (Milestone 8).
+- **Fshirja e llogarisë dhe eksporti i të dhënave (GDPR):** sot fshihet vetëm profili i kandidatit; është te Milestone 16 në STATUS.md.
+- **Mesazhi "Nuk ka lidhje" në telefon:** riprovoje tani që degët për offline janë në `main`.
 - **Gjenerimi në pjesë ose me streaming:** për vlerësime të mëdha, gjenero pyetjet në grupe (p.sh. 4 për thirrje) ose me streaming, që asnjë thirrje të mos i afrohet kufirit të kohës. Grupet duhen bashkuar dhe kontrolluar së bashku (pa pyetje të përsëritura, peshat e rubrikës).
 - **Test ndoshta i paqëndrueshëm:** testet e `@skillprove/api-client` dështuan një herë lokalisht më 2026-11-25 dhe kaluan kur u rinisën. Hetoje nëse ndodh përsëri.
 
@@ -71,6 +88,6 @@ Në dokumente emërtohen vetëm Milestone 6 dhe 7. Pjesa tjetër është rindër
 | 4 | Profili i kandidatit, Skill Passport, privatësia | ✅ Gati |
 | 5 | Design system dhe i18n (shqip/anglisht) | ✅ Gati |
 | 6 | Krijimi i vlerësimeve (me dorë ose me AI) | ✅ Gati |
-| 7 | Marrja dhe vlerësimi i testeve, rezultatet e verifikuara | 🔄 Në punë (hapat 1–16 nga 21) |
+| 7 | Marrja dhe vlerësimi i testeve, rezultatet e verifikuara | 🔄 Në punë (hapat 1–19 nga 21; mbeten 20 njoftimi për autorët dhe 21 dokumentimi) |
 
 Roadmap-i nga milestone 8 e tutje (vendosur më 2026-11-25: M8 regjistrimi i kompanive → M9 ftesat → M10 rezultatet për kompanitë → M11 kërkimi → M12 vlerësimi me AI me rishikim nga njeriu → …) është te [docs/STATUS.md](docs/STATUS.md#roadmap).

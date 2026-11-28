@@ -1,6 +1,6 @@
 # SkillProve: real status
 
-The single place that shows what is built, compared with the long-term [vision](VISION.md). Audited against the code on 2026-11-25 (branch `milestone-6-assessment-generation`), and updated the same day with the CI #6 result.
+The single place that shows what is built, compared with the long-term [vision](VISION.md). Audited against the code on 2026-11-25 (branch `milestone-6-assessment-generation`), and updated the same day with the CI #6 result. Updated on 2026-11-28 for Milestone 7 slices 14 and 17–19, the design restyle (steps 1–5) and skill medals; rows not mentioned in that update still describe 2026-11-25.
 
 ## What SkillProve is
 
@@ -26,12 +26,12 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 |---|---|
 | 1. Company creates an assessment | ✅ Built and tested in CI #6 (web wizard, editor, AI generation with a mock provider, publish). There is no way for a company to sign up yet (Milestone 8), so this only works for companies created directly in the database |
 | 2. Company invites a candidate | ❌ No assessment invitations. `CompanyInvitation` is for company team members, not candidates |
-| 3. Candidate takes the assessment | ❌ Milestone 7. No attempt or submission endpoints, no candidate screens |
-| 4. Evaluation | ❌ Pure scoring functions exist and pass their tests (`scoreObjectiveAttempt`, `calculateVerifiedSkillScore`), but nothing calls them yet |
-| 5. Verified score appears in the Skill Passport | 🔄 Display, storage and immutability are built and tested (CI #6). Nothing produces a score yet, so the section is empty |
+| 3. Candidate takes the assessment | ✅ Milestone 7 slices 5–8, 13–14 and 17–18: published, fully objective `PUBLIC` assessments can be browsed and taken on mobile and web, with a server-side time limit. Assessments with short-answer, scenario or practical questions cannot be taken yet (slice 20 adds the notice for authors) |
+| 4. Evaluation | ✅ Automatic only, for multiple choice, true/false and multiple select (slices 1–2, 9–10). AI-assisted evaluation with human review is Milestone 12 |
+| 5. Verified score appears in the Skill Passport | ✅ Scoring writes verified scores through `recordVerifiedSkillScore`; the result screens and Skill Passport show them with a level and, from confidence 50, a medal. Checked on an iPhone and on the web |
 | 6. Company reviews and compares | ❌ No company access to attempts, results or candidates |
 
-**The loop does not work end to end yet.** Step 1 works for existing companies; steps 3–5 are Milestone 7.
+**The loop does not work end to end yet.** Steps 1 and 3–5 work (step 1 only for companies created directly in the database); steps 2 and 6 need Milestones 8–10.
 
 ## Status by vision section
 
@@ -43,7 +43,7 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Web: public landing page | 🔄 | `apps/web/src/app/page.tsx` is a connection-status page with sign-in links, language and theme menus. No product or marketing content |
 | Web: candidate registration and sign-in | 🔄 | Clerk pages at `/sign-in`, `/sign-up`. Browser tests for the signed-out and missing-key paths passed in CI #6. Real sign-in confirmed by hand on 2026-11-25; there is no automated test with real Clerk keys |
 | Web: company registration | ❌ | No endpoint or screen creates a `Company`. Companies exist only in test fixtures (`createCompany` in `packages/database/src/tests/support.ts`) |
-| Web: candidate dashboard | ❌ | No dashboard. Signed-in users land on profile, Skill Passport and account pages |
+| Web: candidate dashboard | ✅ | Candidate Home (`home-dashboard.tsx`, PR #32): stats, verified skills with medals, takeable assessments. Browser tests ran |
 | Web: company dashboard | ❌ | Only the assessment list. The "Candidates" and "Jobs" nav items are shown as not built (`app-shell.tsx`) |
 | Web: candidate discovery and search | ❌ | |
 | Web: skill assessments | 🔄 | Company authoring only (`apps/web/src/app/(auth)/(app)/assessments/`), tested in CI #6 (route, database and browser tests). Candidates cannot take assessments yet |
@@ -78,7 +78,7 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Receive assessment invitations | ❌ | |
 | Complete assessments | ❌ | Milestone 7 |
 | Assessment history | ❌ | Milestone 7 |
-| See verified skill scores | 🔄 | `/me/skill-passport` and both screens; display tested with sample data in CI #6. Nothing produces a real score until Milestone 7 |
+| See verified skill scores | ✅ | `/me/skill-passport` and both screens, now filled by automatic scoring (Milestone 7). Levels and medals shown from confidence 50 |
 | Profile visibility and privacy settings | ✅ | `/me/profile/privacy`, `getCandidateView`. Visibility tests in `skill-passport.db.test.ts`, the privacy route test and the privacy browser test passed in CI #6 |
 | Share the Skill Passport | ❌ | No share link or public passport |
 | Notifications | 🗄️ | |
@@ -269,7 +269,7 @@ M1–M7 stay as they are. M8 onward is reordered by dependency, core loop first.
 | # | Milestone | Unblocks | Status |
 |---|---|---|---|
 | 1–6 | Foundations, database, auth, profiles and Skill Passport, design system and i18n, assessment creation | | Built. Database, route and browser tests passed in CI #6 |
-| 7 | Candidates take assessments; **automatic** scoring of objective questions; verified scores | Loop steps 3–5 | In progress (slices 1–16 of 21 done) |
+| 7 | Candidates take assessments; **automatic** scoring of objective questions; verified scores | Loop steps 3–5 | In progress (slices 1–19 of 21 done; left: 20 authoring notice, 21 docs) |
 | 8 | Company onboarding: create a company, profile, owner membership, team invitations | Loop step 1 for real companies | Not started |
 | 9 | Assessment invitations: invite a candidate, accept/decline, deadlines, optional company passing score, in-app notifications | Loop step 2 | Not started |
 | 10 | Company results: attempts and results through candidate privacy, evaluation reports, comparison | Loop step 6 | Not started |
@@ -312,14 +312,38 @@ Decisions (2026-11-25):
 | 11 | api-client methods | ✅ `e57b872`, PR #10, CI green |
 | 12 | **Dev-only demo seed:** a demo company and 2–3 published, fully objective `PUBLIC` assessments (multiple choice, true/false, multiple select; a couple of skills; mixed difficulty) for testing on a phone. Refuses to run unless the database is local or a Neon branch named explicitly by ID that the server confirms is not `main`, and always when `NODE_ENV=production`. Database test: running it twice creates no duplicates, and the guard refuses unsafe targets | ✅ `95c638f`, PR #10, CI green; run on the dev database 2026-11-26 |
 | 13 | Mobile: browse assessments | ✅ `7e21dfd`, PR #11; checked on an iPhone (iOS, Expo Go) with the demo data |
-| 14 | Mobile: take an assessment. Confirm before starting ("the timer starts now, this uses 1 of N attempts") | |
+| 14 | Mobile: take an assessment. Confirm before starting ("the timer starts now, this uses 1 of N attempts") | ✅ `5d5a244`, PR #12; used on an iPhone (iOS, Expo Go) in the slice 15 check |
 | 15 | Mobile: result screen and Skill Passport changes | `5fb469b`. Checked on an iPhone (iOS, Expo Go) 2026-11-26: JavaScript intermediate 10/10 answered, result shown; Skill Passport shows JavaScript level Intermediate (score 50/100, confidence 50%), TypeScript and React "More assessments needed". Combining checked the same day: JavaScript basics 60% (3/5, weight 1.0) plus the latest JavaScript intermediate retake 60% (6/10, weight 1.2) gave score 60, confidence 75% and 2 evidence items, as `auto-v1` predicts |
 | 16 | Navigation, mobile and web: show company authoring only to company members, under a "Company" section; for candidates, "Assessments" means browse and take. Today candidates who open "Assessments" see "You are not a member of a company yet." (found on the phone, 2026-11-26) | ✅ `c9e7960`, PR #16; the Company section was confirmed on a member account after the demo-member seed (`93718d8`) |
-| 17 | Web: browse assessments (as slice 13). Also add the "Level" row (or "More assessments needed") to the web Skill Passport, which mobile already has | |
-| 18 | Web: take an assessment, with the same confirmation (as slice 14), including "the timer keeps running" | |
-| 19 | Web: result screen with the Skill Passport level per skill (as slice 15) | |
+| 17 | Web: browse assessments (as slice 13). Also add the "Level" row (or "More assessments needed") to the web Skill Passport, which mobile already has | ✅ `665bc19`, PR #22; browser tests ran |
+| 18 | Web: take an assessment, with the same confirmation (as slice 14), including "the timer keeps running" | ✅ `81b6ab1`, PR #23; browser tests ran |
+| 19 | Web: result screen with the Skill Passport level per skill (as slice 15) | ✅ `a2cfa51`, PR #24; browser tests ran |
 | 20 | Authoring notice, web and mobile: when a company publishes (or views) an assessment that contains short-answer, scenario or practical questions, say that candidates cannot take it yet, because automatic scoring covers only multiple choice, true/false and multiple select until AI evaluation with human review (Milestone 12). Today such an assessment publishes without a warning and silently never appears to candidates | |
-| 21 | Docs: `assessments.md`, `PROGRES.md`, this file | |
+| 21 | Docs: `assessments.md`, `PROGRES.md`, this file | 🔄 `PROGRES.md` and this file updated 2026-11-28; `assessments.md` (taking, scoring, medals) still to do, after slice 20 |
+
+### Design restyle and skill medals (done 2026-11-28)
+
+Not part of the original Milestone 7 slices; done alongside them so the candidate loop could be tried on a phone and on the web. Every restyle step was checked in a browser (light, dark, 360 px) and, where it touches mobile, on an iPhone (iOS, Expo Go). Android is not verified.
+
+| Step | What | PRs |
+|---|---|---|
+| 1 | Light-first design system, logo, landing page | #29, #30 |
+| 2 | Web signed-in shell: navy sidebar, light header | #31 |
+| 3 | Candidate Home on web; mobile bottom tabs, welcome and Home | #32, #33 |
+| 4 | Skill Passport, and Take (list, attempt, result), web and mobile | #34, #35 |
+| 5 | Profile and Privacy (5c), Account and settings (5d), company Assessments list and generation (5e), wizard and editor on web (5f) | #37, #38, #39, #42 |
+
+- **Skill medals** (PR #36): gold from a verified score of 80 (Expert), silver from 60 (Advanced), bronze from 40 (Intermediate), only at confidence 50 or more, so a medal always matches the level (`skillMedal` in `packages/shared`). Display only; nothing is stored. Shown on the Skill Passport, Home, results, the owner's Profile, and in the privacy preview only when verified skills are shown. Demo assessments that can reach a medal in one attempt: PR #41.
+- **Fix found during 5e** (PR #40): the editor showed a generic error for assessments whose rubric criteria have no description or scoring guidance (all demo assessments). The detail response now allows empty text there, and an unreadable response gets its own message.
+
+### Follow-ups (not in a milestone slice yet)
+
+- **Question dialog** in the web editor is not restyled (left out of 5f to keep it small).
+- **Company picker** on the web assessment list shows the start of the company ID and the role, marked unfinished, until companies have names (Milestone 8).
+- **Delete account and data export** (GDPR): only the candidate profile can be deleted today; listed under Milestone 16.
+- **Toasts**: still none on either platform (Milestone 16).
+- **"No connection" message on a phone** after the offline branches merged: see the next section.
+- **Dependency update slice**: Expo packages behind the SDK, `expo-network` pinned, and the audit findings listed in `PROGRES.md`.
 
 ### Loading, offline and timeouts (found on the phone, 2026-11-26)
 
