@@ -38,12 +38,12 @@ export const VALIDATION_MESSAGES = [
 ] as const;
 export type ValidationMessage = (typeof VALIDATION_MESSAGES)[number];
 
-const msg = (key: ValidationMessage) => key;
+export const msg = (key: ValidationMessage) => key;
 
-const requiredText = (max: number) => z.string(msg("required")).trim().min(1, msg("required")).max(max, msg("tooLong"));
+export const requiredText = (max: number) => z.string(msg("required")).trim().min(1, msg("required")).max(max, msg("tooLong"));
 
 /** Optional text: blank becomes null, so clients can send form values as they are. */
-const optionalText = (max: number) =>
+export const optionalText = (max: number) =>
   z
     .string()
     .trim()
@@ -51,7 +51,7 @@ const optionalText = (max: number) =>
     .nullish()
     .transform((value) => (value ? value : null));
 
-const optionalUrl = z
+export const optionalUrl = z
   .string()
   .trim()
   .max(300, msg("tooLong"))
@@ -94,7 +94,7 @@ function uniqueEnumList<const T extends readonly [string, ...string[]]>(values: 
 }
 
 /** A timestamp the client last saw. Updates are refused if the record changed since. */
-const expectedUpdatedAt = z.iso.datetime({ offset: true, message: msg("invalidDate") });
+export const expectedUpdatedAt = z.iso.datetime({ offset: true, message: msg("invalidDate") });
 
 const notInFuture = (date: string | null) => date === null || date <= todayInKosovo();
 
