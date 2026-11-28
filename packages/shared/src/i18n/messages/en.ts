@@ -51,6 +51,7 @@ export const en = {
   errors: {
     conflict: "This was changed somewhere else. Reload to see the latest version, then try again.",
     generic: "Something went wrong. Please try again.",
+    invalidResponse: "The app received data it could not read. Try again, and report it if it keeps happening.",
     network: "SkillProve could not be reached. Check your connection and try again.",
     offline: "No connection. Check your internet.",
     loadFailed: "This could not be loaded.",

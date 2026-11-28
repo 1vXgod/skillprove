@@ -259,7 +259,10 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
 
     const success = apiSuccessSchema(schema).safeParse(body);
     if (!response.ok || !success.success) {
-      throw new ApiClientError("INVALID_RESPONSE", "The API returned an unexpected response.", response.status);
+      // The paths name the fields that did not match, for logs and debugging. Users see the
+      // translated message for INVALID_RESPONSE, never this text.
+      const paths = success.success ? [] : [...new Set(success.error.issues.map((issue) => issue.path.join(".")))].slice(0, 5);
+      throw new ApiClientError("INVALID_RESPONSE", `The API returned an unexpected response${paths.length ? ` (${paths.join(", ")})` : ""}.`, response.status);
     }
     return success.data.data;
   }
@@ -366,6 +369,7 @@ export type ErrorMessageKey =
   | ValidationMessageKey
   | "errors.conflict"
   | "errors.network"
+  | "errors.invalidResponse"
   | "errors.generic"
   | "errors.rateLimited"
   | "errors.aiUnavailable"
@@ -387,6 +391,7 @@ export function validationMessageKey(code: string | undefined): ValidationMessag
 export function errorMessageKey(error: unknown): ErrorMessageKey {
   if (!(error instanceof ApiClientError)) return "errors.generic";
   if (error.code === "NETWORK_ERROR" || error.code === "TIMEOUT") return "errors.network";
+  if (error.code === "INVALID_RESPONSE") return "errors.invalidResponse";
   if (error.code === "RATE_LIMITED") return "errors.rateLimited";
   if (error.code === "SERVICE_UNAVAILABLE") return "errors.aiUnavailable";
   if (error.code === "PROFILE_REQUIRED") return "errors.profileRequired";

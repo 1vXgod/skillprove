@@ -261,6 +261,38 @@ test.describe("assessment workflows", () => {
     await expect(page.getByTestId("question-list")).not.toContainText("Second question?");
   });
 
+  test("opens a published assessment whose criteria have no description or guidance", async ({ page }) => {
+    // Regression: demo assessments store criteria like this (automatic scoring needs neither),
+    // and the editor used to show a generic error instead of the assessment.
+    const published = detail({
+      creationSource: "HUMAN",
+      version: { id: "ffffffff-ffff-4fff-8fff-ffffffffffff", version: 1, status: "PUBLISHED", publishedAt: NOW, createdAt: NOW, updatedAt: NOW },
+      hasOpenDraft: false,
+      hasPublishedVersion: true,
+      rubric: { id: "99999999-9999-4999-8999-999999999999", version: 1, published: true, criteria: [{ id: "88888888-8888-4888-8888-888888888888", key: "sql", title: "SQL", description: "", maxScore: 10, weight: 100, scoringGuidance: "", skillId: SKILL }] },
+    });
+    await mockApi(page, {
+      "GET /me": () => me("OWNER"),
+      ["GET /assessments/" + ASSESSMENT]: () => okJson(published),
+      ["GET /assessments/" + ASSESSMENT + "/versions"]: () => okJson({ items: [published.version] }),
+      ["GET /assessments/" + ASSESSMENT + "/preview"]: () => okJson({ title: "Backend basics", description: null, instructions: null, durationMinutes: 30, language: "en", questions: [] }),
+    });
+    await page.goto(`${HARNESS}?screen=editor&id=${ASSESSMENT}`);
+    await expect(page.getByTestId("assessment-editor")).toHaveAttribute("data-status", "PUBLISHED");
+    await expect(page.getByRole("heading", { name: "Backend basics" })).toBeVisible();
+    await expect(page.getByText(t("errors.generic"))).toHaveCount(0);
+    await expect(page.getByText(t("errors.invalidResponse"))).toHaveCount(0);
+    await page.getByRole("tab", { name: t("assessments.editor.rubric") }).click();
+    await expect(page.getByTestId("rubric-total")).toHaveText(t("assessments.rubric.total", { total: 100 }));
+  });
+
+  test("names an unreadable response instead of showing a generic error", async ({ page }) => {
+    await mockApi(page, { "GET /me": () => me("OWNER"), ["GET /assessments/" + ASSESSMENT]: () => okJson({ ...detail(), questions: "not a list" }) });
+    await page.goto(`${HARNESS}?screen=editor&id=${ASSESSMENT}`);
+    await expect(page.getByText(t("errors.invalidResponse"))).toBeVisible();
+    await expect(page.getByText(t("errors.generic"))).toHaveCount(0);
+  });
+
   test("checks rubric weights live and refuses to send a total other than 100", async ({ page }) => {
     const requests = await mockApi(page, { "GET /me": () => me("OWNER"), ["GET /assessments/" + ASSESSMENT]: () => okJson(detail()) });
     await page.goto(`${HARNESS}?screen=editor&id=${ASSESSMENT}`);

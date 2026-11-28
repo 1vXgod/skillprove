@@ -48,6 +48,7 @@ export const sq: Messages = {
   },
   errors: {
     conflict: "Kjo u ndryshua diku tjetër. Ringarko për të parë versionin më të ri dhe provo përsëri.",
+    invalidResponse: "Aplikacioni mori të dhëna që nuk mund t'i lexonte. Provo përsëri dhe njoftoje nëse vazhdon.",
     generic: "Diçka shkoi keq. Provo përsëri.",
     network: "SkillProve nuk u arrit. Kontrollo lidhjen dhe provo përsëri.",
     offline: "Nuk ka lidhje. Kontrollo internetin.",

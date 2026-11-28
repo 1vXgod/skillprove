@@ -101,6 +101,12 @@ interface DemoAssessment {
 /** One rubric criterion per skill, so automatic scoring gives each criterion that skill's result. */
 const CRITERION_TITLES: Record<string, string> = { javascript: "JavaScript", sql: "SQL", react: "React", typescript: "TypeScript" };
 
+/** Filled in so the editor shows complete criteria; automatic scoring itself needs neither. */
+export const CRITERION_TEXT = {
+  en: { description: "Measured by this assessment's objective questions for the skill.", scoringGuidance: "Scored automatically from the objective answers." },
+  sq: { description: "Matet nga pyetjet objektive të këtij vlerësimi për këtë aftësi.", scoringGuidance: "Vlerësohet automatikisht nga përgjigjet objektive." },
+} as const;
+
 const abc = (...texts: string[]): Choice[] => texts.map((text, i) => ({ id: String.fromCharCode(65 + i), text }));
 
 export const DEMO_ASSESSMENTS: readonly DemoAssessment[] = [
@@ -238,7 +244,7 @@ export async function seedDemoData(client: PrismaClient): Promise<{ created: num
           assessmentVersionId: version.id,
           version: 1,
           criteria: {
-            create: Object.entries(demo.skills).map(([slug, weight]) => ({ key: slug, title: CRITERION_TITLES[slug] ?? slug, weight, skillId: idOf(slug) })),
+            create: Object.entries(demo.skills).map(([slug, weight]) => ({ key: slug, title: CRITERION_TITLES[slug] ?? slug, ...CRITERION_TEXT[demo.language], weight, skillId: idOf(slug) })),
           },
         },
       });

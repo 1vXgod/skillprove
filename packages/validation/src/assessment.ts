@@ -292,7 +292,12 @@ export const rubricSchema = z.object({
   id: z.uuid(),
   version: z.number().int(),
   published: z.boolean(),
-  criteria: z.array(rubricCriterionSchema.extend({ id: z.uuid() })),
+  /**
+   * What the API sends back. Stored criteria may have no description or scoring guidance (the
+   * database allows it, and automatically scored criteria need neither), so both may be empty
+   * here. Saving a rubric still requires them through `rubricCriterionSchema`.
+   */
+  criteria: z.array(rubricCriterionSchema.extend({ id: z.uuid(), description: z.string(), scoringGuidance: z.string() })),
 });
 export type Rubric = z.infer<typeof rubricSchema>;
 
