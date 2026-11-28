@@ -39,3 +39,4 @@ export * from "./profile-completeness";
 export * from "./home";
 export * from "./clerk";
 export * from "./assessment-status";
+export * from "./company";

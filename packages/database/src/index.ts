@@ -10,6 +10,19 @@ export {
   loadUserAccess,
 } from "./repositories/authorization";
 export { companyScope, type CompanyScope } from "./repositories/company-scope";
+export {
+  CompanyDataError,
+  companiesCreatedSince,
+  createCompany,
+  getCompany,
+  listMyCompanies,
+  updateCompanyProfile,
+  type CompanyCreateData,
+  type CompanyDataErrorReason,
+  type CompanyProfileData,
+  type CompanyRecord,
+  type MyCompanyRecord,
+} from "./repositories/companies";
 export { CandidateDataError, type CandidateDataErrorReason } from "./repositories/candidate-errors";
 export {
   addSectionItem,
