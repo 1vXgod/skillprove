@@ -1,6 +1,6 @@
-# Assessments and AI generation
+# Assessments: creation, AI generation, taking and scoring
 
-Milestone 6 covers **creating** assessments, by hand or with AI. Taking them, submissions, evaluation and verified scores are not built (Milestone 7).
+Milestone 6 covers **creating** assessments, by hand or with AI. Milestone 7 covers **taking** them: attempts, submissions, automatic scoring of objective questions, and verified scores with levels and medals. See [Taking and scoring](#taking-and-scoring-milestone-7).
 
 ## How it fits together
 
@@ -112,8 +112,65 @@ Job responses contain only: id, status, assessment ID, retry count, error code, 
 
 ## Clients
 
-- **Web** (`/assessments`): dashboard, five-step wizard (basics, skills, level and type, duration and size, AI or manual), generation progress by polling, and the editor with details, questions (add, edit, reorder, remove, regenerate), rubric, candidate preview and version history. Wizard steps 6 and 7 (review and edit, save or publish) are the editor itself.
-- **Mobile**: read-only. List, details with status and versions, and generation status. Company members create and edit on the website.
+- **Web** (`/assessments`): list with status filter chips; a wizard with a seven-step stepper (basics, skills, level and type, duration and size, AI or manual, review; step 7, save or publish, is the editor); generation progress as a stepper (queued, generating, ready) by polling; and the editor with a publish-readiness card, details, questions (add, edit, reorder, remove, regenerate), rubric, candidate preview and version history.
+- **Mobile**: read-only for companies. List with status chips, details with status, versions and the generation job, and generation status. Company members create and edit on the website.
+- **Both**: an assessment with questions that cannot be scored automatically shows a notice to its authors (see [Authoring notice](#authoring-notice)).
+
+## Taking and scoring (Milestone 7)
+
+### What a candidate can take
+
+`GET /me/assessments` lists published versions of `PUBLIC`, undeleted assessments that have a published rubric and **only objective questions** (multiple choice, true/false, multiple select). The rule is `takeableVersion` in `packages/database/src/repositories/attempts.ts`. Assessments sent by a company to a chosen candidate (invitations) come later.
+
+### Attempts
+
+- **Profile required.** Starting needs a candidate profile; without one the API answers 409 `PROFILE_REQUIRED` and the apps ask the candidate to create one first.
+- **Start is idempotent.** `POST /me/assessments/:id/attempts` returns 201 with a new attempt, or 200 with the one already in progress, so a repeated tap never uses another attempt. The apps ask for confirmation first: the timer starts now, and this uses 1 of N attempts.
+- **Deadline, set by the server:** the version's `durationMinutes`, else `attemptTtlHours`, else 24 hours. Submissions get a 30-second grace period after the deadline (`SUBMISSION_GRACE_SECONDS`), on the server only; the apps show the exact deadline.
+- **Attempts count.** Every attempt counts toward `maxAttempts`, including expired and abandoned ones, so nobody can look at the questions and then retake. The most recent completed attempt per assessment is the one that counts.
+- **Answer keys never leave the server.** The attempt view includes questions only while it is in progress, without answers. Someone else's attempt is a 404, like a missing one.
+- **Submit once.** A second submit is 409 `CONFLICT`; after the deadline plus grace, 409 `ATTEMPT_EXPIRED`. The body holds answers only; any other field, such as a score, is dropped by the schema.
+
+### Scoring (`auto-v1`)
+
+Scoring runs on the server after the submit response is sent, from the stored submission only, in one transaction that writes the evaluation, criterion scores, per-skill results (`evaluation_skill_results`) and the verified score through `recordVerifiedSkillScore`.
+
+- **Per question:** right or wrong. Multiple select is all or nothing.
+- **Per skill in one attempt:** the percentage of that skill's questions answered correctly. A rubric criterion linked to a skill gets that skill's percentage, any other the overall one; rubric weights do not change automatic scores.
+- **Verified score per skill** (`calculateVerifiedSkillScore` in `packages/assessment-engine`): the average of the latest result per assessment, weighted by difficulty (Beginner 1, Intermediate 1.2, Advanced 1.4, Expert 1.6). **Confidence** is 5 per answered question across those results, capped at 100. Every calculation stores `formulaVersion: "auto-v1"` and its evidence, so old scores stay explainable if the formula changes.
+- **Failures.** A permanent error (such as an unreadable question) is recorded as a `FAILED` evaluation and the result state is `failed`, with no retry. A temporary error records nothing and is retried.
+- **Result.** `GET /me/attempts/:id/result` returns `state` (`pending`, `scored`, `failed`) with overall and per-skill percentages, never which answers were right. While `pending` the apps poll; a result still pending a minute after submit starts scoring again, at most once a minute per attempt.
+
+Worked example (checked on an iPhone on 2026-11-26): JavaScript basics 60% (Beginner, 5 questions answered) and JavaScript intermediate 60% (Intermediate, 10 answered) give a score of (60 × 1 + 60 × 1.2) / 2.2 = 60 and confidence 5 × 15 = 75.
+
+### Levels and medals
+
+Shown only when confidence is at least 50 (`VERIFIED_LEVEL_MIN_CONFIDENCE`); below that the apps say "more assessments needed".
+
+| Verified score | Level | Medal |
+|---|---|---|
+| 80 or more | Expert | Gold |
+| 60–79 | Advanced | Silver |
+| 40–59 | Intermediate | Bronze |
+| below 40 | Beginner | none |
+
+`skillMedal` in `packages/shared` draws the level as a medal, so the two never disagree. Medals are display only; nothing is stored. Outdated evidence draws the medal faded. Medals appear on the Skill Passport, Home, results, the owner's Profile, and in the privacy preview only when verified skills are shown to companies.
+
+### Authoring notice
+
+An assessment with any short-answer, scenario or practical question publishes normally but never appears to candidates, because automatic scoring covers only objective kinds. The web editor and the mobile assessment detail show a notice with the number of such questions, and the web publish confirmation adds that candidates still cannot take it until AI evaluation is available. `unscorableQuestionCount` in `packages/shared` uses the same rule as `takeableVersion`. Publishing stays allowed.
+
+### Candidate endpoints
+
+| Method and path | Notes |
+|---|---|
+| `GET /me/assessments` | takeable assessments |
+| `POST /me/assessments/:assessmentId/attempts` | start: 201 new or 200 in progress; 409 `PROFILE_REQUIRED` or `ATTEMPTS_EXHAUSTED` |
+| `GET /me/attempts/:attemptId` | own attempt; questions only while in progress |
+| `POST /me/attempts/:attemptId/submit` | answers only; 409 `CONFLICT` or `ATTEMPT_EXPIRED` |
+| `GET /me/attempts/:attemptId/result` | `pending`, `scored` or `failed` |
+
+Candidate clients: **Take** on mobile and web (list, confirmation, attempt with a timer, result with the Skill Passport level and medal per skill).
 
 ## Known limitations
 
@@ -122,4 +179,6 @@ Job responses contain only: id, status, assessment ID, retry count, error code, 
 - Skill weights on a draft are placeholders (equal) until publish.
 - Rubric criteria are ordered by key.
 - Content screening is pattern-based and can miss things or flag harmless text.
-- iOS and Android devices were not exercised.
+- Manual phone checks were done on an iPhone (iOS, Expo Go). Android was not exercised.
+- Assessments with short-answer, scenario or practical questions can be published but **cannot be taken** until AI evaluation with human review (Milestone 12).
+- Companies cannot see attempts or results yet (Milestone 10).
