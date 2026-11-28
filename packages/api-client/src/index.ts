@@ -376,7 +376,8 @@ export type ErrorMessageKey =
   | "errors.profileRequired"
   | "errors.attemptsExhausted"
   | "errors.attemptExpired"
-  | "errors.retriesExhausted";
+  | "errors.retriesExhausted"
+  | "errors.emailUnverified";
 
 /** The translation key for a field's validation code, or undefined for anything unrecognised. */
 export function validationMessageKey(code: string | undefined): ValidationMessageKey | undefined {
@@ -393,6 +394,7 @@ export function errorMessageKey(error: unknown): ErrorMessageKey {
   if (error.code === "NETWORK_ERROR" || error.code === "TIMEOUT") return "errors.network";
   if (error.code === "INVALID_RESPONSE") return "errors.invalidResponse";
   if (error.code === "RATE_LIMITED") return "errors.rateLimited";
+  if (error.code === "EMAIL_UNVERIFIED") return "errors.emailUnverified";
   if (error.code === "SERVICE_UNAVAILABLE") return "errors.aiUnavailable";
   if (error.code === "PROFILE_REQUIRED") return "errors.profileRequired";
   if (error.code === "ATTEMPTS_EXHAUSTED") return "errors.attemptsExhausted";

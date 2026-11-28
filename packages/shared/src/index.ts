@@ -25,6 +25,8 @@ export const API_ERROR_CODES = [
   "ATTEMPT_EXPIRED",
   /** A failed generation job has used every retry. Clients suggest starting a new generation. */
   "RETRIES_EXHAUSTED",
+  /** The action needs a verified email (creating a company). Clients ask the user to verify it. */
+  "EMAIL_UNVERIFIED",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];

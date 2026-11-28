@@ -54,6 +54,7 @@ export const sq: Messages = {
     offline: "Nuk ka lidhje. Kontrollo internetin.",
     loadFailed: "Kjo nuk mund të ngarkohej.",
     rateLimited: "Ke arritur kufirin e gjenerimit. Provo përsëri më vonë.",
+    emailUnverified: "Verifiko së pari adresën tënde të email-it. Mund ta bësh nga faqja e llogarisë.",
     aiUnavailable: "Gjenerimi me AI nuk është i disponueshëm tani.",
     profileRequired: "Krijo profilin para se të bësh një vlerësim.",
     attemptsExhausted: "I ke përdorur të gjitha tentativat për këtë vlerësim.",
