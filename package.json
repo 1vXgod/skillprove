@@ -17,7 +17,8 @@
     "db:migrate:deploy": "pnpm --filter @skillprove/database db:migrate:deploy",
     "db:migrate:status": "pnpm --filter @skillprove/database db:migrate:status",
     "db:seed": "pnpm --filter @skillprove/database db:seed",
-    "db:seed:demo": "pnpm --filter @skillprove/database db:seed:demo"
+    "db:seed:demo": "pnpm --filter @skillprove/database db:seed:demo",
+    "db:verify-company": "pnpm --filter @skillprove/database db:verify-company"
   },
   "devDependencies": {
     "turbo": "^2.11.10"

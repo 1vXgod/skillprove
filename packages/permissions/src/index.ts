@@ -23,4 +23,6 @@ export const COMPANY_ROLE_SETS = {
   /** Create, edit, generate and publish. Reviewers and viewers cannot. */
   authorAssessments: ["OWNER", "ADMIN", "RECRUITER"],
   deleteAssessments: ["OWNER", "ADMIN"],
+  /** Asking SkillProve to verify the company is the owners' decision. */
+  requestVerification: ["OWNER"],
 } as const satisfies Record<string, readonly CompanyRole[]>;

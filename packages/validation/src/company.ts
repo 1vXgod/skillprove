@@ -1,4 +1,4 @@
-import { COMPANY_LIMITS, COMPANY_SLUG_PATTERN, PROFILE_COUNTRY_CODES } from "@skillprove/shared";
+import { COMPANY_LIMITS, COMPANY_SLUG_PATTERN, isCompanyDomainEmail, PROFILE_COUNTRY_CODES } from "@skillprove/shared";
 import { z } from "zod";
 import { expectedUpdatedAt, msg, optionalText, optionalUrl, requiredText } from "./candidate";
 
@@ -150,3 +150,64 @@ export const myInvitationListSchema = z.object({ items: z.array(myInvitationSche
 export type MyInvitation = z.infer<typeof myInvitationSchema>;
 
 export const invitationAcceptedSchema = z.object({ companyId: z.uuid(), role: z.enum(COMPANY_ROLES) });
+
+// ---------------------------------------------------------------------------
+// Verification
+// ---------------------------------------------------------------------------
+
+/** What an owner submits for the team's manual check. The email must be on the website's domain. */
+export const verificationRequestSchema = z
+  .object({
+    legalName: requiredText(COMPANY_LIMITS.legalNameMax),
+    registrationNumber: z
+      .string(msg("required"))
+      .trim()
+      .transform((value) => value.replace(/\s/g, ""))
+      .refine((value) => value.length > 0, msg("required"))
+      .refine((value) => value.length <= COMPANY_LIMITS.registrationNumberMax, msg("tooLong"))
+      .refine((value) => /^[0-9]*$/.test(value), msg("invalidNumber")),
+    websiteUrl: optionalUrl.refine((value) => value !== null, msg("required")).transform((value) => value as string),
+    contactEmail: z
+      .string(msg("required"))
+      .trim()
+      .toLowerCase()
+      .min(1, msg("required"))
+      .max(254, msg("tooLong"))
+      .refine((value) => z.email().safeParse(value).success, msg("invalidEmail")),
+  })
+  .refine((value) => isCompanyDomainEmail(value.contactEmail, value.websiteUrl), { message: msg("emailNotCompanyDomain"), path: ["contactEmail"] });
+export type VerificationRequestInput = z.infer<typeof verificationRequestSchema>;
+
+/** A platform administrator's decision. The note is shown to the company's owners. */
+export const verificationReviewSchema = z.object({
+  decision: z.enum(["VERIFIED", "REJECTED"], msg("invalidChoice")),
+  note: optionalText(500),
+});
+
+export const verificationStatusSchema = z.object({
+  status: z.enum(VERIFICATION_STATUSES),
+  verifiedAt: z.iso.datetime().nullable(),
+  latest: z
+    .object({
+      status: z.enum(["PENDING", "APPROVED", "REJECTED"]),
+      reviewNote: z.string().nullable(),
+      createdAt: z.iso.datetime(),
+      reviewedAt: z.iso.datetime().nullable(),
+    })
+    .nullable(),
+});
+export type VerificationStatus = z.infer<typeof verificationStatusSchema>;
+
+/** A pending request as the platform administrators see it, with every detail they check. */
+export const verificationRequestAdminSchema = z.object({
+  id: z.uuid(),
+  companyId: z.uuid(),
+  companyName: z.string(),
+  companySlug: z.string(),
+  legalName: z.string(),
+  registrationNumber: z.string(),
+  websiteUrl: z.string(),
+  contactEmail: z.string(),
+  createdAt: z.iso.datetime(),
+});
+export const verificationRequestAdminListSchema = z.object({ items: z.array(verificationRequestAdminSchema) });

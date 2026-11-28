@@ -35,6 +35,7 @@ export const VALIDATION_MESSAGES = [
   "weightsMustTotal100",
   "needsCorrectAnswer",
   "duplicateKey",
+  "emailNotCompanyDomain",
 ] as const;
 export type ValidationMessage = (typeof VALIDATION_MESSAGES)[number];
 

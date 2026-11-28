@@ -47,6 +47,7 @@ export const en = {
     weightsMustTotal100: "Criterion weights must add up to exactly 100%.",
     needsCorrectAnswer: "Mark at least one correct answer, and make sure it matches an option.",
     duplicateKey: "Each item needs a different identifier.",
+    emailNotCompanyDomain: "Use an email address on the company's website domain, not a free email provider.",
   },
   errors: {
     conflict: "This was changed somewhere else. Reload to see the latest version, then try again.",
@@ -942,6 +943,8 @@ export const en = {
   },
   notifications: {
     companyInvitation: "You have been invited to join a company team.",
+    companyVerified: "Your company has been verified.",
+    companyRejected: "Your company's verification was not approved. See the note in company settings.",
   },
   take: {
     title: "Take an assessment",
