@@ -58,6 +58,9 @@ export const en = {
     rateLimited: "You have reached the generation limit. Try again later.",
     emailUnverified: "Verify your email address first. You can do it from your account page.",
     lastOwner: "A company needs at least one active owner. Make someone else an owner first.",
+    invitationInvalid: "This invitation is no longer valid. Ask the company for a new one.",
+    invitationEmailMismatch: "This invitation was sent to another email address. Sign in with that address to accept it.",
+    alreadyMember: "You are already a member of this company.",
     aiUnavailable: "AI generation is not available right now.",
     profileRequired: "Create your profile before taking an assessment.",
     attemptsExhausted: "You have used every attempt for this assessment.",
@@ -936,6 +939,9 @@ export const en = {
       jobs: "Generation status",
       readOnlyShort: "Edit assessments on the website.",
     },
+  },
+  notifications: {
+    companyInvitation: "You have been invited to join a company team.",
   },
   take: {
     title: "Take an assessment",

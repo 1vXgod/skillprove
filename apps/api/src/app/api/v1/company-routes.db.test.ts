@@ -1,9 +1,14 @@
 import { createSign, generateKeyPairSync, randomUUID } from "node:crypto";
 import { createPrismaClient, type PrismaClient } from "@skillprove/database";
 import { COMPANY_LIMITS } from "@skillprove/shared";
-import { companyMemberListSchema, companyMemberSchema, companySchema, myCompanyListSchema } from "@skillprove/validation";
+import { companyMemberListSchema, companyMemberSchema, companySchema, invitationCreatedSchema, invitationListSchema, myCompanyListSchema, myInvitationListSchema } from "@skillprove/validation";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { resetClerkForTests } from "../../../lib/auth/clerk";
+import { DELETE as revokeInvitationRoute } from "./companies/[companyId]/invitations/[invitationId]/route";
+import { GET as listInvitationsRoute, POST as inviteRoute } from "./companies/[companyId]/invitations/route";
+import { POST as acceptByTokenRoute } from "./invitations/accept/route";
+import { POST as acceptByIdRoute } from "./me/invitations/[invitationId]/accept/route";
+import { GET as myInvitationsRoute } from "./me/invitations/route";
 import { DELETE as removeMemberRoute, PUT as putMemberRoute } from "./companies/[companyId]/members/[memberId]/route";
 import { GET as listMembersRoute } from "./companies/[companyId]/members/route";
 import { GET as getCompanyRoute, PUT as putCompanyRoute } from "./companies/[companyId]/route";
@@ -212,6 +217,73 @@ describe.skipIf(!isLocal)("company API routes", () => {
       const list = companyMemberListSchema.parse((await call(listMembersRoute, { token: owner.token, params: { companyId: company.id } })).body.data);
       expect(list.items.map((m) => m.role)).toEqual(["OWNER"]);
       expect((await call(getCompanyRoute, { token: member.token, params: { companyId: company.id } })).status).toBe(403);
+    });
+  });
+  describe("invitations", () => {
+    it("lets owners invite, returning the token once and never in the list", async () => {
+      const { owner, company } = await createdCompany();
+      const invitee = await signedInUser();
+      const params = { companyId: company.id };
+      const created = await call(inviteRoute, { token: owner.token, method: "POST", params, body: { email: invitee.user.email, role: "RECRUITER" } });
+      expect(created.status).toBe(201);
+      const { invitation, token } = invitationCreatedSchema.parse(created.body.data);
+      expect(token.length).toBeGreaterThanOrEqual(40);
+      const list = await call(listInvitationsRoute, { token: owner.token, params });
+      expect(invitationListSchema.parse(list.body.data).items.map((i) => i.id)).toEqual([invitation.id]);
+      expect(JSON.stringify(list.body)).not.toContain(token);
+    });
+
+    it("refuses recruiters, invalid emails and duplicates", async () => {
+      const { owner, company } = await createdCompany();
+      const params = { companyId: company.id };
+      const recruiter = await signedInUser();
+      await db().companyMember.create({ data: { companyId: company.id, userId: recruiter.user.id, role: "RECRUITER" } });
+      expect((await call(inviteRoute, { token: recruiter.token, method: "POST", params, body: { email: "a@b.test", role: "VIEWER" } })).status).toBe(403);
+      const invalid = await call(inviteRoute, { token: owner.token, method: "POST", params, body: { email: "not-an-email", role: "BOSS" } });
+      expect(invalid.status).toBe(400);
+      expect(invalid.body.error?.fields).toMatchObject({ email: "invalidEmail", role: "invalidChoice" });
+      const email = `${randomUUID()}@test.invalid`;
+      expect((await call(inviteRoute, { token: owner.token, method: "POST", params, body: { email, role: "VIEWER" } })).status).toBe(201);
+      const duplicate = await call(inviteRoute, { token: owner.token, method: "POST", params, body: { email, role: "VIEWER" } });
+      expect(duplicate.status).toBe(409);
+      expect(duplicate.body.error?.fields).toEqual({ email: "duplicate" });
+    });
+
+    it("lets the invitee accept by link once, and others get the right error", async () => {
+      const { owner, company } = await createdCompany();
+      const invitee = await signedInUser();
+      const created = await call(inviteRoute, { token: owner.token, method: "POST", params: { companyId: company.id }, body: { email: invitee.user.email, role: "VIEWER" } });
+      const { token } = invitationCreatedSchema.parse(created.body.data);
+
+      const other = await signedInUser();
+      const mismatch = await call(acceptByTokenRoute, { token: other.token, method: "POST", body: { token } });
+      expect([mismatch.status, mismatch.body.error?.code]).toEqual([403, "INVITATION_EMAIL_MISMATCH"]);
+
+      const accepted = await call(acceptByTokenRoute, { token: invitee.token, method: "POST", body: { token } });
+      expect(accepted.status).toBe(200);
+      expect(accepted.body.data).toEqual({ companyId: company.id, role: "VIEWER" });
+      expect((await call(getCompanyRoute, { token: invitee.token, params: { companyId: company.id } })).status).toBe(200);
+
+      const reused = await call(acceptByTokenRoute, { token: invitee.token, method: "POST", body: { token } });
+      expect([reused.status, reused.body.error?.code]).toEqual([404, "INVITATION_INVALID"]);
+    });
+
+    it("lists the invitee's own invitations in the app and accepts by ID; revoked ones cannot be accepted", async () => {
+      const { owner, company } = await createdCompany();
+      const invitee = await signedInUser();
+      const params = { companyId: company.id };
+      const first = invitationCreatedSchema.parse((await call(inviteRoute, { token: owner.token, method: "POST", params, body: { email: invitee.user.email, role: "VIEWER" } })).body.data);
+      const mine = myInvitationListSchema.parse((await call(myInvitationsRoute, { token: invitee.token })).body.data);
+      expect(mine.items).toEqual([expect.objectContaining({ id: first.invitation.id, companyId: company.id, companyName: company.name, role: "VIEWER" })]);
+
+      expect((await call(revokeInvitationRoute, { token: owner.token, method: "DELETE", params: { companyId: company.id, invitationId: first.invitation.id } })).status).toBe(200);
+      const revoked = await call(acceptByIdRoute, { token: invitee.token, method: "POST", params: { invitationId: first.invitation.id } });
+      expect([revoked.status, revoked.body.error?.code]).toEqual([404, "INVITATION_INVALID"]);
+
+      const second = invitationCreatedSchema.parse((await call(inviteRoute, { token: owner.token, method: "POST", params, body: { email: invitee.user.email, role: "RECRUITER" } })).body.data);
+      const accepted = await call(acceptByIdRoute, { token: invitee.token, method: "POST", params: { invitationId: second.invitation.id } });
+      expect(accepted.body.data).toEqual({ companyId: company.id, role: "RECRUITER" });
+      expect((await call(acceptByIdRoute, { token: invitee.token, method: "POST", params: { invitationId: "x" } })).status).toBe(404);
     });
   });
 });

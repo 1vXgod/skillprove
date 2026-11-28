@@ -1,5 +1,6 @@
 import type { PrismaClient } from "../generated/prisma/client";
 import { getCompany } from "./companies";
+import { listPendingInvitations } from "./company-invitations";
 import { listCompanyMembers } from "./company-members";
 
 /**
@@ -23,6 +24,9 @@ export function companyScope(client: PrismaClient, companyId: string) {
     listTeam: () => listCompanyMembers(client, companyId),
 
     listInvitations: () => client.companyInvitation.findMany({ where: { companyId } }),
+
+    /** Pending, unexpired invitations, without tokens. */
+    listPendingInvitations: () => listPendingInvitations(client, companyId),
 
     listAssessments: () => client.assessment.findMany({ where: ownAssessment }),
 

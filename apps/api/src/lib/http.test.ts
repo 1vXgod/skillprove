@@ -132,6 +132,10 @@ describe("withErrorHandling", () => {
     expect(await respond("duplicate", "slug")).toEqual([409, "CONFLICT", { slug: "duplicate" }]);
     expect(await respond("forbidden", "self")).toEqual([403, "FORBIDDEN", null]);
     expect(await respond("last_owner")).toEqual([409, "LAST_OWNER", null]);
+    expect(await respond("invitation_invalid")).toEqual([404, "INVITATION_INVALID", null]);
+    expect(await respond("email_mismatch")).toEqual([403, "INVITATION_EMAIL_MISMATCH", null]);
+    expect(await respond("already_member")).toEqual([409, "ALREADY_MEMBER", null]);
+    expect(await respond("limit", "invitations")).toEqual([429, "RATE_LIMITED", null]);
     expect(await respond("something_else")).toEqual([500, "INTERNAL_ERROR", null]);
   });
 });

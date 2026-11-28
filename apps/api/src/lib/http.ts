@@ -71,11 +71,17 @@ function fromCompanyDataError(error: unknown): ApiError | null {
     case "email_unverified":
       return new ApiError("EMAIL_UNVERIFIED", "Verify your email address first.", 403);
     case "limit":
-      return new ApiError("RATE_LIMITED", "Company limit reached. Try again later.", 429);
+      return new ApiError("RATE_LIMITED", field === "invitations" ? "Too many pending invitations." : "Company limit reached. Try again later.", 429);
     case "forbidden":
       return new ApiError("FORBIDDEN", "You cannot make this change.", 403);
     case "last_owner":
       return new ApiError("LAST_OWNER", "A company must keep at least one active owner.", 409);
+    case "invitation_invalid":
+      return new ApiError("INVITATION_INVALID", "This invitation is not valid.", 404);
+    case "email_mismatch":
+      return new ApiError("INVITATION_EMAIL_MISMATCH", "This invitation is for another email address.", 403);
+    case "already_member":
+      return new ApiError("ALREADY_MEMBER", "Already a member of this company.", 409);
     default:
       return null;
   }

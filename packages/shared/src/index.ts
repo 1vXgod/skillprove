@@ -29,6 +29,12 @@ export const API_ERROR_CODES = [
   "EMAIL_UNVERIFIED",
   /** The change would leave a company without an active owner. Clients ask to make someone else an owner first. */
   "LAST_OWNER",
+  /** The invitation is unknown, expired, revoked or already used. */
+  "INVITATION_INVALID",
+  /** The invitation was sent to another email than the signed-in user's. */
+  "INVITATION_EMAIL_MISMATCH",
+  /** The user is already an active or suspended member of that company. */
+  "ALREADY_MEMBER",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
