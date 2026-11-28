@@ -1,8 +1,9 @@
 import { CONFIDENCE_PER_ANSWERED_QUESTION, decodeQuestion, encodeQuestion } from "@skillprove/assessment-engine";
 import { VERIFIED_LEVEL_MIN_CONFIDENCE } from "@skillprove/shared";
+import { rubricCriterionSchema } from "@skillprove/validation";
 import { describe, expect, it } from "vitest";
 import { UnsafeTestDatabaseError } from "../test-database-guard";
-import { checkDemoDatabaseUrl, DEMO_ASSESSMENTS, demoQuestionContent, parseProductionHosts } from "./demo";
+import { checkDemoDatabaseUrl, CRITERION_TEXT, DEMO_ASSESSMENTS, demoQuestionContent, parseProductionHosts } from "./demo";
 
 const dev = "postgresql://user:hunter2@ep-dev-1.eu.aws.neon.tech/neondb";
 const devPooled = "postgresql://user:hunter2@ep-dev-1-pooler.eu.aws.neon.tech/neondb";
@@ -64,6 +65,15 @@ describe("demo assessments", () => {
     const needed = VERIFIED_LEVEL_MIN_CONFIDENCE / CONFIDENCE_PER_ANSWERED_QUESTION;
     const perSkill = DEMO_ASSESSMENTS.flatMap((demo) => Object.keys(demo.skills).map((skill) => demo.questions.filter((q) => q.skill === skill).length));
     expect(Math.max(...perSkill)).toBeGreaterThanOrEqual(needed);
+  });
+
+  it("give every rubric criterion a description and scoring guidance an author could save", () => {
+    for (const demo of DEMO_ASSESSMENTS) {
+      for (const [slug, weight] of Object.entries(demo.skills)) {
+        const criterion = { key: slug, title: slug, ...CRITERION_TEXT[demo.language], weight, maxScore: 10 };
+        expect(rubricCriterionSchema.safeParse(criterion).success, `${demo.title}: ${slug}`).toBe(true);
+      }
+    }
   });
 
   it("are valid authoring content that scoring can read back, with weights totalling 100", () => {
