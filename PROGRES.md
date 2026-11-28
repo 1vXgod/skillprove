@@ -39,7 +39,7 @@ Medaljet e aftësive: PR #36; vlerësimet demo që arrijnë medalje me një tent
 
 ## Pjesërisht gati
 - **Zgjedhja e gjuhës:** në mobile ka buton SQ/EN në krye të aplikacionit (`apps/mobile/src/components/shell/screen.tsx`), para dhe pas hyrjes, dhe te Cilësimet. Hyrja vetë është ekrani i Clerk-ut pa zgjedhës të veçantë. Web nuk u kontrollua.
-- **Vlerësimet me pyetje të hapura:** një vlerësim me pyetje me përgjigje të shkurtër, skenar ose detyrë praktike publikohet, por kandidatët nuk mund ta marrin, sepse vlerësimi automatik mbulon vetëm pyetjet objektive. Hapi 20 shton njoftimin për autorët; vlerësimi me AI vjen në Milestone 12.
+- **Vlerësimet me pyetje të hapura:** një vlerësim me pyetje me përgjigje të shkurtër, skenar ose detyrë praktike publikohet, por kandidatët nuk mund ta marrin, sepse vlerësimi automatik mbulon vetëm pyetjet objektive. Autorët shohin një njoftim për këtë (hapi 20); vlerësimi me AI vjen në Milestone 12.
 - **Hyrja në mobile** kërkon `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`; pa të shfaqet mesazh "nuk është konfiguruar".
 
 ## Nuk është nisur
@@ -54,8 +54,9 @@ Medaljet e aftësive: PR #36; vlerësimet demo që arrijnë medalje me një tent
 ## Hapi tjetër
 1. ~~Bëj që 137 testet e bazës të ekzekutohen~~: u krye në CI #6.
 2. Ekipi rishikon kodin kryesor (auth, profili, Skill Passport, privatësia, assessments) që secili ta shpjegojë pjesën e vet.
-3. Përfundo Milestone 7 (hapat 1–19 gati): mbeten **hapi 20**, njoftimi për autorët kur një vlerësim ka pyetje që nuk mund të vlerësohen automatikisht, dhe **hapi 21**, dokumentimi (`docs/assessments.md` për marrjen, vlerësimin dhe medaljet). Lista e plotë e hapave është te [docs/STATUS.md](docs/STATUS.md#milestone-7-plan).
+3. ~~Përfundo Milestone 7~~: u krye (hapat 1–21). Marrja, vlerësimi `auto-v1`, nivelet, medaljet dhe njoftimi për autorët janë te `docs/assessments.md`. Lista e plotë e hapave është te [docs/STATUS.md](docs/STATUS.md#milestone-7-plan).
    Vendim më 2026-11-25: vlerësimi në Milestone 7 është **vetëm automatik**, për pyetjet objektive. Vlerësimi me AI me rishikim nga njeriu vjen më vonë.
+4. Milestone 8: regjistrimi i kompanive (shih [roadmap-in](docs/STATUS.md#roadmap)).
 
 ## Detyra për më vonë
 - **Kërkimi i aftësive pa theks:** përdoruesit shqiptarë shpesh shkruajnë "e" për "ë" dhe "c" për "ç", p.sh. "te dhena" nuk e gjen "Të dhëna". Kërkimi duhet t'i trajtojë si të njëjta (`packages/database/src/repositories/skills.ts`).
@@ -88,6 +89,6 @@ Në dokumente emërtohen vetëm Milestone 6 dhe 7. Pjesa tjetër është rindër
 | 4 | Profili i kandidatit, Skill Passport, privatësia | ✅ Gati |
 | 5 | Design system dhe i18n (shqip/anglisht) | ✅ Gati |
 | 6 | Krijimi i vlerësimeve (me dorë ose me AI) | ✅ Gati |
-| 7 | Marrja dhe vlerësimi i testeve, rezultatet e verifikuara | 🔄 Në punë (hapat 1–19 nga 21; mbeten 20 njoftimi për autorët dhe 21 dokumentimi) |
+| 7 | Marrja dhe vlerësimi i testeve, rezultatet e verifikuara | ✅ Gati (hapat 1–21) |
 
 Roadmap-i nga milestone 8 e tutje (vendosur më 2026-11-25: M8 regjistrimi i kompanive → M9 ftesat → M10 rezultatet për kompanitë → M11 kërkimi → M12 vlerësimi me AI me rishikim nga njeriu → …) është te [docs/STATUS.md](docs/STATUS.md#roadmap).
