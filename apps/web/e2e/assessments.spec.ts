@@ -178,7 +178,13 @@ test.describe("assessment workflows", () => {
 
     await page.getByRole("button", { name: t("assessments.wizard.next") }).click();
     await expect(page.getByTestId("wizard-summary")).toContainText("SQL");
-    await page.getByRole("button", { name: t("assessments.wizard.start") }).click();
+    // The stepper marks where you are, and Review can jump back to a step and return.
+    await expect(page.locator('nav li[aria-current="step"]')).toContainText(t("assessments.wizard.steps.review"));
+    await page.getByRole("button", { name: t("assessments.wizard.editStep", { step: t("assessments.wizard.questionCount") }) }).click();
+    await expect(page.getByRole("heading", { level: 2, name: t("assessments.wizard.steps.size") })).toBeFocused();
+    await expect(page.getByLabel(t("assessments.wizard.questionCount"))).toHaveValue("6");
+    for (let i = 0; i < 2; i++) await page.getByRole("button", { name: t("assessments.wizard.next") }).click();
+    await page.getByRole("button", { name: t("assessments.wizard.generate") }).click();
 
     await expect.poll(() => requests.find((r) => r.path.endsWith("/generate"))?.headers["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/);
     const sent = requests.find((r) => r.path.endsWith("/generate"))?.body as { questionCount: number; skills: unknown[] };
@@ -202,7 +208,7 @@ test.describe("assessment workflows", () => {
     await page.getByRole("button", { name: t("assessments.wizard.next") }).click();
     await page.getByLabel(t("assessments.wizard.methodManual")).check();
     await page.getByRole("button", { name: t("assessments.wizard.next") }).click();
-    await page.getByRole("button", { name: t("assessments.wizard.start") }).click();
+    await page.getByRole("button", { name: t("assessments.wizard.createDraft") }).click();
     await expect.poll(() => requests.some((r) => r.method === "POST" && r.path === "/companies/" + COMPANY + "/assessments")).toBe(true);
     expect(requests.find((r) => r.method === "POST")?.body).toMatchObject({ title: "Hand written", skillIds: [SKILL] });
   });
@@ -291,7 +297,9 @@ test.describe("assessment workflows", () => {
     await expect(page.getByTestId("question-list")).toContainText("Explain an index.");
     expect(requests.find((r) => r.method === "POST")?.body).toMatchObject({ kind: "short_answer", expectedCriteria: ["Mentions lookup speed", "Mentions write cost"], skillId: SKILL });
 
-    await page.getByRole("button", { name: t("assessments.question.remove") }).first().click();
+    // Second question? is now first; its actions are in the ⋯ menu.
+    await page.getByRole("button", { name: t("assessments.editor.questionActions", { position: 1 }) }).click();
+    await page.getByRole("menuitem", { name: t("assessments.question.remove") }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: t("assessments.question.remove") }).click();
     await expect(page.getByTestId("question-list")).not.toContainText("Second question?");
   });
@@ -375,6 +383,29 @@ test.describe("assessment workflows", () => {
     await page.getByRole("button", { name: t("assessments.editor.editNewDraft") }).click();
     await expect(page.getByTestId("assessment-editor")).toHaveAttribute("data-status", "DRAFT");
     await expect(page.getByLabel(t("assessments.wizard.assessmentTitle"))).toBeEnabled();
+  });
+
+  test("shows a ready draft as ready, and deletes from the keyboard menu only after confirming", async ({ page }) => {
+    const requests = await mockApi(page, {
+      "GET /me": () => me("OWNER"),
+      ["GET /assessments/" + ASSESSMENT]: () => okJson(detail()),
+      ["DELETE /assessments/" + ASSESSMENT]: () => okJson({ deleted: true }),
+    });
+    await page.goto(`${HARNESS}?screen=editor&id=${ASSESSMENT}`);
+    const readiness = page.getByTestId("publish-readiness");
+    await expect(readiness).toContainText(t("assessments.editor.readyToPublish"));
+    await expect(readiness.getByTestId("publish-issues")).toHaveCount(0);
+
+    const more = page.getByRole("button", { name: t("assessments.editor.moreActions") });
+    await more.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("menuitem", { name: t("assessments.editor.delete") })).toBeFocused();
+    await page.keyboard.press("Enter");
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm).toBeVisible();
+    expect(requests.some((r) => r.method === "DELETE")).toBe(false);
+    await confirm.getByRole("button", { name: t("assessments.editor.delete") }).click();
+    await expect.poll(() => requests.some((r) => r.method === "DELETE")).toBe(true);
   });
 
   test("publishes after confirmation", async ({ page }) => {

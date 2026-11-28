@@ -1,21 +1,34 @@
 "use client";
 
-import { ASSESSMENT_LIMITS, type AssessmentDifficulty, type AssessmentLanguage, type AssessmentTypeName } from "@skillprove/shared";
+import { ASSESSMENT_DIFFICULTIES, ASSESSMENT_LIMITS, ASSESSMENT_TYPES, type AssessmentDifficulty, type AssessmentLanguage, type AssessmentTypeName } from "@skillprove/shared";
 import { fieldErrors, generationRequestSchema, manualAssessmentInputSchema } from "@skillprove/validation";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useI18n } from "../../lib/i18n";
 import { errorMessage, fieldErrorsOf, fieldMessage, useApiClient } from "../../lib/use-api";
-import { Alert, Badge, Button, Card, CardContent, CardHeader, Input, Progress, Radio, RadioGroup, Select, Textarea } from "../ui";
+import { BarChartIcon, ChevronLeftIcon, ChevronRightIcon, ClipboardIcon, ClockIcon, EditIcon, InfoIcon, LayersIcon, PlusIcon, SparkleIcon, SuccessIcon, UsersIcon } from "../icons";
+import { Alert, Button, Card, CardContent, ChipGroup, IconTile, Input, Radio, RadioGroup, Select, Stepper, Textarea, type StepState } from "../ui";
 import { LoadError } from "./assessment-list";
 import { useCompany, useOptions } from "./shared";
 import { SkillPicker, type PickedSkill } from "./skill-picker";
 
 type Method = "ai" | "manual";
 const STEP_KEYS = ["basic", "skills", "level", "size", "method", "review", "publish"] as const;
-/** Steps 1-5 happen here. Steps 6 and 7 (review and edit, save or publish) continue in the editor. */
+type StepKey = (typeof STEP_KEYS)[number];
+/** Steps 1-6 happen here. Step 7 (save or publish) continues in the editor, after review. */
 const WIZARD_STEPS = 5;
+
+const STEP_ICONS: Record<StepKey, ReactNode> = {
+  basic: <InfoIcon size={20} />,
+  skills: <LayersIcon size={20} />,
+  level: <BarChartIcon size={20} />,
+  size: <ClockIcon size={20} />,
+  method: <SparkleIcon size={20} />,
+  review: <ClipboardIcon size={20} />,
+  publish: <SuccessIcon size={20} />,
+};
+const TYPE_ICONS: Record<AssessmentTypeName, ReactNode> = { KNOWLEDGE: <InfoIcon size={18} />, PRACTICAL: <EditIcon size={18} />, SCENARIO_BASED: <UsersIcon size={18} /> };
 
 interface Draft {
   title: string;
@@ -52,6 +65,8 @@ export function AssessmentWizard() {
     method: "ai",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const cardRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   // One key per wizard, so a double click or a retry after a lost response reuses the same job.
   const idempotencyKey = useRef(crypto.randomUUID());
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
@@ -118,147 +133,219 @@ export function AssessmentWizard() {
   if (company.query.isSuccess && !company.canAuthor) return <Alert tone="warning">{t("assessments.noPermission")}</Alert>;
 
   const last = step === WIZARD_STEPS;
-  const next = () => {
-    if (validate(step)) setStep(step + 1);
+  /** Moves to a step and puts focus on its heading, so screen readers hear where they are. */
+  const go = (target: number) => {
+    setStep(target);
+    requestAnimationFrame(() => headingRef.current?.focus());
   };
+  /** Validates, then continues; on failure the first invalid field gets focus. */
+  const advance = (onValid: () => void) => {
+    if (validate(step)) return onValid();
+    requestAnimationFrame(() => cardRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+  };
+  const stepKey: StepKey = STEP_KEYS[step] ?? "review";
+  const stepName = t(`assessments.wizard.steps.${stepKey}`);
 
   return (
     <div className="flex max-w-3xl flex-col gap-6" data-testid="assessment-wizard">
-      <nav aria-label={t("assessments.wizard.title")}>
+      <nav aria-label={t("assessments.wizard.title")} className="flex flex-col gap-4">
         <p className="type-label text-muted-foreground" aria-live="polite">
-          {t("assessments.wizard.step", { current: Math.min(step + 1, STEP_KEYS.length), total: STEP_KEYS.length })}
+          {t("assessments.wizard.step", { current: step + 1, total: STEP_KEYS.length })}
+          <span className="sm:hidden"> · {stepName}</span>
         </p>
-        <Progress value={((step + 1) / STEP_KEYS.length) * 100} label={t("assessments.wizard.title")} className="mt-2" />
-        <ol className="mt-3 flex flex-wrap gap-2">
-          {STEP_KEYS.map((key, index) => (
-            <li key={key}>
-              <Badge tone={index === step ? "info" : index < step ? "success" : "neutral"} className={index === step ? "" : "opacity-80"}>
-                <span aria-current={index === step ? "step" : undefined}>
-                  {index + 1}. {t(`assessments.wizard.steps.${key}`)}
-                </span>
-              </Badge>
-            </li>
-          ))}
-        </ol>
+        {/* Seven steps do not fit a phone; there the line above names the current one. */}
+        <Stepper
+          className="hidden sm:flex"
+          steps={STEP_KEYS.map((key, index) => {
+            const state: StepState = index < step ? "done" : index === step ? "active" : "pending";
+            return { key, label: t(`assessments.wizard.steps.${key}`), state, stateLabel: t(`assessments.generation.stepState.${state}`), showSpinner: false };
+          })}
+        />
       </nav>
 
-      <Card>
-        <CardHeader title={t(`assessments.wizard.steps.${STEP_KEYS[step] ?? "review"}`)} />
-        <CardContent className="flex flex-col gap-4 pt-4">
-          {step === 0 && (
-            <>
-              <Input
-                label={t("assessments.wizard.assessmentTitle")}
-                helperText={draft.method === "ai" ? t("assessments.wizard.assessmentTitleHint") : undefined}
-                value={draft.title}
-                onChange={(e) => set("title", e.target.value)}
-                maxLength={ASSESSMENT_LIMITS.titleMax}
-                error={fieldError("title")}
-              />
-              <Textarea label={t("assessments.wizard.assessmentDescription")} value={draft.description} onChange={(e) => set("description", e.target.value)} maxLength={ASSESSMENT_LIMITS.descriptionMax} />
-              <Select label={t("assessments.wizard.language")} value={draft.language} onChange={(e) => set("language", e.target.value as AssessmentLanguage)} options={options.language} />
-            </>
-          )}
+      <div ref={cardRef}>
+        <Card>
+          <CardContent className="flex flex-col gap-5">
+            <div className="flex items-center gap-3">
+              <IconTile icon={STEP_ICONS[stepKey]} />
+              <div className="flex min-w-0 flex-col">
+                <h2 ref={headingRef} tabIndex={-1} className="type-h3 text-foreground outline-none">
+                  {stepName}
+                </h2>
+                <p className="type-body-small text-muted-foreground">{t(`assessments.wizard.help.${stepKey === "publish" ? "review" : stepKey}`)}</p>
+              </div>
+            </div>
 
-          {step === 1 && (
-            <>
-              <SkillPicker value={draft.skills} onChange={(skills) => set("skills", skills)} error={fieldError("skills") ?? fieldError("skillIds")} />
-              {draft.method === "ai" &&
-                draft.skills.map((skill) => (
-                  <Select
-                    key={skill.id}
-                    label={t("assessments.wizard.expectedLevel", { name: skill.name })}
-                    value={draft.levels[skill.id] ?? draft.difficulty}
-                    onChange={(e) => set("levels", { ...draft.levels, [skill.id]: e.target.value as AssessmentDifficulty })}
-                    options={options.difficulty}
-                  />
-                ))}
-            </>
-          )}
-
-          {step === 2 && (
-            <>
-              <Select label={t("assessments.wizard.difficulty")} value={draft.difficulty} onChange={(e) => set("difficulty", e.target.value as AssessmentDifficulty)} options={options.difficulty} error={fieldError("difficulty")} />
-              <Select label={t("assessments.wizard.type")} value={draft.assessmentType} onChange={(e) => set("assessmentType", e.target.value as AssessmentTypeName)} options={options.type} helperText={t(`assessments.typeHelp.${draft.assessmentType}`)} error={fieldError("assessmentType")} />
-            </>
-          )}
-
-          {step === 3 && (
-            <>
-              <Input label={t("assessments.wizard.duration")} type="number" inputMode="numeric" min={ASSESSMENT_LIMITS.minDurationMinutes} max={ASSESSMENT_LIMITS.maxDurationMinutes} value={draft.durationMinutes} onChange={(e) => set("durationMinutes", e.target.value)} error={fieldError("durationMinutes")} />
-              <Input label={t("assessments.wizard.questionCount")} type="number" inputMode="numeric" min={ASSESSMENT_LIMITS.minQuestions} max={ASSESSMENT_LIMITS.maxQuestions} value={draft.questionCount} onChange={(e) => set("questionCount", e.target.value)} error={fieldError("questionCount")} disabled={draft.method === "manual"} />
-            </>
-          )}
-
-          {step === 4 && (
-            <>
-              <RadioGroup legend={t("assessments.wizard.steps.method")}>
-                <Radio name="method" label={t("assessments.wizard.methodAi")} description={t("assessments.wizard.methodAiHelp")} checked={draft.method === "ai"} onChange={() => set("method", "ai")} />
-                <Radio name="method" label={t("assessments.wizard.methodManual")} description={t("assessments.wizard.methodManualHelp")} checked={draft.method === "manual"} onChange={() => set("method", "manual")} />
-              </RadioGroup>
-              {draft.method === "ai" && (
-                <Textarea
-                  label={t("assessments.wizard.additional")}
-                  helperText={t("assessments.wizard.additionalHint")}
-                  value={draft.additional}
-                  onChange={(e) => set("additional", e.target.value)}
-                  maxLength={ASSESSMENT_LIMITS.additionalInstructionsMax}
-                  error={fieldError("additionalInstructions")}
+            {step === 0 && (
+              <>
+                <Input
+                  label={t("assessments.wizard.assessmentTitle")}
+                  helperText={draft.method === "ai" ? t("assessments.wizard.assessmentTitleHint") : undefined}
+                  value={draft.title}
+                  onChange={(e) => set("title", e.target.value)}
+                  maxLength={ASSESSMENT_LIMITS.titleMax}
+                  error={fieldError("title")}
                 />
-              )}
-            </>
-          )}
-
-          {step === 5 && (
-            <>
-              <p className="type-body-small text-muted-foreground">{t("assessments.wizard.reviewHelp")}</p>
-              <dl className="grid gap-2 sm:grid-cols-2" data-testid="wizard-summary">
-                <Summary label={t("assessments.wizard.assessmentTitle")} value={draft.title || "—"} />
-                <Summary label={t("assessments.wizard.language")} value={t(`assessments.language.${draft.language}`)} />
-                <Summary label={t("assessments.wizard.steps.skills")} value={draft.skills.map((s) => s.name).join(", ")} />
-                <Summary label={t("assessments.wizard.difficulty")} value={t(`assessments.difficulty.${draft.difficulty}`)} />
-                <Summary label={t("assessments.wizard.type")} value={t(`assessments.type.${draft.assessmentType}`)} />
-                <Summary label={t("assessments.wizard.duration")} value={draft.durationMinutes} />
-                <Summary label={t("assessments.wizard.questionCount")} value={draft.method === "ai" ? draft.questionCount : "—"} />
-                <Summary label={t("assessments.wizard.steps.method")} value={draft.method === "ai" ? t("assessments.wizard.methodAi") : t("assessments.wizard.methodManual")} />
-              </dl>
-              {draft.method === "ai" && <Alert tone="info">{t("assessments.wizard.aiNotice")}</Alert>}
-            </>
-          )}
-
-          {start.isError && !Object.keys(serverErrors).length && <Alert tone="error">{errorMessage(t, start.error)}</Alert>}
-
-          <div className="flex justify-between gap-3 pt-2">
-            <Button type="button" variant="outline" disabled={step === 0 || start.isPending} onClick={() => setStep(step - 1)}>
-              {t("assessments.wizard.back")}
-            </Button>
-            {last ? (
-              <Button
-                type="button"
-                loading={start.isPending}
-                onClick={() => {
-                  if (validate(WIZARD_STEPS)) start.mutate();
-                }}
-              >
-                {t("assessments.wizard.start")}
-              </Button>
-            ) : (
-              <Button type="button" onClick={next}>
-                {t("assessments.wizard.next")}
-              </Button>
+                <Textarea label={t("assessments.wizard.assessmentDescription")} value={draft.description} onChange={(e) => set("description", e.target.value)} maxLength={ASSESSMENT_LIMITS.descriptionMax} />
+                <Select label={t("assessments.wizard.language")} value={draft.language} onChange={(e) => set("language", e.target.value as AssessmentLanguage)} options={options.language} />
+              </>
             )}
-          </div>
-        </CardContent>
-      </Card>
+
+            {step === 1 && (
+              <>
+                <SkillPicker value={draft.skills} onChange={(skills) => set("skills", skills)} error={fieldError("skills") ?? fieldError("skillIds")} />
+                {draft.method === "ai" &&
+                  draft.skills.map((skill) => (
+                    <div key={skill.id} className="flex flex-col gap-2">
+                      <span aria-hidden="true" className="type-label text-foreground">
+                        {t("assessments.wizard.expectedLevel", { name: skill.name })}
+                      </span>
+                      <ChipGroup
+                        legend={t("assessments.wizard.expectedLevel", { name: skill.name })}
+                        name={`level-${skill.id}`}
+                        value={draft.levels[skill.id] ?? draft.difficulty}
+                        onChange={(level) => set("levels", { ...draft.levels, [skill.id]: level })}
+                        options={ASSESSMENT_DIFFICULTIES.map((value) => ({ value, label: t(`assessments.difficulty.${value}`) }))}
+                      />
+                    </div>
+                  ))}
+              </>
+            )}
+
+            {step === 2 && (
+              <>
+                <RadioGroup legend={t("assessments.wizard.difficulty")}>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {ASSESSMENT_DIFFICULTIES.map((value) => (
+                      <Radio key={value} card icon={<BarChartIcon size={18} />} name="difficulty" label={t(`assessments.difficulty.${value}`)} checked={draft.difficulty === value} onChange={() => set("difficulty", value)} />
+                    ))}
+                  </div>
+                </RadioGroup>
+                {fieldError("difficulty") && <p className="type-body-small text-destructive">{fieldError("difficulty")}</p>}
+                <RadioGroup legend={t("assessments.wizard.type")}>
+                  {ASSESSMENT_TYPES.map((value) => (
+                    <Radio
+                      key={value}
+                      card
+                      icon={TYPE_ICONS[value]}
+                      name="assessmentType"
+                      label={t(`assessments.type.${value}`)}
+                      description={t(`assessments.typeHelp.${value}`)}
+                      checked={draft.assessmentType === value}
+                      onChange={() => set("assessmentType", value)}
+                    />
+                  ))}
+                </RadioGroup>
+                {fieldError("assessmentType") && <p className="type-body-small text-destructive">{fieldError("assessmentType")}</p>}
+              </>
+            )}
+
+            {step === 3 && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input
+                  label={t("assessments.wizard.duration")}
+                  type="number"
+                  inputMode="numeric"
+                  min={ASSESSMENT_LIMITS.minDurationMinutes}
+                  max={ASSESSMENT_LIMITS.maxDurationMinutes}
+                  value={draft.durationMinutes}
+                  onChange={(e) => set("durationMinutes", e.target.value)}
+                  error={fieldError("durationMinutes")}
+                />
+                <Input
+                  label={t("assessments.wizard.questionCount")}
+                  type="number"
+                  inputMode="numeric"
+                  min={ASSESSMENT_LIMITS.minQuestions}
+                  max={ASSESSMENT_LIMITS.maxQuestions}
+                  value={draft.questionCount}
+                  onChange={(e) => set("questionCount", e.target.value)}
+                  error={fieldError("questionCount")}
+                  helperText={draft.method === "manual" ? t("assessments.wizard.manualCountHelp") : undefined}
+                  disabled={draft.method === "manual"}
+                />
+              </div>
+            )}
+
+            {step === 4 && (
+              <>
+                <RadioGroup legend={t("assessments.wizard.steps.method")}>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Radio card icon={<SparkleIcon size={18} />} name="method" label={t("assessments.wizard.methodAi")} description={t("assessments.wizard.methodAiHelp")} checked={draft.method === "ai"} onChange={() => set("method", "ai")} />
+                    <Radio card icon={<EditIcon size={18} />} name="method" label={t("assessments.wizard.methodManual")} description={t("assessments.wizard.methodManualHelp")} checked={draft.method === "manual"} onChange={() => set("method", "manual")} />
+                  </div>
+                </RadioGroup>
+                {draft.method === "ai" && (
+                  <Textarea
+                    label={t("assessments.wizard.additional")}
+                    helperText={t("assessments.wizard.additionalHint")}
+                    value={draft.additional}
+                    onChange={(e) => set("additional", e.target.value)}
+                    maxLength={ASSESSMENT_LIMITS.additionalInstructionsMax}
+                    error={fieldError("additionalInstructions")}
+                  />
+                )}
+              </>
+            )}
+
+            {step === 5 && (
+              <>
+                <dl className="grid gap-3 sm:grid-cols-2" data-testid="wizard-summary">
+                  <Summary label={t("assessments.wizard.assessmentTitle")} value={draft.title || "—"} step={0} onEdit={go} />
+                  <Summary label={t("assessments.wizard.language")} value={t(`assessments.language.${draft.language}`)} step={0} onEdit={go} />
+                  <Summary label={t("assessments.wizard.steps.skills")} value={draft.skills.map((s) => s.name).join(", ")} step={1} onEdit={go} />
+                  <Summary label={t("assessments.wizard.difficulty")} value={t(`assessments.difficulty.${draft.difficulty}`)} step={2} onEdit={go} />
+                  <Summary label={t("assessments.wizard.type")} value={t(`assessments.type.${draft.assessmentType}`)} step={2} onEdit={go} />
+                  <Summary label={t("assessments.wizard.duration")} value={draft.durationMinutes} step={3} onEdit={go} />
+                  <Summary label={t("assessments.wizard.questionCount")} value={draft.method === "ai" ? draft.questionCount : "—"} step={3} onEdit={go} />
+                  <Summary label={t("assessments.wizard.steps.method")} value={draft.method === "ai" ? t("assessments.wizard.methodAi") : t("assessments.wizard.methodManual")} step={4} onEdit={go} />
+                </dl>
+                {draft.method === "ai" && <Alert tone="info">{t("assessments.wizard.aiNotice")}</Alert>}
+                <p className="type-body-small text-muted-foreground">{t("assessments.wizard.laterInEditor")}</p>
+              </>
+            )}
+
+            {start.isError && !Object.keys(serverErrors).length && <Alert tone="error">{errorMessage(t, start.error)}</Alert>}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Stays in reach on long steps. */}
+      <div className="sticky bottom-4 z-[var(--sp-z-sticky)] flex items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 shadow-card">
+        <Button type="button" variant="ghost" icon={<ChevronLeftIcon size={16} />} disabled={step === 0 || start.isPending} onClick={() => go(step - 1)}>
+          {t("assessments.wizard.back")}
+        </Button>
+        {last ? (
+          <Button type="button" variant="glow" icon={draft.method === "ai" ? <SparkleIcon size={16} /> : <PlusIcon size={16} />} loading={start.isPending} onClick={() => advance(() => start.mutate())}>
+            {draft.method === "ai" ? t("assessments.wizard.generate") : t("assessments.wizard.createDraft")}
+          </Button>
+        ) : (
+          <Button type="button" onClick={() => advance(() => go(step + 1))}>
+            {t("assessments.wizard.next")}
+            <ChevronRightIcon size={16} />
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
 
-function Summary({ label, value }: { label: string; value: string }) {
+function Summary({ label, value, step, onEdit }: { label: string; value: string; step: number; onEdit: (step: number) => void }) {
+  const { t } = useI18n();
   return (
-    <div className="flex flex-col gap-0.5 rounded-md bg-muted/50 p-3">
-      <dt className="type-caption text-muted-foreground">{label}</dt>
-      <dd className="type-body-small text-foreground">{value}</dd>
+    <div className="flex items-start justify-between gap-3 rounded-lg border border-border p-3">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <dt className="type-caption text-muted-foreground">{label}</dt>
+        <dd className="break-words type-body-small text-foreground">{value}</dd>
+      </div>
+      <button
+        type="button"
+        onClick={() => onEdit(step)}
+        aria-label={t("assessments.wizard.editStep", { step: label })}
+        className="shrink-0 rounded-md px-1 type-label text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        {t("assessments.wizard.edit")}
+      </button>
     </div>
   );
 }
