@@ -23,6 +23,17 @@ export {
   type CompanyRecord,
   type MyCompanyRecord,
 } from "./repositories/companies";
+export {
+  acceptInvitation,
+  createInvitation,
+  INVITATION_TTL_DAYS,
+  listMyInvitations,
+  listPendingInvitations,
+  MAX_PENDING_INVITATIONS,
+  revokeInvitation,
+  type InvitationRecord,
+  type MyInvitationRecord,
+} from "./repositories/company-invitations";
 export { listCompanyMembers, removeCompanyMember, updateCompanyMember, type CompanyMemberRecord, type MemberChange } from "./repositories/company-members";
 export { CandidateDataError, type CandidateDataErrorReason } from "./repositories/candidate-errors";
 export {

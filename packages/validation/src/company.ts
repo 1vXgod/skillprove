@@ -106,3 +106,47 @@ export const companyMemberSchema = z.object({
 });
 export const companyMemberListSchema = z.object({ items: z.array(companyMemberSchema) });
 export type CompanyMember = z.infer<typeof companyMemberSchema>;
+
+// ---------------------------------------------------------------------------
+// Team invitations
+// ---------------------------------------------------------------------------
+
+export const invitationCreateSchema = z.object({
+  email: z
+    .string(msg("required"))
+    .trim()
+    .toLowerCase()
+    .min(1, msg("required"))
+    .max(254, msg("tooLong"))
+    .refine((value) => z.email().safeParse(value).success, msg("invalidEmail")),
+  role: z.enum(COMPANY_ROLES, msg("invalidChoice")),
+});
+export type InvitationCreateInput = z.infer<typeof invitationCreateSchema>;
+
+/** Accepting from the invite link. The token is opaque; its length only guards against junk. */
+export const invitationAcceptSchema = z.object({ token: z.string(msg("required")).trim().min(20, msg("invalidChoice")).max(200, msg("invalidChoice")) });
+
+export const invitationSchema = z.object({
+  id: z.uuid(),
+  email: z.string(),
+  role: z.enum(COMPANY_ROLES),
+  status: z.enum(["PENDING", "ACCEPTED", "REVOKED", "EXPIRED"]),
+  expiresAt: z.iso.datetime(),
+  createdAt: z.iso.datetime(),
+});
+export const invitationListSchema = z.object({ items: z.array(invitationSchema) });
+export type Invitation = z.infer<typeof invitationSchema>;
+
+/**
+ * Returned once, to the inviter. There is no email sending yet: the inviter copies the link,
+ * which the web app builds from `token` as /invite/<token>.
+ */
+export const invitationCreatedSchema = z.object({ invitation: invitationSchema, token: z.string() });
+export type InvitationCreated = z.infer<typeof invitationCreatedSchema>;
+
+/** A pending invitation addressed to the signed-in user, for the in-app list. */
+export const myInvitationSchema = invitationSchema.extend({ companyId: z.uuid(), companyName: z.string() });
+export const myInvitationListSchema = z.object({ items: z.array(myInvitationSchema) });
+export type MyInvitation = z.infer<typeof myInvitationSchema>;
+
+export const invitationAcceptedSchema = z.object({ companyId: z.uuid(), role: z.enum(COMPANY_ROLES) });

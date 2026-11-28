@@ -167,6 +167,9 @@ describe("error message keys", () => {
     expect(errorMessageKey(new ApiClientError("INVALID_RESPONSE", "x", 200))).toBe("errors.invalidResponse");
     expect(errorMessageKey(new ApiClientError("EMAIL_UNVERIFIED", "x", 403))).toBe("errors.emailUnverified");
     expect(errorMessageKey(new ApiClientError("LAST_OWNER", "x", 409))).toBe("errors.lastOwner");
+    expect(errorMessageKey(new ApiClientError("INVITATION_INVALID", "x", 404))).toBe("errors.invitationInvalid");
+    expect(errorMessageKey(new ApiClientError("INVITATION_EMAIL_MISMATCH", "x", 403))).toBe("errors.invitationEmailMismatch");
+    expect(errorMessageKey(new ApiClientError("ALREADY_MEMBER", "x", 409))).toBe("errors.alreadyMember");
     expect(errorMessageKey(new ApiClientError("BAD_REQUEST", "x", 400, { x: "made-up" }))).toBe("errors.generic");
     expect(errorMessageKey(new Error("boom"))).toBe("errors.generic");
     expect(validationMessageKey("endBeforeStart")).toBe("validation.endBeforeStart");

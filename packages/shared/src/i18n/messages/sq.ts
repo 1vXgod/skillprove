@@ -56,6 +56,9 @@ export const sq: Messages = {
     rateLimited: "Ke arritur kufirin e gjenerimit. Provo përsëri më vonë.",
     emailUnverified: "Verifiko së pari adresën tënde të email-it. Mund ta bësh nga faqja e llogarisë.",
     lastOwner: "Një kompani duhet të ketë të paktën një pronar aktiv. Bëje së pari dikë tjetër pronar.",
+    invitationInvalid: "Kjo ftesë nuk është më e vlefshme. Kërkoji kompanisë një të re.",
+    invitationEmailMismatch: "Kjo ftesë u dërgua në një adresë tjetër email-i. Kyçu me atë adresë për ta pranuar.",
+    alreadyMember: "Je tashmë anëtar i kësaj kompanie.",
     aiUnavailable: "Gjenerimi me AI nuk është i disponueshëm tani.",
     profileRequired: "Krijo profilin para se të bësh një vlerësim.",
     attemptsExhausted: "I ke përdorur të gjitha tentativat për këtë vlerësim.",
@@ -933,6 +936,9 @@ export const sq: Messages = {
       jobs: "Gjendja e gjenerimit",
       readOnlyShort: "Vlerësimet i ndryshon në uebfaqe.",
     },
+  },
+  notifications: {
+    companyInvitation: "Je ftuar të bashkohesh me ekipin e një kompanie.",
   },
   take: {
     title: "Bëj një vlerësim",

@@ -6,9 +6,20 @@ import { isUniqueViolation } from "./candidate-errors";
 /**
  * Expected failures of company operations. The API maps them by `reason`: not_found → 404,
  * stale and duplicate → 409, email_unverified → 403, limit → 429, forbidden → 403 (a rule about
- * who is changed, such as one's own membership or an owner), last_owner → 409.
+ * who is changed, such as one's own membership or an owner), last_owner → 409,
+ * invitation_invalid → 404, email_mismatch → 403, already_member → 409.
  */
-export type CompanyDataErrorReason = "not_found" | "stale" | "duplicate" | "email_unverified" | "limit" | "forbidden" | "last_owner";
+export type CompanyDataErrorReason =
+  | "not_found"
+  | "stale"
+  | "duplicate"
+  | "email_unverified"
+  | "limit"
+  | "forbidden"
+  | "last_owner"
+  | "invitation_invalid"
+  | "email_mismatch"
+  | "already_member";
 
 export class CompanyDataError extends Error {
   constructor(

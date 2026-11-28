@@ -378,7 +378,10 @@ export type ErrorMessageKey =
   | "errors.attemptExpired"
   | "errors.retriesExhausted"
   | "errors.emailUnverified"
-  | "errors.lastOwner";
+  | "errors.lastOwner"
+  | "errors.invitationInvalid"
+  | "errors.invitationEmailMismatch"
+  | "errors.alreadyMember";
 
 /** The translation key for a field's validation code, or undefined for anything unrecognised. */
 export function validationMessageKey(code: string | undefined): ValidationMessageKey | undefined {
@@ -397,6 +400,9 @@ export function errorMessageKey(error: unknown): ErrorMessageKey {
   if (error.code === "RATE_LIMITED") return "errors.rateLimited";
   if (error.code === "EMAIL_UNVERIFIED") return "errors.emailUnverified";
   if (error.code === "LAST_OWNER") return "errors.lastOwner";
+  if (error.code === "INVITATION_INVALID") return "errors.invitationInvalid";
+  if (error.code === "INVITATION_EMAIL_MISMATCH") return "errors.invitationEmailMismatch";
+  if (error.code === "ALREADY_MEMBER") return "errors.alreadyMember";
   if (error.code === "SERVICE_UNAVAILABLE") return "errors.aiUnavailable";
   if (error.code === "PROFILE_REQUIRED") return "errors.profileRequired";
   if (error.code === "ATTEMPTS_EXHAUSTED") return "errors.attemptsExhausted";
