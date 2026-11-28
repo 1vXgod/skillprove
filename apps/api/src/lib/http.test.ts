@@ -114,4 +114,22 @@ describe("withErrorHandling", () => {
     expect(await respond("not_submitted")).toEqual([409, "CONFLICT"]);
     expect(await respond("something_else")).toEqual([500, "INTERNAL_ERROR"]);
   });
+
+  it("maps each company failure, with 403 for an unverified email and 429 for the daily limit", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const respond = async (reason: string, field?: string) => {
+      const error = Object.assign(new Error("Company data error"), { name: "CompanyDataError", reason, field });
+      const response = await withErrorHandling(() => {
+        throw error;
+      })();
+      const body = (await response.json()) as { error: { code: string; fields?: Record<string, string> } };
+      return [response.status, body.error.code, body.error.fields ?? null];
+    };
+    expect(await respond("email_unverified")).toEqual([403, "EMAIL_UNVERIFIED", null]);
+    expect(await respond("limit")).toEqual([429, "RATE_LIMITED", null]);
+    expect(await respond("not_found")).toEqual([404, "NOT_FOUND", null]);
+    expect(await respond("stale")).toEqual([409, "CONFLICT", null]);
+    expect(await respond("duplicate", "slug")).toEqual([409, "CONFLICT", { slug: "duplicate" }]);
+    expect(await respond("something_else")).toEqual([500, "INTERNAL_ERROR", null]);
+  });
 });

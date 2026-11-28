@@ -57,6 +57,26 @@ function fromCandidateDataError(error: unknown): ApiError | null {
   }
 }
 
+/** Expected company failures, recognised by shape for the same reason. */
+function fromCompanyDataError(error: unknown): ApiError | null {
+  if (!(error instanceof Error) || error.name !== "CompanyDataError" || !("reason" in error)) return null;
+  const field = "field" in error && typeof error.field === "string" ? error.field : undefined;
+  switch (error.reason) {
+    case "not_found":
+      return notFound();
+    case "stale":
+      return new ApiError("CONFLICT", "This was changed elsewhere. Reload and try again.", 409);
+    case "duplicate":
+      return new ApiError("CONFLICT", "This already exists.", 409, field ? { [field]: "duplicate" } : undefined);
+    case "email_unverified":
+      return new ApiError("EMAIL_UNVERIFIED", "Verify your email address first.", 403);
+    case "limit":
+      return new ApiError("RATE_LIMITED", "Company limit reached. Try again later.", 429);
+    default:
+      return null;
+  }
+}
+
 /** Expected failures while taking an assessment, recognised by shape for the same reason. */
 function fromAttemptDataError(error: unknown): ApiError | null {
   if (!(error instanceof Error) || error.name !== "AttemptDataError" || !("reason" in error)) return null;
@@ -149,7 +169,7 @@ export function withErrorHandling<Args extends unknown[]>(
     try {
       return await handler(...args);
     } catch (error) {
-      const expected = error instanceof ApiError ? error : (fromCandidateDataError(error) ?? fromAssessmentDataError(error) ?? fromAttemptDataError(error));
+      const expected = error instanceof ApiError ? error : (fromCandidateDataError(error) ?? fromAssessmentDataError(error) ?? fromAttemptDataError(error) ?? fromCompanyDataError(error));
       if (expected) return fail(expected.code, expected.message, expected.status, expected.fields);
       console.error("Unhandled API error", JSON.stringify(describeError(error)));
       return fail("INTERNAL_ERROR", "Something went wrong.", 500);

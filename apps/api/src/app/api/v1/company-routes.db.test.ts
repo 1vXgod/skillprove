@@ -1,0 +1,166 @@
+import { createSign, generateKeyPairSync, randomUUID } from "node:crypto";
+import { createPrismaClient, type PrismaClient } from "@skillprove/database";
+import { COMPANY_LIMITS } from "@skillprove/shared";
+import { companySchema, myCompanyListSchema } from "@skillprove/validation";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { resetClerkForTests } from "../../../lib/auth/clerk";
+import { GET as getCompanyRoute, PUT as putCompanyRoute } from "./companies/[companyId]/route";
+import { POST as postCompanyRoute } from "./companies/route";
+import { GET as myCompaniesRoute } from "./me/companies/route";
+
+/**
+ * The real route handlers, guards, Clerk token verification and repositories, against a
+ * local database. Tokens are signed with a throwaway key, so Clerk is never contacted.
+ * Only localhost databases are accepted here.
+ */
+const url = process.env.TEST_DATABASE_URL;
+const isLocal = (() => {
+  if (!url) return false;
+  const host = new URL(url).hostname;
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(host)) {
+    throw new Error("Refusing to run API database tests against a non-local database. See docs/database.md.");
+  }
+  return true;
+})();
+
+const holder = vi.hoisted(() => ({ db: null as PrismaClient | null }));
+vi.mock("../../../lib/db", () => ({ getDb: () => holder.db }));
+
+const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const ISSUER = "https://test-instance.clerk.accounts.dev";
+
+const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+function tokenFor(subject: string) {
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = `${encode({ alg: "RS256", typ: "JWT", kid: "k" })}.${encode({ iss: ISSUER, sub: subject, sid: "sess", iat: now - 5, nbf: now - 5, exp: now + 120 })}`;
+  return `${unsigned}.${createSign("RSA-SHA256").update(unsigned).sign(privateKey).toString("base64url")}`;
+}
+
+type Handler = (request: Request, context: never) => Promise<Response>;
+
+async function call(handler: Handler, options: { token?: string; method?: string; path?: string; body?: unknown; params?: Record<string, string> } = {}) {
+  const request = new Request(`http://localhost:4000/api/v1${options.path ?? "/test"}`, {
+    method: options.method ?? "GET",
+    headers: { ...(options.token ? { authorization: `Bearer ${options.token}` } : {}), "content-type": "application/json" },
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+  const response = await handler(request, { params: Promise.resolve(options.params ?? {}) } as never);
+  return { status: response.status, body: (await response.json()) as { success: boolean; data?: unknown; error?: { code: string; fields?: Record<string, string> } } };
+}
+
+const savedEnv = { ...process.env };
+
+describe.skipIf(!isLocal)("company API routes", () => {
+  beforeAll(() => {
+    process.env.CLERK_SECRET_KEY = "test-only-not-a-real-secret";
+    process.env.CLERK_PUBLISHABLE_KEY = `pk_test_${Buffer.from("test-instance.clerk.accounts.dev$").toString("base64")}`;
+    process.env.CLERK_JWT_KEY = publicKey.export({ type: "spki", format: "pem" }).toString();
+    process.env.CORS_ALLOWED_ORIGINS = "http://localhost:3000";
+    resetClerkForTests();
+    holder.db = createPrismaClient(url ?? "");
+  });
+  afterAll(async () => {
+    await holder.db?.$disconnect();
+    process.env = savedEnv;
+    resetClerkForTests();
+  });
+
+  const db = () => {
+    if (!holder.db) throw new Error("No test database.");
+    return holder.db;
+  };
+
+  /** A user already synced from Clerk; `email: null` means the email is not verified. */
+  async function signedInUser(email: string | null = `${randomUUID()}@test.invalid`) {
+    const subject = `user_${randomUUID().replaceAll("-", "")}`;
+    const user = await db().user.create({ data: { authSubject: subject, email } });
+    return { user, token: tokenFor(subject) };
+  }
+
+  const name = () => `Kompania ${randomUUID().slice(0, 8)}`;
+
+  async function createdCompany() {
+    const owner = await signedInUser();
+    const created = await call(postCompanyRoute, { token: owner.token, method: "POST", body: { name: name() } });
+    expect(created.status).toBe(201);
+    return { owner, company: companySchema.parse(created.body.data) };
+  }
+
+  it("requires a session", async () => {
+    expect((await call(postCompanyRoute, { method: "POST", body: { name: "X" } })).status).toBe(401);
+    expect((await call(myCompaniesRoute)).status).toBe(401);
+  });
+
+  it("creates a company, makes the creator its OWNER and lists it under /me/companies", async () => {
+    const { owner, company } = await createdCompany();
+    expect(company.verificationStatus).toBe("UNVERIFIED");
+    const mine = myCompanyListSchema.parse((await call(myCompaniesRoute, { token: owner.token })).body.data);
+    expect(mine.items).toEqual([{ companyId: company.id, name: company.name, slug: company.slug, role: "OWNER", verificationStatus: "UNVERIFIED" }]);
+  });
+
+  it("validates the body and ignores a verification status sent by the client", async () => {
+    const { token } = await signedInUser();
+    const invalid = await call(postCompanyRoute, { token, method: "POST", body: { name: "", websiteUrl: "javascript:x" } });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.error?.fields).toMatchObject({ name: "required", websiteUrl: "invalidUrl" });
+    const sneaky = await call(postCompanyRoute, { token, method: "POST", body: { name: name(), verificationStatus: "VERIFIED" } });
+    expect(companySchema.parse(sneaky.body.data).verificationStatus).toBe("UNVERIFIED");
+  });
+
+  it("answers 403 EMAIL_UNVERIFIED without a verified email", async () => {
+    const { token } = await signedInUser(null);
+    const response = await call(postCompanyRoute, { token, method: "POST", body: { name: name() } });
+    expect(response.status).toBe(403);
+    expect(response.body.error?.code).toBe("EMAIL_UNVERIFIED");
+  });
+
+  it("answers 429 RATE_LIMITED after the daily limit", async () => {
+    const { token } = await signedInUser();
+    for (let i = 0; i < COMPANY_LIMITS.createPerDay; i++) {
+      expect((await call(postCompanyRoute, { token, method: "POST", body: { name: name() } })).status).toBe(201);
+    }
+    const response = await call(postCompanyRoute, { token, method: "POST", body: { name: name() } });
+    expect(response.status).toBe(429);
+    expect(response.body.error?.code).toBe("RATE_LIMITED");
+  });
+
+  it("shows the profile to members only, with the same 403 for outsiders and unknown IDs", async () => {
+    const { owner, company } = await createdCompany();
+    const params = { companyId: company.id };
+    expect((await call(getCompanyRoute, { token: owner.token, params })).status).toBe(200);
+    const outsider = await signedInUser();
+    expect((await call(getCompanyRoute, { token: outsider.token, params })).status).toBe(403);
+    expect((await call(getCompanyRoute, { token: outsider.token, params: { companyId: randomUUID() } })).status).toBe(403);
+    expect((await call(getCompanyRoute, { token: outsider.token, params: { companyId: "not-a-uuid" } })).status).toBe(403);
+  });
+
+  it("lets owners and admins edit the profile, not recruiters, and refuses stale edits", async () => {
+    const { owner, company } = await createdCompany();
+    const params = { companyId: company.id };
+    const body = { name: company.name, slug: company.slug, description: "Ndërtojmë softuer.", registrationNumber: "811 234 567", expectedUpdatedAt: company.updatedAt };
+
+    const recruiter = await signedInUser();
+    await db().companyMember.create({ data: { companyId: company.id, userId: recruiter.user.id, role: "RECRUITER" } });
+    expect((await call(putCompanyRoute, { token: recruiter.token, method: "PUT", params, body })).status).toBe(403);
+
+    const updated = await call(putCompanyRoute, { token: owner.token, method: "PUT", params, body });
+    expect(updated.status).toBe(200);
+    expect(companySchema.parse(updated.body.data)).toMatchObject({ description: "Ndërtojmë softuer.", registrationNumber: "811234567", verificationStatus: "UNVERIFIED" });
+
+    const stale = await call(putCompanyRoute, { token: owner.token, method: "PUT", params, body });
+    expect(stale.status).toBe(409);
+  });
+
+  it("answers 409 with a field error when the slug belongs to another company", async () => {
+    const { owner, company } = await createdCompany();
+    const other = await createdCompany();
+    const response = await call(putCompanyRoute, {
+      token: owner.token,
+      method: "PUT",
+      params: { companyId: company.id },
+      body: { name: company.name, slug: other.company.slug, expectedUpdatedAt: company.updatedAt },
+    });
+    expect(response.status).toBe(409);
+    expect(response.body.error?.fields).toEqual({ slug: "duplicate" });
+  });
+});

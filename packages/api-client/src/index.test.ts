@@ -165,6 +165,7 @@ describe("error message keys", () => {
     expect(errorMessageKey(new ApiClientError("NETWORK_ERROR", "x"))).toBe("errors.network");
     // A response the client cannot read gets its own message, never the generic one.
     expect(errorMessageKey(new ApiClientError("INVALID_RESPONSE", "x", 200))).toBe("errors.invalidResponse");
+    expect(errorMessageKey(new ApiClientError("EMAIL_UNVERIFIED", "x", 403))).toBe("errors.emailUnverified");
     expect(errorMessageKey(new ApiClientError("BAD_REQUEST", "x", 400, { x: "made-up" }))).toBe("errors.generic");
     expect(errorMessageKey(new Error("boom"))).toBe("errors.generic");
     expect(validationMessageKey("endBeforeStart")).toBe("validation.endBeforeStart");

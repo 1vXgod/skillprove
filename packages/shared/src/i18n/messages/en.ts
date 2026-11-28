@@ -56,6 +56,7 @@ export const en = {
     offline: "No connection. Check your internet.",
     loadFailed: "This could not be loaded.",
     rateLimited: "You have reached the generation limit. Try again later.",
+    emailUnverified: "Verify your email address first. You can do it from your account page.",
     aiUnavailable: "AI generation is not available right now.",
     profileRequired: "Create your profile before taking an assessment.",
     attemptsExhausted: "You have used every attempt for this assessment.",
