@@ -11,6 +11,8 @@ function fakeClient(user: object | null) {
     update: vi.fn().mockResolvedValue({ id: "u1" }),
     updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+    findMany: vi.fn().mockResolvedValue([]),
+    count: vi.fn().mockResolvedValue(0),
   });
   const tx = new Proxy({}, { get: (cache: Record<string, unknown>, key: string) => (cache[key] ??= model()) });
   const $transaction = vi.fn((run: (t: unknown) => unknown) => run(tx));

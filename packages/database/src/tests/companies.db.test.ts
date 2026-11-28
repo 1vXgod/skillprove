@@ -82,6 +82,8 @@ describe.skipIf(hasNoTestDatabase)("companies", () => {
     const kept = await createCompany(db, user.id, data(`Kept ${crypto.randomUUID().slice(0, 8)}`));
     const removed = await createCompany(db, user.id, data(`Removed ${crypto.randomUUID().slice(0, 8)}`));
     const deleted = await createCompany(db, user.id, data(`Deleted ${crypto.randomUUID().slice(0, 8)}`));
+    // A company keeps an active owner (database trigger), so someone else owns it before this user leaves.
+    await db.companyMember.create({ data: { companyId: removed.id, userId: (await verifiedUser()).id, role: "OWNER" } });
     await db.companyMember.updateMany({ where: { companyId: removed.id, userId: user.id }, data: { status: "REMOVED", removedAt: new Date() } });
     await db.company.update({ where: { id: deleted.id }, data: { deletedAt: new Date() } });
 

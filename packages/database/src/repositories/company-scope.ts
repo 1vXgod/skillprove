@@ -1,5 +1,6 @@
 import type { PrismaClient } from "../generated/prisma/client";
 import { getCompany } from "./companies";
+import { listCompanyMembers } from "./company-members";
 
 /**
  * The tenant boundary for company-facing reads. Every query is filtered by the company fixed
@@ -17,6 +18,9 @@ export function companyScope(client: PrismaClient, companyId: string) {
     getCompany: () => getCompany(client, companyId),
 
     listMembers: () => client.companyMember.findMany({ where: { companyId } }),
+
+    /** The team as the members page shows it: active and suspended members with their email. */
+    listTeam: () => listCompanyMembers(client, companyId),
 
     listInvitations: () => client.companyInvitation.findMany({ where: { companyId } }),
 

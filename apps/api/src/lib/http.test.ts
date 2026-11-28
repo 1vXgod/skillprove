@@ -130,6 +130,8 @@ describe("withErrorHandling", () => {
     expect(await respond("not_found")).toEqual([404, "NOT_FOUND", null]);
     expect(await respond("stale")).toEqual([409, "CONFLICT", null]);
     expect(await respond("duplicate", "slug")).toEqual([409, "CONFLICT", { slug: "duplicate" }]);
+    expect(await respond("forbidden", "self")).toEqual([403, "FORBIDDEN", null]);
+    expect(await respond("last_owner")).toEqual([409, "LAST_OWNER", null]);
     expect(await respond("something_else")).toEqual([500, "INTERNAL_ERROR", null]);
   });
 });

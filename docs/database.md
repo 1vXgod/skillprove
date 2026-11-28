@@ -166,6 +166,7 @@ Users are not hard-deleted, because evaluation history refers to them. `anonymiz
 3. Erase content: set `responses` to null on submissions and `excerpt` to null on evidence, recording `contentErasedAt`. Triggers allow only this change. Delete the stored files.
 4. Delete `UserSkill`, `Notification` and `UserDevice` rows.
 5. Set `status` to `ANONYMIZED` and clear `email` and `authSubject`. A check constraint requires this.
+6. Remove company memberships and revoke platform admin rights. This runs after step 5, so the last-owner trigger never blocks a deletion: a company whose only active owner this was is left without one, audited as `company.owner_missing`, until a platform administrator assigns another.
 
 Scores, IDs and audit records remain, with no direct identity attached. The retention period and whether this meets legal requirements still need review.
 
@@ -190,11 +191,11 @@ Scores, IDs and audit records remain, with no direct identity attached. The rete
 
 ### Rules enforced by hand-written SQL
 
-Prisma cannot express these, so they live at the end of migration `20261103100000_core_data_models`, plus the list checks in `20261104120000_candidate_interests_technologies`, the automatic evaluator check in `20261125100000_automatic_evaluator` and the skill result rules in `20261126100000_evaluation_skill_results`. `migrate diff` does not detect changes to them, so change them only through a new migration, and add a test.
+Prisma cannot express these, so they live at the end of migration `20261103100000_core_data_models`, plus the list checks in `20261104120000_candidate_interests_technologies`, the automatic evaluator check in `20261125100000_automatic_evaluator`, the skill result rules in `20261126100000_evaluation_skill_results` and the last-owner rule in `20261129100000_company_last_owner`. `migrate diff` does not detect changes to them, so change them only through a new migration, and add a test.
 
 - **CHECK constraints:** profile interests and portfolio technologies (at most 15 entries of 1 to 40 characters, never null), scores 0 to 100, weights, dates, salary ranges, lowercase emails, URL and phone formats, one file owner, payload sizes, consistent skill result counts.
 - **Partial unique indexes:** one pending invitation per email per company; one original automatic evaluation per attempt.
-- **Triggers:** append-only tables, category cycles, frozen versions and rubrics, attempt limits, submission rules, evaluation immutability (including skill results), evidence validity, review status, verified score sync.
+- **Triggers:** append-only tables, category cycles, frozen versions and rubrics, attempt limits, submission rules, evaluation immutability (including skill results), evidence validity, review status, verified score sync, and **a company keeps at least one active OWNER** (`company_members_keep_owner`: checked at the end of each statement and deferrable, so a swap promotes first; not checked for deleted companies or for members whose user is anonymized).
 
 ## Seed data
 

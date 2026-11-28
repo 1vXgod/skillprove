@@ -23,6 +23,7 @@ export {
   type CompanyRecord,
   type MyCompanyRecord,
 } from "./repositories/companies";
+export { listCompanyMembers, removeCompanyMember, updateCompanyMember, type CompanyMemberRecord, type MemberChange } from "./repositories/company-members";
 export { CandidateDataError, type CandidateDataErrorReason } from "./repositories/candidate-errors";
 export {
   addSectionItem,

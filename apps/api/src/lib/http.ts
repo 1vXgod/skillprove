@@ -72,6 +72,10 @@ function fromCompanyDataError(error: unknown): ApiError | null {
       return new ApiError("EMAIL_UNVERIFIED", "Verify your email address first.", 403);
     case "limit":
       return new ApiError("RATE_LIMITED", "Company limit reached. Try again later.", 429);
+    case "forbidden":
+      return new ApiError("FORBIDDEN", "You cannot make this change.", 403);
+    case "last_owner":
+      return new ApiError("LAST_OWNER", "A company must keep at least one active owner.", 409);
     default:
       return null;
   }
