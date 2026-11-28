@@ -6,7 +6,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useI18n } from "../../lib/i18n";
 import { errorMessage, fieldErrorsOf, fieldMessage, queryKeys, useApiClient } from "../../lib/use-api";
-import { Alert, Button, Card, CardContent, EmptyState, Input, Select, Textarea } from "../ui";
+import { BarChartIcon, PlusIcon, TrashIcon } from "../icons";
+import { Alert, Button, Card, CardContent, EmptyState, IconButton, Input, Progress, Select, Textarea } from "../ui";
 
 interface Row {
   key: string;
@@ -82,12 +83,38 @@ export function RubricEditor({ detail, editable }: { detail: AssessmentDetail; e
 
   return (
     <div className="flex flex-col gap-4" data-testid="rubric-editor">
-      <p className="type-body-small text-muted-foreground">{t("assessments.rubric.help")}</p>
+      <Card>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p role="status" className={valid ? "type-label text-success" : "type-label text-warning"} data-testid="rubric-total">
+              {t("assessments.rubric.total", { total })}
+            </p>
+          </div>
+          {/* Green only at exactly 100; the number above says the same in words. */}
+          <Progress value={total} tone={valid ? "success" : "warning"} label={t("assessments.rubric.total", { total })} />
+          <p className="type-body-small text-muted-foreground">{t("assessments.rubric.help")}</p>
+        </CardContent>
+      </Card>
       {detail.rubric?.published && <Alert tone="info">{t("assessments.rubric.published")}</Alert>}
-      {rows.length === 0 && <EmptyState title={t("assessments.rubric.empty")} />}
+      {rows.length === 0 && (
+        <Card>
+          <CardContent>
+            <EmptyState icon={<BarChartIcon size={20} />} title={t("assessments.rubric.empty")} />
+          </CardContent>
+        </Card>
+      )}
       {rows.map((row, index) => (
         <Card key={index}>
-          <CardContent className="grid gap-3 pt-4 sm:grid-cols-2">
+          <CardContent className="grid gap-3 sm:grid-cols-2">
+            <div className="flex items-center justify-between gap-3 sm:col-span-2">
+              <div className="flex min-w-0 items-center gap-3">
+                <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary type-label text-primary">
+                  {index + 1}
+                </span>
+                <span className="truncate type-h4 text-foreground">{row.title || "—"}</span>
+              </div>
+              <span className="shrink-0 type-label text-muted-foreground">{Number(row.weight) || 0}%</span>
+            </div>
             <Input label={t("assessments.rubric.name")} value={row.title} disabled={!editable} onChange={(e) => set(index, { title: e.target.value, key: row.key.startsWith("criterion_") ? slug(e.target.value) || row.key : row.key })} />
             <Input label={t("assessments.rubric.key")} value={row.key} disabled={!editable} onChange={(e) => set(index, { key: e.target.value })} />
             <div className="sm:col-span-2">
@@ -100,30 +127,25 @@ export function RubricEditor({ detail, editable }: { detail: AssessmentDetail; e
             <Input label={t("assessments.rubric.maxScore")} type="number" inputMode="numeric" min={1} max={100} value={row.maxScore} disabled={!editable} onChange={(e) => set(index, { maxScore: e.target.value })} />
             <Select label={t("assessments.rubric.skill")} value={row.skillId} disabled={!editable} onChange={(e) => set(index, { skillId: e.target.value })} options={skillOptions} />
             {editable && (
-              <div className="flex items-end">
-                <Button type="button" variant="outline" size="sm" onClick={() => setRows((all) => all.filter((_, i) => i !== index))}>
-                  {t("assessments.rubric.remove")}
-                </Button>
+              <div className="flex items-end justify-end">
+                <IconButton label={t("assessments.rubric.remove")} icon={<TrashIcon size={16} />} onClick={() => setRows((all) => all.filter((_, i) => i !== index))} />
               </div>
             )}
           </CardContent>
         </Card>
       ))}
-      <p role="status" className={valid ? "type-label text-success" : "type-label text-destructive"} data-testid="rubric-total">
-        {t("assessments.rubric.total", { total })}
-      </p>
       {messageKey && <Alert tone="error">{fieldMessage(t, messageKey) ?? t("errors.generic")}</Alert>}
       {save.isError && !serverKey && !localError && <Alert tone="error">{errorMessage(t, save.error)}</Alert>}
       {save.isSuccess && <Alert tone="success">{t("assessments.rubric.saved")}</Alert>}
       {editable && (
         <div className="flex flex-wrap gap-3">
-          <Button type="button" variant="outline" onClick={addRow} disabled={rows.length >= ASSESSMENT_LIMITS.maxRubricCriteria}>
+          <Button type="button" variant="outline" icon={<PlusIcon size={16} />} onClick={addRow} disabled={rows.length >= ASSESSMENT_LIMITS.maxRubricCriteria}>
             {t("assessments.rubric.add")}
           </Button>
           <Button type="button" variant="outline" onClick={balance} disabled={rows.length === 0}>
             {t("assessments.rubric.balance")}
           </Button>
-          <Button type="button" loading={save.isPending} onClick={() => save.mutate()}>
+          <Button type="button" className="sm:ml-auto" loading={save.isPending} onClick={() => save.mutate()}>
             {t("assessments.rubric.save")}
           </Button>
         </div>

@@ -17,14 +17,15 @@ const DOT: Record<StepState, string> = {
  * Steps in order, each with its state. The state is also given in words (`stateLabel`), so it
  * never depends on colour or icon alone. `aria-current` marks the active step.
  */
-export function Stepper({ steps, className }: { steps: { key: string; label: string; state: StepState; stateLabel: string }[]; className?: string }) {
+export function Stepper({ steps, className }: { steps: { key: string; label: string; state: StepState; stateLabel: string; showSpinner?: boolean }[]; className?: string }) {
   return (
     <ol className={cn("flex items-start", className)}>
       {steps.map((step, index) => {
         let icon: ReactNode = <span className="type-label">{index + 1}</span>;
         if (step.state === "done") icon = <CheckIcon size={16} />;
         if (step.state === "failed" || step.state === "cancelled") icon = <CloseIcon size={16} />;
-        if (step.state === "active") icon = <Spinner size="sm" label="" />;
+        // A spinner for work in progress (a job); a plain number for where a person is (a wizard).
+        if (step.state === "active" && step.showSpinner !== false) icon = <Spinner size="sm" label="" />;
         return (
           <li key={step.key} aria-current={step.state === "active" ? "step" : undefined} className="relative flex flex-1 flex-col items-center gap-2 text-center">
             {index > 0 && <span aria-hidden="true" className={cn("absolute top-4 right-1/2 h-0.5 w-full -translate-y-1/2", step.state === "done" || step.state === "active" ? "bg-primary" : "bg-border")} />}

@@ -6,6 +6,8 @@ import { cn } from "../../lib/cn";
 export interface TabItem {
   value: string;
   label: string;
+  /** Decorative; the label names the tab. */
+  icon?: ReactNode;
   content: ReactNode;
 }
 
@@ -65,10 +67,11 @@ export function Tabs({ items, label, value, defaultValue, onValueChange, classNa
               tabIndex={isSelected ? 0 : -1}
               onClick={() => select(item.value)}
               className={cn(
-                "-mb-px inline-flex h-10 shrink-0 items-center border-b-2 px-3 type-label transition-colors duration-150",
+                "-mb-px inline-flex h-10 shrink-0 items-center gap-2 border-b-2 px-3 type-label transition-colors duration-150",
                 isSelected ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
+              {item.icon && <span aria-hidden="true">{item.icon}</span>}
               {item.label}
             </button>
           );

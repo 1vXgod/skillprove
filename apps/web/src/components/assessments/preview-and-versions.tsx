@@ -5,9 +5,10 @@ import type { AssessmentDetail } from "@skillprove/validation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "../../lib/i18n";
 import { errorMessage, queryKeys, useApiClient } from "../../lib/use-api";
+import { ASSESSMENT_STATUS_TONE } from "@skillprove/shared";
+import { ClockIcon } from "../icons";
 import { Alert, Badge, Button, Card, CardContent, Skeleton } from "../ui";
 import { LoadError } from "./assessment-list";
-import { statusTone } from "./shared";
 
 /** What a candidate would see. The API response has no answers, so none can be shown here. */
 export function CandidatePreview({ detail }: { detail: AssessmentDetail }) {
@@ -24,18 +25,36 @@ export function CandidatePreview({ detail }: { detail: AssessmentDetail }) {
   return (
     <article className="flex max-w-3xl flex-col gap-5" data-testid="candidate-preview">
       <Alert tone="info">{t("assessments.preview.notice")}</Alert>
-      <header className="flex flex-col gap-2">
-        <h2 className="type-h2 text-foreground">{p.title}</h2>
-        {p.description && <p className="type-body text-muted-foreground">{p.description}</p>}
-        {p.durationMinutes && <p className="type-label text-muted-foreground">{t("assessments.preview.minutes", { minutes: p.durationMinutes })}</p>}
-        {p.instructions && <p className="type-body whitespace-pre-line text-foreground">{p.instructions}</p>}
+      <header className="relative isolate overflow-hidden rounded-xl bg-linear-to-br from-sidebar to-glow-primary p-6 text-sidebar-foreground shadow-card">
+        <div className="flex flex-col gap-2">
+          <h2 className="type-h2 text-sidebar-foreground">{p.title}</h2>
+          {p.description && <p className="type-body text-sidebar-muted">{p.description}</p>}
+          {p.durationMinutes && (
+            <p className="inline-flex items-center gap-1.5 type-label text-sidebar-muted">
+              <ClockIcon size={16} />
+              {t("assessments.preview.minutes", { minutes: p.durationMinutes })}
+            </p>
+          )}
+        </div>
       </header>
+      {p.instructions && (
+        <Card>
+          <CardContent>
+            <p className="type-body whitespace-pre-line text-foreground">{p.instructions}</p>
+          </CardContent>
+        </Card>
+      )}
       <ol className="flex flex-col gap-4">
         {p.questions.map((q) => (
           <li key={q.id}>
             <Card>
-              <CardContent className="flex flex-col gap-3 pt-4">
-                <p className="type-label text-muted-foreground">{t("assessments.question.number", { position: q.position })}</p>
+              <CardContent className="flex flex-col gap-3">
+                <p className="flex items-center gap-2 type-label text-muted-foreground">
+                  <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-full bg-secondary text-primary">
+                    {q.position}
+                  </span>
+                  {t("assessments.question.number", { position: q.position })}
+                </p>
                 {q.scenario && <p className="whitespace-pre-line text-foreground">{q.scenario}</p>}
                 {(q.prompt ?? q.task ?? q.description) && <p className="whitespace-pre-line font-medium text-foreground">{q.prompt ?? q.task ?? q.description}</p>}
                 {q.kind === "multiple_select" && <p className="type-caption text-muted-foreground">{t("assessments.preview.selectMany")}</p>}
@@ -103,13 +122,16 @@ export function VersionHistory({ detail, canAuthor }: { detail: AssessmentDetail
       {restore.isError && <Alert tone="error">{errorMessage(t, restore.error)}</Alert>}
       {restore.isSuccess && <Alert tone="success">{t("assessments.versions.restored")}</Alert>}
       {detail.hasOpenDraft && canAuthor && <p className="type-caption text-muted-foreground">{t("assessments.versions.restoreBlocked")}</p>}
-      <ul className="flex flex-col gap-2">
-        {versions.data.items.map((v) => (
-          <li key={v.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3">
+      <ol className="flex flex-col">
+        {versions.data.items.map((v, index) => (
+          <li key={v.id} className="relative flex flex-wrap items-start justify-between gap-3 pb-5 pl-8 last:pb-0">
+            {/* A timeline: the newest version first, joined by a line. */}
+            <span aria-hidden="true" className={index === 0 ? "absolute top-1.5 left-1 size-3 rounded-full bg-primary" : "absolute top-1.5 left-1 size-3 rounded-full border-2 border-border bg-surface"} />
+            {index < versions.data.items.length - 1 && <span aria-hidden="true" className="absolute top-5 bottom-0 left-2.5 w-0.5 -translate-x-1/2 bg-border" />}
             <div className="flex flex-col gap-1">
               <span className="flex items-center gap-2">
                 <span className="type-label">{t("assessments.versions.version", { version: v.version })}</span>
-                <Badge tone={statusTone[v.status]}>{t(`assessments.status.${v.status}`)}</Badge>
+                <Badge tone={ASSESSMENT_STATUS_TONE[v.status]}>{t(`assessments.status.${v.status}`)}</Badge>
               </span>
               <span className="type-caption text-muted-foreground">
                 {v.publishedAt ? t("assessments.versions.publishedAt", { date: formatDate(locale, new Date(v.publishedAt)) }) : t("assessments.versions.createdAt", { date: formatDate(locale, new Date(v.createdAt)) })}
@@ -122,7 +144,7 @@ export function VersionHistory({ detail, canAuthor }: { detail: AssessmentDetail
             )}
           </li>
         ))}
-      </ul>
+      </ol>
     </div>
   );
 }

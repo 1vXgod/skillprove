@@ -64,6 +64,11 @@ export const SettingsIcon = icon([
 ]);
 export const SparkleIcon = icon(["M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z", "M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"]);
 export const ArchiveIcon = icon(["M3 4h18v4H3z", "M5 8v12h14V8", "M10 12h4"]);
+export const LayersIcon = icon(["M12 3l9 5-9 5-9-5z", "M3 13l9 5 9-5", "M3 17.5l9 5 9-5"]);
+export const ListIcon = icon(["M9 6h11", "M9 12h11", "M9 18h11", "M4 6h.01", "M4 12h.01", "M4 18h.01"]);
+export const ArrowUpIcon = icon(["M12 19V5", "M6 11l6-6 6 6"]);
+export const ArrowDownIcon = icon(["M12 5v14", "M6 13l6 6 6-6"]);
+export const HistoryIcon = icon(["M3 12a9 9 0 103-6.7", "M3 4v4h4", "M12 8v4l3 2"]);
 export const MoreIcon = icon(["M6 12h.01", "M12 12h.01", "M18 12h.01"]);
 export const ClockIcon = icon(["M12 21a9 9 0 100-18 9 9 0 000 18z", "M12 7v5l3 2"]);
 export const HelpIcon = icon(["M12 21a9 9 0 100-18 9 9 0 000 18z", "M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2", "M12 17h.01"]);

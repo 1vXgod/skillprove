@@ -14,7 +14,7 @@ import { useCompany } from "./shared";
 
 const PAGE_SIZE = 10;
 
-const STATUS_TILE: Record<AssessmentStatus, { icon: ReactNode; tone: "warning" | "success" | "neutral" }> = {
+export const STATUS_TILE: Record<AssessmentStatus, { icon: ReactNode; tone: "warning" | "success" | "neutral" }> = {
   DRAFT: { icon: <EditIcon size={18} />, tone: "warning" },
   PUBLISHED: { icon: <SuccessIcon size={18} />, tone: "success" },
   ARCHIVED: { icon: <ArchiveIcon size={18} />, tone: "neutral" },

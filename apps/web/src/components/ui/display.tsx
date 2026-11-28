@@ -132,7 +132,9 @@ export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden="true" className={cn("animate-pulse rounded-md bg-muted motion-reduce:animate-none", className)} />;
 }
 
-export function Progress({ value, label, className }: { value: number; label: string; className?: string }) {
+const PROGRESS_TONES = { primary: "bg-primary", success: "bg-success", warning: "bg-warning" } as const;
+
+export function Progress({ value, label, tone = "primary", className }: { value: number; label: string; tone?: keyof typeof PROGRESS_TONES; className?: string }) {
   const clamped = Math.min(100, Math.max(0, value));
   return (
     <div
@@ -143,7 +145,7 @@ export function Progress({ value, label, className }: { value: number; label: st
       aria-valuenow={Math.round(clamped)}
       className={cn("h-2 w-full overflow-hidden rounded-full bg-muted", className)}
     >
-      <div className="h-full rounded-full bg-primary transition-[width] duration-300 ease-standard" style={{ width: `${clamped}%` }} />
+      <div className={cn("h-full rounded-full transition-[width] duration-300 ease-standard", PROGRESS_TONES[tone])} style={{ width: `${clamped}%` }} />
     </div>
   );
 }
