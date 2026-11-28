@@ -237,7 +237,9 @@ test.describe("application shell", () => {
     await open.click();
     const drawer = page.getByRole("dialog", { name: sq("shell.mainNavigation") });
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByRole("link", { name: sq("nav.account") })).toBeVisible();
+    // Account and settings is a Profile tab now, not its own sidebar entry.
+    await expect(drawer.getByRole("link", { name: sq("nav.profile") })).toBeVisible();
+    await expect(drawer.getByRole("link", { name: sq("nav.account") })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
   });

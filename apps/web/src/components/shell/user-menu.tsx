@@ -34,7 +34,7 @@ export function UserMenu() {
       groups={[
         {
           items: [
-            { key: "account", label: t("nav.account"), icon: <UserIcon size={16} />, onSelect: () => router.push("/account") },
+            { key: "account", label: t("nav.account"), icon: <UserIcon size={16} />, onSelect: () => router.push("/profile/account") },
             { key: "sign-out", label: t("auth.signOut"), icon: <SignOutIcon size={16} />, onSelect: () => void signOut({ redirectUrl: "/" }) },
           ],
         },

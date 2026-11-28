@@ -15,6 +15,29 @@ export interface NavSection {
   items: NavItem[];
 }
 
+/** The tabs under the single Profile sidebar entry, in order. */
+export const PROFILE_TABS = [
+  { key: "profile", href: "/profile", label: "nav.profile" },
+  { key: "privacy", href: "/profile/privacy", label: "nav.privacy" },
+  // Short, so all three tabs fit a phone; the page keeps the full title.
+  { key: "account", href: "/profile/account", label: "nav.accountTab" },
+] as const satisfies readonly { key: string; href: string; label: MessageKey }[];
+export type ProfileTabKey = (typeof PROFILE_TABS)[number]["key"];
+
+/** The tab for a path: the longest matching href wins, so /profile/privacy is not "profile". */
+export function profileTabFor(pathname: string): ProfileTabKey {
+  const match = [...PROFILE_TABS].reverse().find((tab) => isNavActive(pathname, tab.href));
+  return match?.key ?? "profile";
+}
+
+/**
+ * Whether a nav item is the current section. Sub-pages count, so the Profile tabs
+ * (/profile/privacy, /profile/account) keep Profile highlighted.
+ */
+export function isNavActive(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 /**
  * Candidate items first; company authoring only for company members, under its own heading, so
  * a candidate never meets "You are not a member of a company yet". This decides what is shown
@@ -29,7 +52,6 @@ export function navSections({ isCompanyMember, showDesignSystem }: { isCompanyMe
         { label: "nav.skillPassport", icon: "passport", href: "/skill-passport" },
         // Browse and take: assessments a candidate can take (company authoring is under Company).
         { label: "nav.assessments", icon: "assessments", href: "/take" },
-        { label: "nav.account", icon: "account", href: "/account" },
       ],
     },
   ];

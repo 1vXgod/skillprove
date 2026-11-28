@@ -98,6 +98,8 @@ export const en = {
     assessmentsTab: "Tests",
     privacy: "Privacy",
     company: "Company",
+    profileSections: "Profile sections",
+    accountTab: "Account",
   },
   auth: {
     signIn: "Sign in",

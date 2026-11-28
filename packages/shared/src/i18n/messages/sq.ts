@@ -95,6 +95,8 @@ export const sq: Messages = {
     assessmentsTab: "Vlerësimet",
     privacy: "Privatësia",
     company: "Kompania",
+    profileSections: "Seksionet e profilit",
+    accountTab: "Llogaria",
   },
   auth: {
     signIn: "Kyçu",

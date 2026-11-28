@@ -7,7 +7,7 @@ import { cn } from "../../lib/cn";
 import { useI18n } from "../../lib/i18n";
 import { BriefcaseIcon, ClipboardIcon, CloseIcon, HomeIcon, MenuIcon, PaletteIcon, SettingsIcon, SuccessIcon, UserIcon, UsersIcon } from "../icons";
 import { GradientText, IconButton, Logo } from "../ui";
-import { navSections, type NavIcon, type NavItem, type NavSection } from "./nav";
+import { isNavActive, navSections, type NavIcon, type NavItem, type NavSection } from "./nav";
 import { OfflineNotice } from "./offline-notice";
 import { LanguageMenu, ThemeMenu } from "./preference-menus";
 
@@ -55,7 +55,7 @@ function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => v
             </li>
           );
         }
-        const active = pathname === href || pathname.startsWith(`${href}/`);
+        const active = isNavActive(pathname, href);
         return (
           <li key={href}>
             <Link

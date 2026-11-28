@@ -1,7 +1,7 @@
 import { createTranslator } from "@skillprove/shared/i18n";
-import { ClerkAccountSettings } from "../../../../components/account/clerk-account-settings";
-import { PageHeader } from "../../../../components/shell/page-header";
-import { getRequestPreferences } from "../../../../lib/preferences-server";
+import { ClerkAccountSettings } from "../../../../../components/account/clerk-account-settings";
+import { PageHeader } from "../../../../../components/shell/page-header";
+import { getRequestPreferences } from "../../../../../lib/preferences-server";
 
 export default async function AccountPage() {
   const t = createTranslator((await getRequestPreferences()).locale);
