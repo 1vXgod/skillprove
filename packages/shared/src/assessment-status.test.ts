@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AI_JOB_STATUSES } from "./assessment";
-import { isJobActive, jobStepStates } from "./assessment-status";
+import { isJobActive, jobStepStates, unscorableQuestionCount } from "./assessment-status";
 
 describe("jobStepStates", () => {
   it("moves through queued, generating and ready", () => {
@@ -19,5 +19,13 @@ describe("jobStepStates", () => {
       const active = Object.values(jobStepStates(status)).filter((s) => s === "active").length;
       expect(active).toBe(isJobActive(status) ? 1 : 0);
     }
+  });
+});
+
+describe("unscorableQuestionCount", () => {
+  it("counts only questions automatic scoring cannot score", () => {
+    expect(unscorableQuestionCount(["multiple_choice", "true_false", "multiple_select"])).toBe(0);
+    expect(unscorableQuestionCount(["multiple_choice", "short_answer", "scenario", "practical_task"])).toBe(3);
+    expect(unscorableQuestionCount([])).toBe(0);
   });
 });

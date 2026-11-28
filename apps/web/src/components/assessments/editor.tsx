@@ -1,6 +1,6 @@
 "use client";
 
-import { ASSESSMENT_LIMITS, ASSESSMENT_STATUS_TONE, type AssessmentDifficulty, type AssessmentLanguage, type AssessmentTypeName, type QuestionKind } from "@skillprove/shared";
+import { ASSESSMENT_LIMITS, ASSESSMENT_STATUS_TONE, unscorableQuestionCount, type AssessmentDifficulty, type AssessmentLanguage, type AssessmentTypeName, type QuestionKind } from "@skillprove/shared";
 import { assessmentUpdateSchema, fieldErrors, type AssessmentDetail, type Question } from "@skillprove/validation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -91,6 +91,7 @@ export function AssessmentEditor({ assessmentId }: { assessmentId: string }) {
   const actionError = publish.error ?? newDraft.error ?? remove.error;
   const tile = STATUS_TILE[status];
   const issues = detail.publishIssues;
+  const unscorable = unscorableQuestionCount(detail.questions.map((q) => q.kind));
 
   return (
     <div className="flex flex-col gap-5" data-testid="assessment-editor" data-status={status}>
@@ -145,6 +146,12 @@ export function AssessmentEditor({ assessmentId }: { assessmentId: string }) {
         </Alert>
       )}
       {isDraft && <Readiness issues={issues} />}
+      {/* Such an assessment publishes, but never appears to candidates until AI evaluation (Milestone 12). */}
+      {unscorable > 0 && (
+        <Alert tone="warning" title={t("assessments.notTakeable.title")}>
+          <span data-testid="not-takeable">{t("assessments.notTakeable.body", { count: unscorable })}</span>
+        </Alert>
+      )}
 
       <Tabs
         label={t("assessments.editor.title")}
@@ -162,7 +169,7 @@ export function AssessmentEditor({ assessmentId }: { assessmentId: string }) {
         open={confirm === "publish"}
         onOpenChange={(open) => !open && setConfirm(null)}
         title={t("assessments.editor.publish")}
-        description={t("assessments.editor.publishConfirm", { version: detail.version.version })}
+        description={`${t("assessments.editor.publishConfirm", { version: detail.version.version })}${unscorable > 0 ? ` ${t("assessments.notTakeable.publishNote")}` : ""}`}
         confirmLabel={t("assessments.editor.publish")}
         onConfirm={() => {
           setConfirm(null);

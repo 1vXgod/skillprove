@@ -1,4 +1,4 @@
-import type { AiJobStatus, AssessmentStatus } from "./assessment";
+import { OBJECTIVE_QUESTION_KINDS, type AiJobStatus, type AssessmentStatus, type QuestionKind } from "./assessment";
 
 /** One tone per assessment status, so web and mobile colour them the same way. */
 export const ASSESSMENT_STATUS_TONE = { DRAFT: "warning", PUBLISHED: "success", ARCHIVED: "neutral" } as const satisfies Record<AssessmentStatus, string>;
@@ -30,3 +30,12 @@ export function jobStepStates(status: AiJobStatus): Record<JobStep, JobStepState
 
 /** True while the job may still change, so screens keep polling. */
 export const isJobActive = (status: AiJobStatus) => status === "QUEUED" || status === "RUNNING";
+
+/**
+ * Questions candidates cannot answer yet: automatic scoring covers only objective kinds, and an
+ * assessment with any other question never appears to candidates (the attempts repository lists
+ * only fully objective ones). AI evaluation with human review (Milestone 12) lifts this.
+ */
+export function unscorableQuestionCount(kinds: readonly QuestionKind[]): number {
+  return kinds.filter((kind) => !OBJECTIVE_QUESTION_KINDS.includes(kind)).length;
+}

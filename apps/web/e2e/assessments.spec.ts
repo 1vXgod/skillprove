@@ -408,6 +408,25 @@ test.describe("assessment workflows", () => {
     await expect.poll(() => requests.some((r) => r.method === "DELETE")).toBe(true);
   });
 
+  test("says candidates cannot take an assessment with questions automatic scoring cannot score", async ({ page }) => {
+    const shortAnswer: Question = { id: "13131313-1313-4313-8313-131313131313", position: 3, kind: "short_answer", prompt: "Explain an index.", expectedCriteria: ["Mentions lookup speed"], skillId: SKILL, difficulty: "INTERMEDIATE", estimatedMinutes: 3 };
+    let current = detail();
+    await mockApi(page, { "GET /me": () => me("OWNER"), ["GET /assessments/" + ASSESSMENT]: () => okJson(current) });
+
+    // Fully objective: no notice.
+    await page.goto(`${HARNESS}?screen=editor&id=${ASSESSMENT}`);
+    await expect(page.getByTestId("publish-readiness")).toBeVisible();
+    await expect(page.getByTestId("not-takeable")).toHaveCount(0);
+
+    current = detail({ questions: [...detail().questions, shortAnswer] });
+    await page.reload();
+    await expect(page.getByTestId("not-takeable")).toHaveText(t("assessments.notTakeable.body", { count: 1 }));
+    await expect(page.getByText(t("assessments.notTakeable.title"))).toBeVisible();
+    // Publishing is still allowed, and the confirmation says the same.
+    await page.getByRole("button", { name: t("assessments.editor.publish"), exact: true }).click();
+    await expect(page.getByRole("alertdialog")).toContainText(t("assessments.notTakeable.publishNote"));
+  });
+
   test("publishes after confirmation", async ({ page }) => {
     const requests = await mockApi(page, {
       "GET /me": () => me("OWNER"),
