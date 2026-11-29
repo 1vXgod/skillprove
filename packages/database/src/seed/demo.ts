@@ -312,15 +312,21 @@ export async function seedDemoData(client: PrismaClient): Promise<{ created: num
 /**
  * Adds an existing user to the demo company as an ADMIN, so the Company section and assessment
  * authoring can be tried. The user must have signed in once, so their account exists. Safe to
- * repeat: an existing membership, whatever its role or status, is left alone.
+ * repeat: an active or suspended membership is left alone, whatever its role. A REMOVED one (the
+ * user left or was removed) is made an active ADMIN again, since the seed is the only way back into
+ * a demo company that may have no owner or admin left to invite. Development data only.
  */
-export async function addDemoMember(client: PrismaClient, email: string): Promise<"added" | "existing"> {
+export async function addDemoMember(client: PrismaClient, email: string): Promise<"added" | "rejoined" | "existing"> {
   const user = await client.user.findUnique({ where: { email: email.trim().toLowerCase() }, select: { id: true } });
   if (!user) throw new Error("No user has that email. Sign in to SkillProve once with it, then run the demo seed again.");
   const company = await client.company.findUnique({ where: { slug: DEMO_COMPANY_SLUG }, select: { id: true } });
   if (!company) throw new Error("The demo company is missing. Run the demo seed without DEMO_MEMBER_EMAIL first.");
 
-  const existing = await client.companyMember.findUnique({ where: { companyId_userId: { companyId: company.id, userId: user.id } }, select: { id: true } });
+  const existing = await client.companyMember.findUnique({ where: { companyId_userId: { companyId: company.id, userId: user.id } }, select: { id: true, status: true } });
+  if (existing?.status === "REMOVED") {
+    await client.companyMember.update({ where: { id: existing.id }, data: { role: "ADMIN", status: "ACTIVE", removedAt: null } });
+    return "rejoined";
+  }
   if (existing) return "existing";
   await client.companyMember.create({ data: { companyId: company.id, userId: user.id, role: "ADMIN" } });
   return "added";

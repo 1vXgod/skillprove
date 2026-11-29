@@ -37,4 +37,19 @@ describe.skipIf(hasNoTestDatabase)("demo seed", () => {
 
     await expect(addDemoMember(db, "nobody@test.invalid")).rejects.toThrow(/Sign in to SkillProve once/);
   });
+
+  it("brings back a member who left as an active ADMIN, and leaves a suspended viewer alone", async () => {
+    await seedSkillTaxonomy(db);
+    await seedDemoData(db);
+    const company = await db.company.findUniqueOrThrow({ where: { slug: DEMO_COMPANY_SLUG } });
+    const left = await createUser(db);
+    await db.companyMember.create({ data: { companyId: company.id, userId: left.id, role: "RECRUITER", status: "REMOVED", removedAt: new Date() } });
+    expect(await addDemoMember(db, left.email!)).toBe("rejoined");
+    expect(await db.companyMember.findUniqueOrThrow({ where: { companyId_userId: { companyId: company.id, userId: left.id } } })).toMatchObject({ role: "ADMIN", status: "ACTIVE", removedAt: null });
+
+    const suspended = await createUser(db);
+    await db.companyMember.create({ data: { companyId: company.id, userId: suspended.id, role: "VIEWER", status: "SUSPENDED" } });
+    expect(await addDemoMember(db, suspended.email!)).toBe("existing");
+    expect(await db.companyMember.findUniqueOrThrow({ where: { companyId_userId: { companyId: company.id, userId: suspended.id } } })).toMatchObject({ role: "VIEWER", status: "SUSPENDED" });
+  });
 });
