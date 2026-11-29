@@ -416,3 +416,27 @@ describe("company methods", () => {
     expect(companyErrorMessageKey(new ApiClientError("EMAIL_UNVERIFIED", "x", 403))).toBe("errors.emailUnverified");
   });
 });
+
+describe("job post methods", () => {
+  const companyId = "7f0a4a5e-3f7a-4c58-9d9b-0d5b8f7a1c11";
+
+  it("builds the company job paths and sends publish without a body", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ success: false, error: { code: "COMPANY_UNVERIFIED", message: "x" } }), { status: 403 }));
+    const client = createApiClient({ baseUrl: "http://api.test", fetch: fetch as unknown as typeof globalThis.fetch, getToken: async () => "t" });
+    await expect(client.publishJob(companyId, "j/1")).rejects.toMatchObject({ code: "COMPANY_UNVERIFIED", status: 403 });
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(`http://api.test/api/v1/companies/${companyId}/jobs/j%2F1/publish`);
+    expect(init).toMatchObject({ method: "POST" });
+    expect(init.body).toBeUndefined();
+  });
+
+  it("names each job error instead of a generic message", () => {
+    const key = (code: "COMPANY_UNVERIFIED" | "JOB_REQUIRED_SKILL" | "JOB_LOCATION_REQUIRED" | "JOB_CLOSED") => errorMessageKey(new ApiClientError(code, "x", 409));
+    expect([key("COMPANY_UNVERIFIED"), key("JOB_REQUIRED_SKILL"), key("JOB_LOCATION_REQUIRED"), key("JOB_CLOSED")]).toEqual([
+      "errors.companyUnverified",
+      "errors.jobRequiredSkill",
+      "errors.jobLocationRequired",
+      "errors.jobClosed",
+    ]);
+  });
+});

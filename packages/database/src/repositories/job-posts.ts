@@ -60,7 +60,10 @@ export interface JobPostData {
 }
 
 const jobInclude = {
-  skills: { select: { skillId: true, isRequired: true, minimumLevel: true }, orderBy: [{ isRequired: "desc" }, { skillId: "asc" }] },
+  skills: {
+    select: { skillId: true, isRequired: true, minimumLevel: true, skill: { select: { slug: true, translations: { select: { locale: true, name: true } } } } },
+    orderBy: [{ isRequired: "desc" }, { skillId: "asc" }],
+  },
   company: { select: { id: true, name: true, slug: true } },
 } satisfies Prisma.JobPostInclude;
 export type JobPostRecord = Prisma.JobPostGetPayload<{ include: typeof jobInclude }>;

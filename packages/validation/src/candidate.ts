@@ -37,6 +37,8 @@ export const VALIDATION_MESSAGES = [
   "duplicateKey",
   "emailNotCompanyDomain",
   "digitsOnly",
+  "invalidAmount",
+  "salaryRange",
 ] as const;
 export type ValidationMessage = (typeof VALIDATION_MESSAGES)[number];
 

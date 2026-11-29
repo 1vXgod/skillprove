@@ -8,6 +8,8 @@ import {
   invitationAcceptedSchema,
   invitationCreatedSchema,
   invitationListSchema,
+  jobPostListSchema,
+  jobPostSchema,
   myCompanyListSchema,
   myInvitationListSchema,
   verificationRequestAdminListSchema,
@@ -17,6 +19,9 @@ import {
   type CompanyMember,
   type CompanyUpdateInput,
   type InvitationCreated,
+  type JobPost,
+  type JobPostInput,
+  type JobPostUpdate,
   type InvitationCreateInput,
   type Invitation,
   type MemberUpdateInput,
@@ -248,6 +253,18 @@ export interface ApiClient {
   requestVerification(companyId: string, input: VerificationRequestInput): Promise<{ id: string; status: "PENDING"; createdAt: string }>;
   /** Platform administrators only. */
   listPendingVerifications(): Promise<VerificationRequestAdmin[]>;
+  // Job posts (Milestone 9). Owners, admins and recruiters create and edit; owners and admins
+  // publish and close. Publishing needs a verified company (COMPANY_UNVERIFIED otherwise).
+  listCompanyJobs(companyId: string, query?: { status?: JobPost["status"] }): Promise<JobPost[]>;
+  getCompanyJob(companyId: string, jobId: string): Promise<JobPost>;
+  createJob(companyId: string, input: JobPostInput): Promise<JobPost>;
+  /** CONFLICT if someone saved first; JOB_CLOSED once closed. */
+  updateJob(companyId: string, jobId: string, input: JobPostUpdate): Promise<JobPost>;
+  /** COMPANY_UNVERIFIED, JOB_REQUIRED_SKILL, JOB_LOCATION_REQUIRED or JOB_CLOSED when it cannot be published. */
+  publishJob(companyId: string, jobId: string): Promise<JobPost>;
+  /** Final: a closed job cannot reopen. */
+  closeJob(companyId: string, jobId: string): Promise<JobPost>;
+
   /** Platform administrators only. The note is shown to the company's owners. */
   reviewVerification(companyId: string, input: { decision: "VERIFIED" | "REJECTED"; note?: string | null }): Promise<{ id: string; status: "APPROVED" | "REJECTED"; reviewedAt: string | null }>;
 }
@@ -436,6 +453,13 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
     requestVerification: (id, input) => send("POST", `${company(id)}/verification`, verificationCreatedSchema, input),
     listPendingVerifications: async () => (await get("/admin/verification-requests", verificationRequestAdminListSchema, true)).items,
     reviewVerification: (id, input) => send("POST", `/admin${company(id)}/verification`, verificationReviewedSchema, input),
+
+    listCompanyJobs: async (id, query) => (await get(`${company(id)}/jobs`, jobPostListSchema, true, query)).items,
+    getCompanyJob: (id, jobId) => get(`${company(id)}/jobs/${segment(jobId)}`, jobPostSchema, true),
+    createJob: (id, input) => send("POST", `${company(id)}/jobs`, jobPostSchema, input),
+    updateJob: (id, jobId, input) => send("PUT", `${company(id)}/jobs/${segment(jobId)}`, jobPostSchema, input),
+    publishJob: (id, jobId) => send("POST", `${company(id)}/jobs/${segment(jobId)}/publish`, jobPostSchema, undefined),
+    closeJob: (id, jobId) => send("POST", `${company(id)}/jobs/${segment(jobId)}/close`, jobPostSchema, undefined),
   };
 }
 
@@ -458,7 +482,11 @@ export type ErrorMessageKey =
   | "errors.lastOwner"
   | "errors.invitationInvalid"
   | "errors.invitationEmailMismatch"
-  | "errors.alreadyMember";
+  | "errors.alreadyMember"
+  | "errors.companyUnverified"
+  | "errors.jobRequiredSkill"
+  | "errors.jobLocationRequired"
+  | "errors.jobClosed";
 
 /** The translation key for a field's validation code, or undefined for anything unrecognised. */
 export function validationMessageKey(code: string | undefined): ValidationMessageKey | undefined {
@@ -480,6 +508,10 @@ export function errorMessageKey(error: unknown): ErrorMessageKey {
   if (error.code === "INVITATION_INVALID") return "errors.invitationInvalid";
   if (error.code === "INVITATION_EMAIL_MISMATCH") return "errors.invitationEmailMismatch";
   if (error.code === "ALREADY_MEMBER") return "errors.alreadyMember";
+  if (error.code === "COMPANY_UNVERIFIED") return "errors.companyUnverified";
+  if (error.code === "JOB_REQUIRED_SKILL") return "errors.jobRequiredSkill";
+  if (error.code === "JOB_LOCATION_REQUIRED") return "errors.jobLocationRequired";
+  if (error.code === "JOB_CLOSED") return "errors.jobClosed";
   if (error.code === "SERVICE_UNAVAILABLE") return "errors.aiUnavailable";
   if (error.code === "PROFILE_REQUIRED") return "errors.profileRequired";
   if (error.code === "ATTEMPTS_EXHAUSTED") return "errors.attemptsExhausted";

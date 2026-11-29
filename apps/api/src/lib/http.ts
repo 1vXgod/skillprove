@@ -87,6 +87,36 @@ function fromCompanyDataError(error: unknown): ApiError | null {
   }
 }
 
+/** Expected job post failures, recognised by shape for the same reason. */
+function fromJobDataError(error: unknown): ApiError | null {
+  if (!(error instanceof Error) || error.name !== "JobDataError" || !("reason" in error)) return null;
+  const field = "field" in error && typeof error.field === "string" ? error.field : undefined;
+  switch (error.reason) {
+    case "not_found":
+      return notFound();
+    case "forbidden":
+      return new ApiError("FORBIDDEN", "You cannot make this change.", 403);
+    case "stale":
+      return new ApiError("CONFLICT", "This was changed elsewhere. Reload and try again.", 409);
+    case "transition":
+      return new ApiError("CONFLICT", "This job cannot do that in its current state.", 409);
+    case "unverified":
+      return new ApiError("COMPANY_UNVERIFIED", "Your company is not verified yet.", 403);
+    case "required_skill":
+      return new ApiError("JOB_REQUIRED_SKILL", "A published job needs at least one required skill.", 409);
+    case "location":
+      return new ApiError("JOB_LOCATION_REQUIRED", "A published job states remote or a city and country.", 409);
+    case "closed":
+      return new ApiError("JOB_CLOSED", "This job is closed.", 409);
+    case "invalid_reference":
+      return badRequest(field ? { [field]: "invalidChoice" } : undefined);
+    case "limit":
+      return badRequest(field ? { [field]: "tooMany" } : undefined);
+    default:
+      return null;
+  }
+}
+
 /** Expected failures while taking an assessment, recognised by shape for the same reason. */
 function fromAttemptDataError(error: unknown): ApiError | null {
   if (!(error instanceof Error) || error.name !== "AttemptDataError" || !("reason" in error)) return null;
@@ -179,7 +209,7 @@ export function withErrorHandling<Args extends unknown[]>(
     try {
       return await handler(...args);
     } catch (error) {
-      const expected = error instanceof ApiError ? error : (fromCandidateDataError(error) ?? fromAssessmentDataError(error) ?? fromAttemptDataError(error) ?? fromCompanyDataError(error));
+      const expected = error instanceof ApiError ? error : (fromCandidateDataError(error) ?? fromAssessmentDataError(error) ?? fromAttemptDataError(error) ?? fromCompanyDataError(error) ?? fromJobDataError(error));
       if (expected) return fail(expected.code, expected.message, expected.status, expected.fields);
       console.error("Unhandled API error", JSON.stringify(describeError(error)));
       return fail("INTERNAL_ERROR", "Something went wrong.", 500);

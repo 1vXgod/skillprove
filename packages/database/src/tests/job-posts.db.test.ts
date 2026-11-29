@@ -155,6 +155,16 @@ describe.skipIf(hasNoTestDatabase)("job posts", () => {
       expect(await getOpenJobPost(db, open.id)).not.toBeNull();
     });
 
+    it("closes a draft that was never published or given a location (migration 20261202100000_job_posts_closed_drafts)", async () => {
+      const { companyId, owner } = await company();
+      const draft = await createJobPost(db, owner, companyId, await data({ city: null, countryCode: null }));
+      expect(await closeJobPost(db, owner, draft.id)).toMatchObject({ status: "CLOSED", publishedAt: null, closedAt: expect.any(Date) });
+      // An open job still needs its publish date and location.
+      const open = await publishJobPost(db, owner, (await createJobPost(db, owner, companyId, await data())).id);
+      await expect(db.jobPost.update({ where: { id: open.id }, data: { publishedAt: null } })).rejects.toThrow(/job_posts_status_dates/);
+      await expect(db.jobPost.update({ where: { id: open.id }, data: { city: null } })).rejects.toThrow(/job_posts_location/);
+    });
+
     it("refuses invalid status changes, location, salary and required skills even bypassing the repository", async () => {
       const unverified = await company("UNVERIFIED");
       const { companyId } = await company();

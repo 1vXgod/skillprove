@@ -35,6 +35,14 @@ export const API_ERROR_CODES = [
   "INVITATION_EMAIL_MISMATCH",
   /** The user is already an active or suspended member of that company. */
   "ALREADY_MEMBER",
+  /** Publishing a job needs a verified company. Clients point to company verification. */
+  "COMPANY_UNVERIFIED",
+  /** A published job needs at least one required skill. */
+  "JOB_REQUIRED_SKILL",
+  /** A published job states remote, or a city with its country. */
+  "JOB_LOCATION_REQUIRED",
+  /** The job is closed, which is final: it cannot change or reopen. */
+  "JOB_CLOSED",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];

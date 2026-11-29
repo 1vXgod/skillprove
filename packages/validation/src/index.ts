@@ -49,3 +49,4 @@ export * from "./candidate";
 export * from "./assessment";
 export * from "./attempt";
 export * from "./company";
+export * from "./job";

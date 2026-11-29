@@ -3,6 +3,8 @@ import { getCompany } from "./companies";
 import { listPendingInvitations } from "./company-invitations";
 import { listCompanyMembers } from "./company-members";
 import { getVerificationStatus } from "./company-verification";
+import { getCompanyJobPost, listCompanyJobPosts } from "./job-posts";
+import type { JobPostStatus } from "../generated/prisma/enums";
 
 /**
  * The tenant boundary for company-facing reads. Every query is filtered by the company fixed
@@ -31,6 +33,12 @@ export function companyScope(client: PrismaClient, companyId: string) {
 
     /** Pending, unexpired invitations, without tokens. */
     listPendingInvitations: () => listPendingInvitations(client, companyId),
+
+    /** The company's job posts, drafts and paused ones included, newest first. */
+    listJobPosts: (status?: JobPostStatus) => listCompanyJobPosts(client, companyId, status),
+
+    /** One of the company's job posts; null for another company's. */
+    getJobPost: (id: string) => getCompanyJobPost(client, companyId, id),
 
     listAssessments: () => client.assessment.findMany({ where: ownAssessment }),
 

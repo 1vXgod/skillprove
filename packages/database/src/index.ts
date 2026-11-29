@@ -72,6 +72,7 @@ export {
   addSelfReportedSkill,
   removeSelfReportedSkill,
   searchSkills,
+  skillName,
   updateSelfReportedSkill,
   type SkillLocale,
 } from "./repositories/skills";

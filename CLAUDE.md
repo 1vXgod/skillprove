@@ -2,7 +2,7 @@
 
 AI-powered skills verification and recruitment. Candidates use a React Native app, companies use a Next.js dashboard, and both call one versioned REST API. The first market is Kosovo, in Albanian and English.
 
-Decisions and their reasons: [docs/decisions/README.md](docs/decisions/README.md). Database workflow: [docs/database.md](docs/database.md). UI: [docs/design-system.md](docs/design-system.md). Candidate API: [docs/candidate-profiles.md](docs/candidate-profiles.md). Assessments and AI generation: [docs/assessments.md](docs/assessments.md). Companies, team and verification: [docs/companies.md](docs/companies.md).
+Decisions and their reasons: [docs/decisions/README.md](docs/decisions/README.md). Database workflow: [docs/database.md](docs/database.md). UI: [docs/design-system.md](docs/design-system.md). Candidate API: [docs/candidate-profiles.md](docs/candidate-profiles.md). Assessments and AI generation: [docs/assessments.md](docs/assessments.md). Companies, team and verification: [docs/companies.md](docs/companies.md). Jobs: [docs/jobs.md](docs/jobs.md).
 
 ## Layout
 
