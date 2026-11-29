@@ -17,6 +17,17 @@ import { parseProductionHosts } from "../src/seed/demo";
  */
 if (existsSync(".env")) process.loadEnvFile(".env");
 
+const ARBK_URL = "https://arbk.rks-gov.net";
+/** A reminder of docs/companies.md. The lookup is done by hand: this script never contacts ARBK. */
+const CHECKLIST = [
+  "Checklist (docs/companies.md):",
+  `  1. ARBK (${ARBK_URL}): search the NUI, not the business number ("Numri i biznesit"). Active, and the registered name matches the legal name.`,
+  "  2. Website: opens over https, same business, not a placeholder page.",
+  "  3. Email: on the website's domain, and someone at the company answers.",
+  "  4. Display name: does not impersonate another business.",
+  "  5. Never ask for owners' personal documents.",
+].join("\n");
+
 const [command, slug, decision, ...noteParts] = process.argv.slice(2);
 const url = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 
@@ -40,9 +51,11 @@ try {
           `  Registration (NUI):  ${r.registrationNumber}`,
           `  Website:             ${r.websiteUrl}`,
           `  Company email:       ${r.contactEmail}`,
+          `  ARBK:                search the NUI ${r.registrationNumber} at ${ARBK_URL}`,
         ].join("\n"),
       );
     }
+    if (pending.length > 0) console.log(`\n${CHECKLIST}`);
   } else if (command === "decide" && slug && (decision === "VERIFIED" || decision === "REJECTED")) {
     const company = await client.company.findFirst({ where: { slug, deletedAt: null }, select: { id: true, name: true } });
     if (!company) throw new Error(`No company with the slug "${slug}".`);
