@@ -1,15 +1,16 @@
 "use client";
 
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useCompany } from "../../lib/company";
 import { useI18n } from "../../lib/i18n";
-import { errorMessage } from "../../lib/use-api";
+import { errorMessage, queryKeys, useApiClient } from "../../lib/use-api";
 import { LoadError } from "../assessments/assessment-list";
-import { BuildingIcon, MailIcon, ShieldIcon, UsersIcon } from "../icons";
+import { BuildingIcon, MailIcon, ShieldIcon, SignOutIcon, UsersIcon } from "../icons";
 import { COMPANY_TABS, companyTabFor, type CompanyTabKey } from "../shell/nav";
-import { Avatar, buttonClasses, Card, CardContent, EmptyState, Select, Skeleton } from "../ui";
+import { Alert, AlertDialog, Avatar, Button, buttonClasses, Card, CardContent, EmptyState, Select, Skeleton } from "../ui";
 import { TAB_ROW, tabItemClasses } from "../ui/tabs";
 import { MyInvitations } from "./my-invitations";
 import { VerificationBadge } from "./shared";
@@ -88,8 +89,9 @@ export function CompanyFrame({ tab, children }: { tab?: CompanyTabKey; children:
             </div>
           </div>
         </div>
+        <div className="flex flex-col gap-3 sm:items-end">
         {company.companies.length > 1 && (
-          <div className="sm:w-64">
+          <div className="w-full sm:w-64">
             <Select
               label={t("companies.switchCompany")}
               value={current.companyId}
@@ -98,10 +100,48 @@ export function CompanyFrame({ tab, children }: { tab?: CompanyTabKey; children:
             />
           </div>
         )}
+        <LeaveCompany companyId={current.companyId} name={current.name} />
+        </div>
       </div>
       <CompanyTabs current={tab} />
       {/* Keyed by company, so switching starts each tab from that company's data. */}
       <div key={current.companyId}>{children}</div>
     </div>
+  );
+}
+
+/**
+ * Leaving the company, after a confirmation. The last active owner is refused by the API
+ * (LAST_OWNER), whose message says to make someone else owner first.
+ */
+function LeaveCompany({ companyId, name }: { companyId: string; name: string }) {
+  const { t } = useI18n();
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const leave = useMutation({
+    mutationFn: () => client.leaveCompany(companyId),
+    onSuccess: () => Promise.all([queryKeys.me, queryKeys.myCompanies].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+  });
+  return (
+    <>
+      <Button variant="outline" size="sm" className="self-start sm:self-end" loading={leave.isPending} onClick={() => setConfirming(true)}>
+        <SignOutIcon size={16} />
+        {t("companies.leave.action")}
+      </Button>
+      {leave.isError && <Alert tone="error" className="sm:max-w-sm">{errorMessage(t, leave.error)}</Alert>}
+      <AlertDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t("companies.leave.title", { name })}
+        description={t("companies.leave.body")}
+        confirmLabel={t("companies.leave.action")}
+        destructive
+        onConfirm={() => {
+          setConfirming(false);
+          leave.mutate();
+        }}
+      />
+    </>
   );
 }

@@ -175,6 +175,36 @@ test.describe("company screens", () => {
     expect(requests.some((r) => r.method === "POST" && r.path.endsWith("/accept"))).toBe(true);
   });
 
+  test("leaves a company after confirming, and the next company is shown", async ({ page }) => {
+    let left = false;
+    const requests = await mockApi(page, settingsApi("ADMIN", {
+      "GET /me/companies": () => (left ? okJson({ items: [{ companyId: OTHER, name: "Dardania Data", slug: "dardania-data", role: "VIEWER", verificationStatus: "UNVERIFIED" }] }) : myCompanies("ADMIN")),
+      [`DELETE /companies/${COMPANY}/members/me`]: () => {
+        left = true;
+        return okJson({ left: true });
+      },
+      [`GET /companies/${OTHER}`]: () => okJson({ ...company, id: OTHER, name: "Dardania Data" }),
+    }));
+    await page.goto(`${HARNESS}?screen=profile`);
+    await page.getByRole("button", { name: t("companies.leave.action") }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog.getByText(t("companies.leave.title", { name: "Teknika Prishtina" }))).toBeVisible();
+    expect(requests.some((r) => r.method === "DELETE")).toBe(false);
+    await dialog.getByRole("button", { name: t("companies.leave.action") }).click();
+    await expect(page.getByText("Dardania Data").first()).toBeVisible();
+    await expect(page.getByRole("combobox", { name: t("companies.switchCompany") })).toHaveCount(0);
+    expect(requests.filter((r) => r.method === "DELETE").map((r) => r.path)).toEqual([`/companies/${COMPANY}/members/me`]);
+  });
+
+  test("tells the last owner to make someone else owner first", async ({ page }) => {
+    await mockApi(page, settingsApi("OWNER", { [`DELETE /companies/${COMPANY}/members/me`]: () => failJson("LAST_OWNER", 409) }));
+    await page.goto(`${HARNESS}?screen=profile`);
+    await page.getByRole("button", { name: t("companies.leave.action") }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: t("companies.leave.action") }).click();
+    await expect(page.getByText(t("errors.lastOwner"))).toBeVisible();
+    await expect(page.getByText("Teknika Prishtina").first()).toBeVisible();
+  });
+
   test("accepts an invitation only when asked, and explains a wrong account", async ({ page }) => {
     let calls = 0;
     await mockApi(page, { "POST /invitations/accept": () => (++calls === 1 ? failJson("INVITATION_EMAIL_MISMATCH", 403) : okJson({ companyId: COMPANY, role: "REVIEWER" })) });
@@ -192,7 +222,7 @@ test.describe("company screens", () => {
 const SCREENSHOT_DIR = process.env.SCREENSHOT_DIR;
 test.describe("company screenshots", () => {
   test.skip(!SCREENSHOT_DIR, "Set SCREENSHOT_DIR to take screenshots.");
-  for (const screen of ["new", "profile", "members", "invitations", "verification", "invite", "for-you"]) {
+  for (const screen of ["new", "profile", "members", "invitations", "verification", "invite", "for-you", "leave"]) {
     for (const [theme, width] of [["light", 1280], ["dark", 1280], ["light", 360]] as const) {
       test(`${screen} ${theme} ${width}`, async ({ page }) => {
         await page.context().addCookies([
@@ -210,8 +240,12 @@ test.describe("company screenshots", () => {
             route.fulfill({ headers: { "access-control-allow-origin": "http://localhost:3100" }, json: { success: true, data: { items: [{ ...invitation, companyId: OTHER, companyName: "Dardania Data" }] } } }),
           );
         }
-        await page.goto(`${HARNESS}?screen=${screen === "for-you" ? "new" : screen}`);
+        await page.goto(`${HARNESS}?screen=${screen === "for-you" ? "new" : screen === "leave" ? "members" : screen}`);
         await page.waitForLoadState("networkidle");
+        if (screen === "leave") {
+          await page.getByRole("button", { name: t("companies.leave.action") }).click();
+          await expect(page.getByRole("alertdialog")).toBeVisible();
+        }
         if (screen === "invitations") {
           await page.getByLabel(t("companies.fields.email")).fill("fatos@teknika.example");
           await page.getByRole("button", { name: t("companies.invitations.submit") }).click();

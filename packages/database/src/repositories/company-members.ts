@@ -116,3 +116,18 @@ export async function removeCompanyMember(db: PrismaClient, actorUserId: string,
     await audit(tx, actorUserId, companyId, "company.member_removed", memberId, { role: target.role });
   });
 }
+
+/**
+ * The signed-in user leaves the company: their membership becomes REMOVED (the row is kept, so
+ * rejoining needs a new invitation). Active and suspended members can leave; the last active OWNER
+ * cannot (`last_owner`; the database trigger also refuses it). Audited with IDs only.
+ */
+export async function leaveCompany(db: PrismaClient, userId: string, companyId: string, now = new Date()): Promise<void> {
+  await inTransaction(db, async (tx) => {
+    const own = await tx.companyMember.findFirst({ where: { companyId, userId, status: { not: "REMOVED" } }, select: { id: true, role: true, status: true } });
+    if (!own) throw new CompanyDataError("not_found");
+    if (own.role === "OWNER" && own.status === "ACTIVE") await assertOwnerRemains(tx, companyId, own.id);
+    await tx.companyMember.update({ where: { id: own.id }, data: { status: "REMOVED", removedAt: now } });
+    await audit(tx, userId, companyId, "company.member_left", own.id, { role: own.role });
+  });
+}
