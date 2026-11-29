@@ -54,7 +54,29 @@ export function getMessages(locale: Locale): Messages {
   return MESSAGES[locale];
 }
 
-export function formatDate(locale: Locale, date: Date, options: Intl.DateTimeFormatOptions = { dateStyle: "long" }) {
+/** "long" is "29 November 2026"; "monthYear" is "Nov 2026", for experience and education dates. */
+export type DateStyle = "long" | "monthYear";
+
+/*
+ * CLDR's Albanian month names. Chrome and some phones ship trimmed locale data without them and
+ * print "29 M11 2026", so Albanian dates are built here instead of by Intl.
+ */
+const SQ_MONTHS = ["janar", "shkurt", "mars", "prill", "maj", "qershor", "korrik", "gusht", "shtator", "tetor", "nëntor", "dhjetor"] as const;
+const SQ_MONTHS_SHORT = ["jan", "shk", "mar", "pri", "maj", "qer", "korr", "gush", "sht", "tet", "nën", "dhj"] as const;
+
+/** The day, month and year in Kosovo. Numeric parts exist in every Intl runtime. Throws for an invalid date, as Intl does. */
+function kosovoDateParts(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: REGION.timeZone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value);
+  return { year: part("year"), month: part("month"), day: part("day") };
+}
+
+export function formatDate(locale: Locale, date: Date, style: DateStyle = "long") {
+  if (locale === "sq") {
+    const { year, month, day } = kosovoDateParts(date);
+    return style === "long" ? `${day} ${SQ_MONTHS[month - 1]} ${year}` : `${SQ_MONTHS_SHORT[month - 1]} ${year}`;
+  }
+  const options: Intl.DateTimeFormatOptions = style === "long" ? { dateStyle: "long" } : { year: "numeric", month: "short" };
   return new Intl.DateTimeFormat(INTL_TAGS[locale], { timeZone: REGION.timeZone, ...options }).format(date);
 }
 

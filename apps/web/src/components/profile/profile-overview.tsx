@@ -57,7 +57,7 @@ import {
 /** Dates on profiles are months that matter, not days. */
 function useMonth() {
   const { locale } = useI18n();
-  return (date: string | null) => (date ? formatDate(locale, new Date(`${date}T00:00:00Z`), { year: "numeric", month: "short" }) : null);
+  return (date: string | null) => (date ? formatDate(locale, new Date(`${date}T00:00:00Z`), "monthYear") : null);
 }
 
 export function ProfileOverview() {
