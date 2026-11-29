@@ -37,7 +37,13 @@ try {
   const memberEmail = process.env.DEMO_MEMBER_EMAIL;
   if (memberEmail) {
     const membership = await addDemoMember(client, memberEmail);
-    console.log(membership === "added" ? "Added the user to the demo company as ADMIN." : "The user is already a member of the demo company.");
+    console.log(
+      {
+        added: "Added the user to the demo company as ADMIN.",
+        rejoined: "The user had left the demo company; they are an active ADMIN again.",
+        existing: "The user is already a member of the demo company (left unchanged).",
+      }[membership],
+    );
   }
 } finally {
   await client.$disconnect();
