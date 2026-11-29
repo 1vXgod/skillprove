@@ -1,6 +1,6 @@
 # Companies (Milestone 8)
 
-Companies create assessments today and will post jobs (Milestone 9). This page covers creating a company, its team, invitations and verification. Web screens come in slice 6; until then everything here is API only.
+Companies create assessments today and will post jobs (Milestone 9). This page covers creating a company, its team, invitations and verification. The web dashboard has the screens (Company settings, `/company/new` and the invite link `/invite/<token>`); the mobile app shows companies read-only from slice 7.
 
 ## Creating a company
 
@@ -30,7 +30,7 @@ Companies create assessments today and will post jobs (Milestone 9). This page c
 - Owners and admins invite an email with a role; only an OWNER invites an OWNER.
 - **No email is sent yet.** The API returns the invite link's token once and the inviter copies the link (`/invite/<token>` on the web). Only the token's SHA-256 is stored.
 - Invitations expire after **7 days**; a company may have **50 pending** at a time; they can be revoked.
-- The invitee must sign in with the **same verified email**. An invitee who already has an account also sees the invitation in the app and can accept it there.
+- The invitee must sign in with the **same verified email**. An invitee who already has an account also sees it under **Invitations for you** (Company settings and `/company/new` on the web) and can accept it there.
 
 ## Verification
 
@@ -46,7 +46,7 @@ Every request and decision is kept (`company_verification_requests`) and audited
 
 Approve only when every point holds. Otherwise reject with a short note saying what to fix; the owners see it, so keep personal data out of it.
 
-1. **Registration number (NUI):** look it up in the Kosovo Business Registration Agency register (ARBK). The business exists, is active, and its registered name matches the **legal name** given.
+1. **Registration number (NUI):** look it up in the Kosovo Business Registration Agency register (ARBK) at <https://arbk.rks-gov.net>. Its business search finds a business by name or by NUI, and the "Statusi i biznesit" filter shows whether it is active. The business exists, is active, and its registered name matches the **legal name** given.
 2. **Website:** it opens over https, belongs to the same business (name, address or NUI on the site) and is not a parked or placeholder page.
 3. **Company-domain email:** the email's domain matches the website's (the API already refuses free providers and other domains). Send a short message to it, or use one you already have, and confirm someone at the company answers.
 4. **Name on SkillProve:** the company's display name is not misleading (it does not impersonate another business).
@@ -65,6 +65,10 @@ pnpm db:verify-company decide <company-slug> REJECTED "The NUI does not match th
 ```
 
 It refuses to run without `VERIFY_ALLOW_DEV_DATABASE=1`, with `NODE_ENV=production`, or against a host in `PRODUCTION_DATABASE_HOSTS`. Decisions made with it are audited as `SYSTEM`.
+
+## Development note
+
+After `prisma generate` or a new migration, restart the API and web dev servers. A running `next dev` keeps the Prisma client it loaded at startup, so new fields fail with `PrismaClientValidationError: Unknown field` until the restart, even though the database and code are up to date.
 
 ## Endpoints
 

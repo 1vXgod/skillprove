@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CORS_ALLOWED_REQUEST_HEADERS } from "@skillprove/shared";
-import { ApiClientError, createApiClient, errorMessageKey, REQUEST_TIMEOUT_MS } from "./index";
+import { ApiClientError, companyErrorMessageKey, createApiClient, errorMessageKey, REQUEST_TIMEOUT_MS } from "./index";
 
 const health = {
   status: "ok",
@@ -382,5 +382,35 @@ describe("request timeout", () => {
 
   it("shows the same message as a network error", () => {
     expect(errorMessageKey(new ApiClientError("TIMEOUT", "x"))).toBe("errors.network");
+  });
+});
+
+describe("company methods", () => {
+  const company = {
+    id: "7f0a4a5e-3f7a-4c58-9d9b-0d5b8f7a1c11", name: "Shembull", slug: "shembull", description: null, websiteUrl: null, countryCode: "XK",
+    legalName: null, registrationNumber: null, verificationStatus: "UNVERIFIED", verifiedAt: null,
+    createdAt: "2026-11-02T10:00:00.000Z", updatedAt: "2026-11-02T10:00:00.000Z",
+  };
+
+  it("unwraps list responses and builds the company paths", async () => {
+    const { fetch } = clientReturning({ success: true, data: { items: [{ companyId: company.id, name: "Shembull", slug: "shembull", role: "OWNER", verificationStatus: "UNVERIFIED" }] } });
+    const withToken = createApiClient({ baseUrl: "http://api.test", fetch, getToken: async () => "t" });
+    await expect(withToken.listMyCompanies()).resolves.toEqual([expect.objectContaining({ name: "Shembull", role: "OWNER" })]);
+    expect((fetch.mock.calls[0] as unknown[])[0]).toBe("http://api.test/api/v1/me/companies");
+  });
+
+  it("revokes and removes with the API's own confirmation shapes", async () => {
+    const fetch = vi.fn(async (url: string) => new Response(JSON.stringify({ success: true, data: url.includes("invitations") ? { revoked: true } : { removed: true } })));
+    const client = createApiClient({ baseUrl: "http://api.test", fetch: fetch as unknown as typeof globalThis.fetch, getToken: async () => "t" });
+    await expect(client.revokeInvitation(company.id, "i/1")).resolves.toBeUndefined();
+    await expect(client.removeMember(company.id, "m1")).resolves.toBeUndefined();
+    expect(fetch.mock.calls[0]![0]).toBe(`http://api.test/api/v1/companies/${company.id}/invitations/i%2F1`);
+  });
+
+  it("names the company limit, not the generation limit, for RATE_LIMITED", () => {
+    const limited = new ApiClientError("RATE_LIMITED", "x", 429);
+    expect(companyErrorMessageKey(limited)).toBe("errors.companyRateLimited");
+    expect(errorMessageKey(limited)).toBe("errors.rateLimited");
+    expect(companyErrorMessageKey(new ApiClientError("EMAIL_UNVERIFIED", "x", 403))).toBe("errors.emailUnverified");
   });
 });

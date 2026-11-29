@@ -2,6 +2,28 @@ import { API_BASE_PATH, type ApiErrorCode, type ProfileSection } from "@skillpro
 import {
   apiFailureSchema,
   aiJobSchema,
+  companyMemberListSchema,
+  companyMemberSchema,
+  companySchema,
+  invitationAcceptedSchema,
+  invitationCreatedSchema,
+  invitationListSchema,
+  myCompanyListSchema,
+  myInvitationListSchema,
+  verificationRequestAdminListSchema,
+  verificationStatusSchema,
+  type Company,
+  type CompanyCreateInput,
+  type CompanyMember,
+  type CompanyUpdateInput,
+  type InvitationCreated,
+  type InvitationCreateInput,
+  type Invitation,
+  type MemberUpdateInput,
+  type MyCompany,
+  type MyInvitation,
+  type VerificationRequestInput,
+  type VerificationStatus,
   apiSuccessSchema,
   assessmentDetailSchema,
   assessmentListSchema,
@@ -140,6 +162,12 @@ export interface SectionApi<S extends ProfileSection> {
 }
 
 const deletedSchema = z.object({ deleted: z.literal(true) });
+const acceptedSchema = invitationAcceptedSchema;
+const verificationCreatedSchema = z.object({ id: z.uuid(), status: z.literal("PENDING"), createdAt: z.iso.datetime() });
+const verificationReviewedSchema = z.object({ id: z.uuid(), status: z.enum(["APPROVED", "REJECTED"]), reviewedAt: z.iso.datetime().nullable() });
+
+export type InvitationAccepted = z.infer<typeof acceptedSchema>;
+export type VerificationRequestAdmin = z.infer<typeof verificationRequestAdminListSchema>["items"][number];
 
 export interface ApiClient {
   getHealth(): Promise<Health>;
@@ -197,6 +225,29 @@ export interface ApiClient {
   getJob(jobId: string): Promise<AiJob>;
   retryJob(jobId: string): Promise<AiJob>;
   cancelJob(jobId: string): Promise<AiJob>;
+
+  // Companies (Milestone 8). Roles are checked by the API on every call; see docs/companies.md.
+  /** Needs a verified email (EMAIL_UNVERIFIED); a few per day (RATE_LIMITED, see companyErrorMessageKey). */
+  createCompany(input: CompanyCreateInput): Promise<Company>;
+  listMyCompanies(): Promise<MyCompany[]>;
+  getCompany(companyId: string): Promise<Company>;
+  updateCompany(companyId: string, input: CompanyUpdateInput): Promise<Company>;
+  listMembers(companyId: string): Promise<CompanyMember[]>;
+  updateMember(companyId: string, memberId: string, input: MemberUpdateInput): Promise<CompanyMember>;
+  removeMember(companyId: string, memberId: string): Promise<void>;
+  listInvitations(companyId: string): Promise<Invitation[]>;
+  /** The token comes back once; the web link is /invite/<token>. No email is sent. */
+  createInvitation(companyId: string, input: InvitationCreateInput): Promise<InvitationCreated>;
+  revokeInvitation(companyId: string, invitationId: string): Promise<void>;
+  acceptInvitationToken(token: string): Promise<InvitationAccepted>;
+  listMyInvitations(): Promise<MyInvitation[]>;
+  acceptMyInvitation(invitationId: string): Promise<InvitationAccepted>;
+  getVerification(companyId: string): Promise<VerificationStatus>;
+  requestVerification(companyId: string, input: VerificationRequestInput): Promise<{ id: string; status: "PENDING"; createdAt: string }>;
+  /** Platform administrators only. */
+  listPendingVerifications(): Promise<VerificationRequestAdmin[]>;
+  /** Platform administrators only. The note is shown to the company's owners. */
+  reviewVerification(companyId: string, input: { decision: "VERIFIED" | "REJECTED"; note?: string | null }): Promise<{ id: string; status: "APPROVED" | "REJECTED"; reviewedAt: string | null }>;
 }
 
 type RequestOptions = { authenticated?: boolean; body?: unknown; query?: Record<string, string | number | undefined>; headers?: Record<string, string> };
@@ -275,6 +326,10 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
     await request("DELETE", path, deletedSchema, { authenticated: true });
   };
   const segment = encodeURIComponent;
+  const removeWith = async (path: string, key: "removed" | "revoked") => {
+    await request("DELETE", path, z.object({ [key]: z.literal(true) }), { authenticated: true });
+  };
+  const company = (id: string) => `/companies/${segment(id)}`;
 
   function sectionApi<S extends ProfileSection>(section: S, schema: z.ZodType<SectionItems[S]>): SectionApi<S> {
     return {
@@ -360,6 +415,24 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
     getJob: (jobId) => get(`/ai/jobs/${segment(jobId)}`, aiJobSchema, true),
     retryJob: (jobId) => send("POST", `/ai/jobs/${segment(jobId)}/retry`, aiJobSchema, undefined),
     cancelJob: (jobId) => send("POST", `/ai/jobs/${segment(jobId)}/cancel`, aiJobSchema, undefined),
+
+    createCompany: (input) => send("POST", "/companies", companySchema, input),
+    listMyCompanies: async () => (await get("/me/companies", myCompanyListSchema, true)).items,
+    getCompany: (id) => get(company(id), companySchema, true),
+    updateCompany: (id, input) => send("PUT", company(id), companySchema, input),
+    listMembers: async (id) => (await get(`${company(id)}/members`, companyMemberListSchema, true)).items,
+    updateMember: (id, memberId, input) => send("PUT", `${company(id)}/members/${segment(memberId)}`, companyMemberSchema, input),
+    removeMember: (id, memberId) => removeWith(`${company(id)}/members/${segment(memberId)}`, "removed"),
+    listInvitations: async (id) => (await get(`${company(id)}/invitations`, invitationListSchema, true)).items,
+    createInvitation: (id, input) => send("POST", `${company(id)}/invitations`, invitationCreatedSchema, input),
+    revokeInvitation: (id, invitationId) => removeWith(`${company(id)}/invitations/${segment(invitationId)}`, "revoked"),
+    acceptInvitationToken: (token) => send("POST", "/invitations/accept", acceptedSchema, { token }),
+    listMyInvitations: async () => (await get("/me/invitations", myInvitationListSchema, true)).items,
+    acceptMyInvitation: (invitationId) => send("POST", `/me/invitations/${segment(invitationId)}/accept`, acceptedSchema, undefined),
+    getVerification: (id) => get(`${company(id)}/verification`, verificationStatusSchema, true),
+    requestVerification: (id, input) => send("POST", `${company(id)}/verification`, verificationCreatedSchema, input),
+    listPendingVerifications: async () => (await get("/admin/verification-requests", verificationRequestAdminListSchema, true)).items,
+    reviewVerification: (id, input) => send("POST", `/admin${company(id)}/verification`, verificationReviewedSchema, input),
   };
 }
 
@@ -372,6 +445,7 @@ export type ErrorMessageKey =
   | "errors.invalidResponse"
   | "errors.generic"
   | "errors.rateLimited"
+  | "errors.companyRateLimited"
   | "errors.aiUnavailable"
   | "errors.profileRequired"
   | "errors.attemptsExhausted"
@@ -413,6 +487,15 @@ export function errorMessageKey(error: unknown): ErrorMessageKey {
     return validationMessageKey(Object.values(error.fields ?? {})[0]) ?? "errors.generic";
   }
   return "errors.generic";
+}
+
+/**
+ * Like errorMessageKey, for creating a company: its RATE_LIMITED is the companies-per-day limit,
+ * not the AI generation limit.
+ */
+export function companyErrorMessageKey(error: unknown): ErrorMessageKey {
+  if (error instanceof ApiClientError && error.code === "RATE_LIMITED") return "errors.companyRateLimited";
+  return errorMessageKey(error);
 }
 
 export function fieldErrorsOf(error: unknown): Record<string, string> {

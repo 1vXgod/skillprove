@@ -1,5 +1,7 @@
 /** Mirrors the database enums. `REVIEWER` is the role product documents call "evaluator". */
 export type CompanyRole = "OWNER" | "ADMIN" | "RECRUITER" | "REVIEWER" | "VIEWER";
+/** Every company role, from most to least access, for role pickers. */
+export const COMPANY_ROLES = ["OWNER", "ADMIN", "RECRUITER", "REVIEWER", "VIEWER"] as const satisfies readonly CompanyRole[];
 export type PlatformRole = "SUPER_ADMIN" | "ADMIN" | "SUPPORT" | "CONTENT_REVIEWER";
 
 /** The roles that count as a platform administrator. Support staff do not. */

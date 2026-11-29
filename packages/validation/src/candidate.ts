@@ -36,6 +36,7 @@ export const VALIDATION_MESSAGES = [
   "needsCorrectAnswer",
   "duplicateKey",
   "emailNotCompanyDomain",
+  "digitsOnly",
 ] as const;
 export type ValidationMessage = (typeof VALIDATION_MESSAGES)[number];
 

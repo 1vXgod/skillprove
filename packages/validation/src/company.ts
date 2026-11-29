@@ -14,7 +14,7 @@ const registrationNumber = z
   .nullish()
   .transform((value) => (value ? value.replace(/\s/g, "") : null))
   .refine((value) => value === null || value.length <= COMPANY_LIMITS.registrationNumberMax, msg("tooLong"))
-  .refine((value) => value === null || /^[0-9]+$/.test(value), msg("invalidNumber"));
+  .refine((value) => value === null || /^[0-9]+$/.test(value), msg("digitsOnly"));
 
 const slug = z
   .string(msg("required"))
@@ -165,7 +165,7 @@ export const verificationRequestSchema = z
       .transform((value) => value.replace(/\s/g, ""))
       .refine((value) => value.length > 0, msg("required"))
       .refine((value) => value.length <= COMPANY_LIMITS.registrationNumberMax, msg("tooLong"))
-      .refine((value) => /^[0-9]*$/.test(value), msg("invalidNumber")),
+      .refine((value) => /^[0-9]*$/.test(value), msg("digitsOnly")),
     websiteUrl: optionalUrl.refine((value) => value !== null, msg("required")).transform((value) => value as string),
     contactEmail: z
       .string(msg("required"))

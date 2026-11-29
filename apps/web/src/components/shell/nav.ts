@@ -1,6 +1,6 @@
 import type { MessageKey } from "@skillprove/shared/i18n";
 /** Icon names; the shell maps them to components, so this module stays free of JSX. */
-export type NavIcon = "home" | "user" | "passport" | "assessments" | "account" | "candidates" | "jobs" | "designSystem";
+export type NavIcon = "home" | "user" | "passport" | "assessments" | "account" | "candidates" | "jobs" | "designSystem" | "company" | "createCompany";
 
 export interface NavItem {
   label: MessageKey;
@@ -22,6 +22,21 @@ export const PROFILE_TABS = [
   // Short, so all three tabs fit a phone; the page keeps the full title.
   { key: "account", href: "/profile/account", label: "nav.accountTab" },
 ] as const satisfies readonly { key: string; href: string; label: MessageKey }[];
+
+/** The tabs of company settings, in order. Each is its own page. */
+export const COMPANY_TABS = [
+  { key: "profile", href: "/company", label: "companies.tabs.profile" },
+  { key: "members", href: "/company/members", label: "companies.tabs.members" },
+  { key: "invitations", href: "/company/invitations", label: "companies.tabs.invitations" },
+  { key: "verification", href: "/company/verification", label: "companies.tabs.verification" },
+] as const satisfies readonly { key: string; href: string; label: MessageKey }[];
+export type CompanyTabKey = (typeof COMPANY_TABS)[number]["key"];
+
+/** /company/new is the create form, not the Profile tab. */
+export function companyTabFor(pathname: string): CompanyTabKey {
+  const match = [...COMPANY_TABS].reverse().find((tab) => isNavActive(pathname, tab.href));
+  return match?.key ?? "profile";
+}
 export type ProfileTabKey = (typeof PROFILE_TABS)[number]["key"];
 
 /** The tab for a path: the longest matching href wins, so /profile/privacy is not "profile". */
@@ -60,10 +75,14 @@ export function navSections({ isCompanyMember, showDesignSystem }: { isCompanyMe
       heading: "nav.company",
       items: [
         { label: "nav.assessments", icon: "assessments", href: "/assessments" },
+        { label: "nav.companySettings", icon: "company", href: "/company" },
         { label: "nav.candidates", icon: "candidates" },
         { label: "nav.jobs", icon: "jobs" },
       ],
     });
+  } else {
+    // The way in for anyone who is not in a company yet; one account can be both.
+    sections.push({ heading: "nav.company", items: [{ label: "nav.createCompany", icon: "createCompany", href: "/company/new" }] });
   }
   if (showDesignSystem) sections.push({ items: [{ label: "nav.designSystem", icon: "designSystem", href: "/design-system" }] });
   return sections;
