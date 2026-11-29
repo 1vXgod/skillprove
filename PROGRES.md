@@ -56,7 +56,8 @@ Medaljet e aftësive: PR #36; vlerësimet demo që arrijnë medalje me një tent
 2. Ekipi rishikon kodin kryesor (auth, profili, Skill Passport, privatësia, assessments) që secili ta shpjegojë pjesën e vet.
 3. ~~Përfundo Milestone 7~~: u krye (hapat 1–21). Marrja, vlerësimi `auto-v1`, nivelet, medaljet dhe njoftimi për autorët janë te `docs/assessments.md`. Lista e plotë e hapave është te [docs/STATUS.md](docs/STATUS.md#milestone-7-plan).
    Vendim më 2026-11-25: vlerësimi në Milestone 7 është **vetëm automatik**, për pyetjet objektive. Vlerësimi me AI me rishikim nga njeriu vjen më vonë.
-4. Milestone 8: regjistrimi i kompanive (shih [roadmap-in](docs/STATUS.md#roadmap)).
+4. ~~Milestone 8: regjistrimi i kompanive~~: u krye (PR #49–#58). Kompania, rolet e ekipit, ftesat me lidhje, largimi nga kompania dhe verifikimi janë te `docs/companies.md`.
+5. Para M9: zgjero katalogun e aftësive (35 sot), pastaj Milestone 9: punët dhe përputhshmëria `fit-v1` (shih [roadmap-in](docs/STATUS.md#roadmap)).
 
 ## Detyra për më vonë
 - **Kërkimi i aftësive pa theks:** përdoruesit shqiptarë shpesh shkruajnë "e" për "ë" dhe "c" për "ç", p.sh. "te dhena" nuk e gjen "Të dhëna". Kërkimi duhet t'i trajtojë si të njëjta (`packages/database/src/repositories/skills.ts`).
@@ -92,5 +93,6 @@ Në dokumente emërtohen vetëm Milestone 6 dhe 7. Pjesa tjetër është rindër
 | 5 | Design system dhe i18n (shqip/anglisht) | ✅ Gati |
 | 6 | Krijimi i vlerësimeve (me dorë ose me AI) | ✅ Gati |
 | 7 | Marrja dhe vlerësimi i testeve, rezultatet e verifikuara | ✅ Gati (hapat 1–21) |
+| 8 | Regjistrimi i kompanive: kompania, ekipi, ftesat, largimi, verifikimi | ✅ Gati (PR #49–#58) |
 
 Roadmap-i nga milestone 8 e tutje (rirenditur më 2026-11-28: para M9 zgjerimi i katalogut të aftësive → M8 regjistrimi i kompanive → M9 punët, përputhshmëria `fit-v1` dhe ndjekja e kompanive → M10 aplikimet → M11 platforma mobile-first: njoftimet push, Ballina "çfarë të bësh tani", lidhja për ndarjen e Skill Passport → M12 kërkimi, kandidatët e ruajtur dhe ftesat → M13 vlerësimi me AI me rishikim nga njeriu → …) është te [docs/STATUS.md](docs/STATUS.md#roadmap), bashkë me planin e plotë.
