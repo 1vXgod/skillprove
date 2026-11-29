@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { useI18n } from "../../lib/i18n";
-import { BriefcaseIcon, ClipboardIcon, CloseIcon, HomeIcon, MenuIcon, PaletteIcon, SettingsIcon, SuccessIcon, UserIcon, UsersIcon } from "../icons";
+import { BriefcaseIcon, BuildingIcon, ClipboardIcon, CloseIcon, HomeIcon, MenuIcon, PaletteIcon, PlusIcon, SettingsIcon, SuccessIcon, UserIcon, UsersIcon } from "../icons";
 import { GradientText, IconButton, Logo } from "../ui";
 import { isNavActive, navSections, type NavIcon, type NavItem, type NavSection } from "./nav";
 import { OfflineNotice } from "./offline-notice";
@@ -29,6 +29,8 @@ const ICONS: Record<NavIcon, typeof UserIcon> = {
   candidates: UsersIcon,
   jobs: BriefcaseIcon,
   designSystem: PaletteIcon,
+  company: BuildingIcon,
+  createCompany: PlusIcon,
 };
 
 function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {

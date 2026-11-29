@@ -6,34 +6,10 @@ import {
   ASSESSMENT_TYPES,
   QUESTION_KINDS,
 } from "@skillprove/shared";
-import { COMPANY_ROLE_SETS, hasCompanyRole, type CompanyRole } from "@skillprove/permissions";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { useI18n } from "../../lib/i18n";
-import { queryKeys, useApiClient } from "../../lib/use-api";
 import type { SelectOption } from "../ui";
 
-/**
- * The signed-in user's company for assessment screens. This only decides which buttons to show:
- * the API checks membership and role again on every request.
- */
-export function useCompany() {
-  const client = useApiClient();
-  const me = useQuery({ queryKey: queryKeys.me, queryFn: client.getCurrentUser, retry: false });
-  const [chosen, setChosen] = useState<string | null>(null);
-  const companies = me.data?.companies ?? [];
-  const current = companies.find((c) => c.companyId === chosen) ?? companies[0] ?? null;
-  const role = (current?.role ?? null) as CompanyRole | null;
-  return {
-    query: me,
-    companies,
-    companyId: current?.companyId ?? null,
-    role,
-    choose: setChosen,
-    canAuthor: role !== null && hasCompanyRole(role, COMPANY_ROLE_SETS.authorAssessments),
-    canDelete: role !== null && hasCompanyRole(role, COMPANY_ROLE_SETS.deleteAssessments),
-  };
-}
+export { useCompany } from "../../lib/company";
 
 /** Translated option lists, so no visible label is hardcoded. */
 export function useOptions() {

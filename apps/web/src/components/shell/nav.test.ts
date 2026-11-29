@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isNavActive, navSections, profileTabFor } from "./nav";
+import { companyTabFor, isNavActive, navSections, profileTabFor } from "./nav";
 
 const summary = (options: { isCompanyMember: boolean; showDesignSystem: boolean }) =>
   navSections(options).map((s) => ({ heading: s.heading ?? null, items: s.items.map((i) => [i.label, i.href ?? null]) }));
@@ -11,9 +11,10 @@ describe("navSections", () => {
     expect(items.some(([label, href]) => label === "nav.account" || href === "/account")).toBe(false);
   });
 
-  it("shows candidates no company authoring", () => {
+  it("shows candidates no company authoring, only a way to create a company", () => {
     const sections = summary({ isCompanyMember: false, showDesignSystem: false });
-    expect(sections).toHaveLength(1);
+    expect(sections).toHaveLength(2);
+    expect(sections[1]).toEqual({ heading: "nav.company", items: [["nav.createCompany", "/company/new"]] });
     expect(sections.flatMap((s) => s.items).some(([, href]) => href === "/assessments")).toBe(false);
     // Home comes first; "Assessments" for candidates means browse and take.
     expect(sections[0]!.items[0]).toEqual(["nav.home", "/home"]);
@@ -26,6 +27,7 @@ describe("navSections", () => {
       heading: "nav.company",
       items: [
         ["nav.assessments", "/assessments"],
+        ["nav.companySettings", "/company"],
         ["nav.candidates", null],
         ["nav.jobs", null],
       ],
@@ -48,5 +50,13 @@ describe("Profile tabs", () => {
     expect(profileTabFor("/profile/privacy")).toBe("privacy");
     expect(profileTabFor("/profile/account")).toBe("account");
     expect(profileTabFor("/profile/unknown")).toBe("profile");
+  });
+});
+
+describe("Company tabs", () => {
+  it("picks the longest matching tab", () => {
+    expect(companyTabFor("/company")).toBe("profile");
+    expect(companyTabFor("/company/members")).toBe("members");
+    expect(companyTabFor("/company/verification")).toBe("verification");
   });
 });

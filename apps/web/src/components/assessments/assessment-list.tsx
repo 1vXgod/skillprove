@@ -74,10 +74,8 @@ export function AssessmentList() {
               company.choose(e.target.value);
               setPage(1);
             }}
-            options={company.companies.map((c) => ({ value: c.companyId, label: `${c.companyId.slice(0, 8)} · ${c.role}` }))}
+            options={company.companies.map((c) => ({ value: c.companyId, label: `${c.name} · ${t(`companies.roles.${c.role}`)}` }))}
           />
-          {/* Unfinished until M8: the API has no company names yet, and none are invented here. */}
-          <p className="type-caption text-muted-foreground">{t("assessments.list.companyUnfinished")}</p>
         </div>
       )}
 

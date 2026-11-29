@@ -17,6 +17,12 @@ export function useApiClient(): ApiClient {
 /** Query keys, so every screen refreshes the same cached data. */
 export const queryKeys = {
   me: ["me"] as const,
+  myCompanies: ["my-companies"] as const,
+  myInvitations: ["my-invitations"] as const,
+  company: (id: string) => ["company", id] as const,
+  members: (id: string) => ["company-members", id] as const,
+  invitations: (id: string) => ["company-invitations", id] as const,
+  verification: (id: string) => ["company-verification", id] as const,
   assessments: (companyId: string) => ["assessments", companyId] as const,
   assessment: (id: string, locale: string) => ["assessment", id, locale] as const,
   assessmentPreview: (id: string) => ["assessment-preview", id] as const,

@@ -62,7 +62,15 @@ async function mockApi(page: Page, handlers: Record<string, (route: Route, body:
     const path = new URL(request.url()).pathname.replace("/api/v1", "");
     const body: unknown = request.postData() ? JSON.parse(request.postData() ?? "null") : undefined;
     requests.push({ method: request.method(), path, query: new URL(request.url()).search, body, headers: request.headers() });
-    const handler = handlers[`${request.method()} ${path}`];
+    // The screens read the user's companies (with names) from /me/companies; derive it from the /me mock.
+    const derived =
+      path === "/me/companies" && !handlers["GET /me/companies"] && handlers["GET /me"]
+        ? async (r: Route, b: unknown) => {
+            const meResult = (await handlers["GET /me"]!(r, b)) as { json: { data: { companies: { companyId: string; role: string }[] } } };
+            return okJson({ items: meResult.json.data.companies.map((c, i) => ({ companyId: c.companyId, name: `Kompania ${i + 1}`, slug: `kompania-${i + 1}`, role: c.role, verificationStatus: "UNVERIFIED" })) });
+          }
+        : undefined;
+    const handler = handlers[`${request.method()} ${path}`] ?? derived;
     if (!handler) return route.fulfill({ status: 404, headers: cors, json: { success: false, error: { code: "NOT_FOUND", message: "Not found." } } });
     const result = (await handler(route, body)) as { status?: number; json: unknown } | undefined;
     if (result) await route.fulfill({ status: result.status ?? 200, headers: cors, json: result.json });
@@ -129,14 +137,14 @@ test.describe("assessment workflows", () => {
     await expect(page.getByRole("link", { name: "Backend basics" }).first()).toBeVisible();
   });
 
-  test("marks the company picker as unfinished until companies have names", async ({ page }) => {
+  test("names each company and the user's role in the picker", async ({ page }) => {
     await mockApi(page, {
       "GET /me": () => okJson({ id: "11111111-2222-4333-8444-555555555555", email: "a@b.test", status: "ACTIVE", locale: "sq", hasCandidateProfile: false, isPlatformAdmin: false, companies: [{ companyId: COMPANY, role: "OWNER" }, { companyId: "ffffffff-ffff-4fff-8fff-ffffffffffff", role: "VIEWER" }] }),
       ["GET /companies/" + COMPANY + "/assessments"]: () => okJson({ items: [], page: 1, pageSize: 10, total: 0 }),
     });
     await page.goto(HARNESS);
-    await expect(page.getByLabel(t("assessments.company"))).toBeVisible();
-    await expect(page.getByText(t("assessments.list.companyUnfinished"))).toBeVisible();
+    const picker = page.getByLabel(t("assessments.company"));
+    await expect(picker.locator("option")).toHaveText([`Kompania 1 · ${t("companies.roles.OWNER")}`, `Kompania 2 · ${t("companies.roles.VIEWER")}`]);
   });
 
   test("hides authoring from viewers, who can still read", async ({ page }) => {
