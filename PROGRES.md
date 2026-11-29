@@ -72,10 +72,11 @@ Medaljet e aftësive: PR #36; vlerësimet demo që arrijnë medalje me një tent
 - **Rivlerësimi nga administratori:** një veprim për administratorin që rivlerëson tentativat me vlerësim automatik `FAILED`, pasi të rregullohen të dhënat. Kërkon rolin e administratorit (shih VISION §3).
 - ~~**Modeli rezervë për AI**~~: u krye në PR #20 (`GEMINI_FALLBACK_MODELS`).
 - **Dritarja e pyetjes në redaktor (web)** nuk u ridizajnua në 5f, që hapi të mbetej i vogël.
-- **Zgjedhja e kompanisë** te lista e vlerësimeve tregon fillimin e ID-së dhe rolin, e shënuar si e papërfunduar, derisa kompanitë të kenë emra (Milestone 8).
+- ~~**Zgjedhja e kompanisë**~~: u krye në PR #54 (emrat e vërtetë të kompanive).
 - **Fshirja e llogarisë dhe eksporti i të dhënave (GDPR):** sot fshihet vetëm profili i kandidatit; është te Milestone 16 në STATUS.md.
 - **Mesazhi "Nuk ka lidhje" në telefon:** riprovoje tani që degët për offline janë në `main`.
 - **Kompani pa pronar pas fshirjes së llogarisë:** kur fshihet llogaria e pronarit të fundit aktiv, kompania mbetet pa pronar (regjistrohet si `company.owner_missing` në audit). Më vonë: ngrit automatikisht administratorin aktiv më të vjetër; nëse nuk ka, mjeti i administratorit në M15.
+- **ARBK dhe verifikimi i kompanive:** sot ekipi e kontrollon NUI-në me dorë në <https://arbk.rks-gov.net> (shih docs/companies.md); SkillProve nuk e lexon dhe nuk e "scrape"-on faqen. Më vonë: shiko nëse ARBK ofron një API zyrtare ose të dhëna të hapura për kontrollin automatik të NUI-së, dhe përdore vetëm nëse është zyrtare dhe kushtet e lejojnë.
 - **Gjenerimi në pjesë ose me streaming:** për vlerësime të mëdha, gjenero pyetjet në grupe (p.sh. 4 për thirrje) ose me streaming, që asnjë thirrje të mos i afrohet kufirit të kohës. Grupet duhen bashkuar dhe kontrolluar së bashku (pa pyetje të përsëritura, peshat e rubrikës).
 - **Test ndoshta i paqëndrueshëm:** testet e `@skillprove/api-client` dështuan një herë lokalisht më 2026-11-25 dhe kaluan kur u rinisën. Hetoje nëse ndodh përsëri.
 

@@ -47,11 +47,26 @@ Every request and decision is kept (`company_verification_requests`) and audited
 
 Approve only when every point holds. Otherwise reject with a short note saying what to fix; the owners see it, so keep personal data out of it.
 
-1. **Registration number (NUI):** look it up in the Kosovo Business Registration Agency register (ARBK) at <https://arbk.rks-gov.net>. Its business search finds a business by name or by NUI, and the "Statusi i biznesit" filter shows whether it is active. The business exists, is active, and its registered name matches the **legal name** given.
+1. **Registration number (NUI):** look it up in the Kosovo Business Registration Agency register (ARBK) at <https://arbk.rks-gov.net>. The business exists, is active, and its registered name matches the **legal name** given (see the example below).
+   - ARBK shows two numbers. We ask for the **NUI** ("Numri unik identifikues"), the business's unique identification number. The **business number** ("Numri i biznesit") is a different number from the NUI and must not be used for verification. If an owner gave the business number instead, the NUI search finds nothing or another business: reject with a note asking for the NUI.
 2. **Website:** it opens over https, belongs to the same business (name, address or NUI on the site) and is not a parked or placeholder page.
 3. **Company-domain email:** the email's domain matches the website's (the API already refuses free providers and other domains). Send a short message to it, or use one you already have, and confirm someone at the company answers.
 4. **Name on SkillProve:** the company's display name is not misleading (it does not impersonate another business).
 5. **Nothing else is needed.** Do not ask for personal documents of the owners.
+
+### Example ARBK lookup
+
+Placeholders only; this is not a real business.
+
+1. The request says: legal name **"Shembull Software SH.P.K."**, NUI **`81xxxxxxx`**.
+2. Open <https://arbk.rks-gov.net> and search the business register by that **NUI** (search by name only if the NUI finds nothing, to see what went wrong).
+3. In the result, check that:
+   - the **NUI** shown is the one in the request (not the business number);
+   - **"Statusi i biznesit"** is active (the search has a filter for it);
+   - the **registered name** matches the legal name given, allowing for the form (SH.P.K., L.L.C. and so on) and Albanian letters (ë, ç).
+4. Any mismatch: reject with a short note, such as "The NUI does not match the business register. Send the NUI, not the business number."
+
+The lookup is done by hand in a browser. SkillProve does not fetch or scrape ARBK; see the follow-up in PROGRES.md about an official API or open data.
 
 ### Dev script
 
