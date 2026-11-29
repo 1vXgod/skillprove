@@ -110,3 +110,25 @@ export * from "./repositories/ai-jobs";
 export { AttemptDataError, type AttemptDataErrorReason } from "./repositories/attempt-errors";
 export { attemptDeadline, getAttemptResult, getCandidateAttempt, listTakeableAssessments, startAttempt, submitAttempt, DEFAULT_ATTEMPT_HOURS } from "./repositories/attempts";
 export { scoreAttempt, type ScoreAttemptResult } from "./repositories/attempt-scoring";
+export {
+  closeJobPost,
+  countFollowers,
+  createJobPost,
+  followCompany,
+  getCompanyJobPost,
+  getOpenJobPost,
+  isFollowing,
+  JobDataError,
+  listCompanyJobPosts,
+  listOpenJobPosts,
+  listSavedJobs,
+  publishJobPost,
+  saveJob,
+  unfollowCompany,
+  unsaveJob,
+  updateJobPost,
+  type JobDataErrorReason,
+  type JobPostData,
+  type JobPostRecord,
+  type JobSkillData,
+} from "./repositories/job-posts";
