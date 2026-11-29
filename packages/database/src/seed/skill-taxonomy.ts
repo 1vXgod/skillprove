@@ -1,3 +1,4 @@
+import { foldSearchText } from "@skillprove/shared";
 import type { PrismaClient } from "../generated/prisma/client";
 import { SKILL_CATEGORIES, SKILLS } from "./skill-taxonomy-data";
 
@@ -48,15 +49,35 @@ export async function seedSkillTaxonomy(client: PrismaClient) {
       });
     }
 
-    for (const alias of aliases) {
-      const normalizedAlias = alias.trim().toLowerCase();
+    for (const { alias, locale } of searchAliases(name, aliases)) {
+      const normalizedAlias = foldSearchText(alias);
       await client.skillAlias.upsert({
         where: { normalizedAlias },
-        create: { skillId: skill.id, alias, normalizedAlias },
-        update: { skillId: skill.id, alias },
+        create: { skillId: skill.id, alias, normalizedAlias, locale },
+        update: { skillId: skill.id, alias, locale },
       });
     }
   }
 
   return { categories: SKILL_CATEGORIES.length, skills: SKILLS.length };
+}
+
+/**
+ * The listed aliases, plus each name that has Albanian marks, so a search typed without them
+ * ("te dhena") still finds the skill. Aliases are stored folded (see foldSearchText). Older rows
+ * stored lowercase with marks stay in place; the seed never deletes.
+ */
+export function searchAliases(name: { sq: string; en: string }, aliases: string[]): { alias: string; locale: string | null }[] {
+  const result = aliases.map((alias) => ({ alias, locale: null as string | null }));
+  for (const locale of LOCALES) {
+    const text = name[locale];
+    if (foldSearchText(text) !== text.trim().toLowerCase()) result.push({ alias: text, locale });
+  }
+  const seen = new Set<string>();
+  return result.filter(({ alias }) => {
+    const key = foldSearchText(alias);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

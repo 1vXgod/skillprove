@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recordVerifiedSkillScore } from "../repositories/verified-skill-scores";
+import { searchSkills } from "../repositories/skills";
 import { seedSkillTaxonomy } from "../seed/skill-taxonomy";
 import { SKILL_CATEGORIES, SKILLS } from "../seed/skill-taxonomy-data";
 import {
@@ -255,6 +256,17 @@ describe.skipIf(hasNoTestDatabase)("skills", () => {
     });
     expect(web.parent?.slug).toBe("software-development");
     expect(web.translations.map((t) => t.locale).sort()).toEqual(["en", "sq"]);
+  }, 120_000);
+
+  it("finds skills without Albanian marks, and with them", async () => {
+    await seedSkillTaxonomy(db);
+    const slugsFor = async (q: string) => (await searchSkills(db, { q, locale: "sq", limit: 50 })).items.map((i) => i.slug);
+    expect(await slugsFor("te dhena")).toEqual(expect.arrayContaining(["data-analysis", "data-visualization", "data-engineering"]));
+    expect(await slugsFor("Të dhëna")).toEqual(expect.arrayContaining(["data-analysis", "data-visualization"]));
+    expect(await slugsFor("perkthim")).toContain("translation");
+    expect(await slugsFor("gjermanisht")).toContain("german-language");
+    expect(await slugsFor("FRENGJISHT")).toContain("french-language");
+    expect(await slugsFor("golang")).toContain("go");
   }, 120_000);
 
   it("seeds no people, companies or scores", () => {

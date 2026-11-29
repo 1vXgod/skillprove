@@ -1,4 +1,4 @@
-import { PROFILE_LIMITS } from "@skillprove/shared";
+import { foldSearchText, PROFILE_LIMITS } from "@skillprove/shared";
 import type { Prisma, PrismaClient } from "../generated/prisma/client";
 import type { SelfReportedLevel } from "../generated/prisma/enums";
 import { CandidateDataError, isUniqueViolation } from "./candidate-errors";
@@ -24,11 +24,13 @@ export const toSkillRef = (skill: { id: string; slug: string; translations: { lo
 });
 
 /**
- * Active skills whose name (in any language) or alias contains the query. Ordered by slug,
- * with the last slug as an opaque cursor for the next page.
+ * Active skills whose name (in any language) or alias contains the query. Albanian marks are
+ * optional: the query is folded like the stored aliases, which include every marked name, so
+ * "te dhena" finds "Të dhëna". Ordered by slug, with the last slug as an opaque cursor.
  */
 export async function searchSkills(db: PrismaClient, options: { q: string; locale: SkillLocale; cursor?: string; limit: number }) {
   const q = options.q.trim().toLowerCase();
+  const folded = foldSearchText(options.q);
   const rows = await db.skill.findMany({
     where: {
       isActive: true,
@@ -37,7 +39,7 @@ export async function searchSkills(db: PrismaClient, options: { q: string; local
         ? {
             OR: [
               { translations: { some: { name: { contains: q, mode: "insensitive" } } } },
-              { aliases: { some: { normalizedAlias: { contains: q } } } },
+              { aliases: { some: { normalizedAlias: { contains: folded } } } },
               { slug: { contains: q } },
             ],
           }
