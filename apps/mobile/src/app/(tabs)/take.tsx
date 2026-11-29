@@ -2,8 +2,8 @@ import { Feather } from "@expo/vector-icons";
 import { radius, spacing } from "@skillprove/shared/design";
 import type { TakeableAssessment } from "@skillprove/validation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Screen } from "../../components/shell/screen";
 import { SignedInGate } from "../../components/shell/signed-in-gate";
@@ -52,6 +52,16 @@ function TakeableList() {
       setConfirming(item);
     }
   }
+
+  // A job's "Raise your fit" opens this tab with ?assessmentId=: the same confirmation as pressing
+  // Start here, never a silent start. The parameter is cleared once used.
+  const { assessmentId } = useLocalSearchParams<{ assessmentId?: string }>();
+  useEffect(() => {
+    if (!assessmentId || !list.isSuccess) return;
+    const item = list.data.items.find((i) => i.assessmentId === assessmentId);
+    router.setParams({ assessmentId: undefined });
+    if (item) choose(item);
+  }, [assessmentId, list.isSuccess, list.data]);
 
   const header = (
     <View style={styles.gap}>
