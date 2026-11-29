@@ -27,4 +27,8 @@ export const COMPANY_ROLE_SETS = {
   deleteAssessments: ["OWNER", "ADMIN"],
   /** Asking SkillProve to verify the company is the owners' decision. */
   requestVerification: ["OWNER"],
+  /** Create and edit job posts, drafts included. */
+  authorJobs: ["OWNER", "ADMIN", "RECRUITER"],
+  /** Publish and close job posts (M9 decision: recruiters draft and edit only). */
+  publishJobs: ["OWNER", "ADMIN"],
 } as const satisfies Record<string, readonly CompanyRole[]>;
