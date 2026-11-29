@@ -1,6 +1,6 @@
 # Jobs (Milestone 9)
 
-Companies post jobs and candidates see how well they fit, with an explanation. The plan, the decisions and the `fit-v1` formula are in [STATUS.md](STATUS.md#milestone-9-plan-decided-2026-11-29). This page covers what is built so far: the company jobs API (slice 3) and the candidate jobs API (slice 4). The web editor and the mobile screens come in later slices.
+Companies post jobs and candidates see how well they fit, with an explanation. The plan, the decisions and the `fit-v1` formula are in [STATUS.md](STATUS.md#milestone-9-plan-decided-2026-11-29). Milestone 9 is done: the company jobs API and web editor, the candidate jobs API and the mobile jobs feed and job detail. What is not built yet is listed at the end.
 
 ## Rules
 
@@ -47,6 +47,44 @@ All signed in; there are no public job pages. Candidates only ever see **open** 
 - **Inputs, and only these:** the candidate's verified skill scores and self-reported skill levels, their city and country, and their preferred work modes and employment types (empty counts half). Name, photo, headline, biography, education, experience, profile languages, contact details and salary expectations are never read for fit (`loadFitCandidate`, with a test that changing them leaves the inputs unchanged).
 - **What would raise it:** each skill below full credit with the points it would add if verified at the job's minimum level, linked to an assessment the user can take now (published, public, fully objective, with attempts left or one in progress) when one exists.
 - **Ranking limit:** the feed ranks the 500 newest open jobs. That is plenty for the first market; search and filters come with Milestone 12.
+
+## Web editor (companies)
+
+`/jobs` on the company dashboard. Components in `apps/web/src/components/jobs/`.
+
+- **List:** every job of the company with a status filter (all, draft, open, paused, closed), location, employment type, number of required skills and the relevant date. Paused jobs say why they are hidden. "New job" for owners, admins and recruiters; other roles see that they can only view.
+- **Not verified yet:** a notice on the list and on each job, worded per status (not verified, pending, rejected), linking to the Verification tab. Drafts are fine; publishing waits.
+- **Editor** (`/jobs/new`, `/jobs/:id`): details, location, skills, salary.
+  - Work arrangement has no default; the remote-or-city rule is written next to it.
+  - The skill picker searches the catalogue (with each skill's category); each skill is required or optional with a minimum level, up to 20.
+  - Salary is labelled as information only.
+  - Drafts show a "Before publishing" checklist from `jobPublishIssues` in `packages/shared` (verified company, a required skill, remote or a city). Publish stays disabled until it is complete and saved.
+  - Publish and Close are for owners and admins, each behind a confirmation. Recruiters edit; viewers and reviewers read. Closed jobs are read-only, and open jobs warn that saving changes the live post.
+  - Saves send `expectedUpdatedAt`; a conflict shows a message instead of overwriting.
+- Browser tests: `apps/web/e2e/jobs.spec.ts`, with the API mocked.
+
+## Mobile (candidates)
+
+The **Jobs** tab, after Home. Screens in `apps/mobile/src/app/(tabs)/jobs.tsx` and `apps/mobile/src/app/jobs/detail.tsx`.
+
+- **For you:** open jobs, best live fit first, with the fit number and bar on each card. Pull to refresh, and "Show more jobs" for the next page. A line says fit uses only skills and work preferences.
+- **Saved:** saved jobs that are still open.
+- **Job detail:** the fit and its three parts with their weights; why (each skill's evidence, level and credit, and whether work arrangement, employment type and location match); what would raise it ("+N points", with **Take the assessment** where one exists, which opens the Tests tab with its usual confirmation before an attempt starts); then the description, salary (information only), language and date. Save is fixed at the bottom. Follow and unfollow sit with the company.
+- A closed or paused job shows that it is no longer open.
+- Checked by hand on an iPhone (iOS, Expo Go) on 2026-11-30. No automated screen tests; Android not verified.
+
+## Demo jobs
+
+`pnpm db:seed:demo` adds four open jobs to the demo company ("SkillProve Demo"): a hybrid frontend job in Prishtinë, a remote backend job, a part-time data analyst job in Prizren and a remote internship, in English and Albanian, with required and optional skills and with and without salary. Their skills overlap the demo assessments, so "raise your fit" links to something takeable.
+
+Jobs can be open only for a verified company, so the seed marks **the demo company only** as VERIFIED, if it is not already. There is no verification request behind it (that would mean inventing a legal name and registration number); the change is recorded in the audit log as `company.demo_verified` by SYSTEM. Each job is created as a draft and then published, so the database's publishing rules check it, and the publish is audited as SYSTEM. A job already there is left alone, even if someone closed it. See [database.md](database.md#demo-data-development-only) for where the seed may run.
+
+## Not built yet
+
+- **Following does not change the feed.** Candidates can follow and unfollow, and companies see a follower count, but the feed does not show followed companies' new jobs or assessments. The mobile screen says so. Not scheduled yet; it would fit the "what to do next" Home (Milestone 11).
+- **Applying** is Milestone 10.
+- **Search and filters** in the feed wait for Milestone 12; the feed ranks the 500 newest open jobs.
+- **Push notifications** for new jobs are Milestone 11.
 
 ## Errors
 

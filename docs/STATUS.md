@@ -134,6 +134,7 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Feature | Status | Evidence / notes |
 |---|---|---|
 | Company dashboard with statistics | ❌ | |
+| Job posts (draft, publish, close; verified companies only) | ✅ | Milestone 9, web. See [jobs.md](jobs.md) |
 | Candidate discovery with filters | ❌ | |
 | Candidate comparison | ❌ | |
 
@@ -242,7 +243,9 @@ These are rules, not features. Current gaps against them: principle 3 (the candi
 | Invitations for you (accept without the link) | ✅ | ✅ Company tab and Settings |
 | Company: list and read assessments | ✅ | ✅ read-only |
 | Company: create, edit, AI-generate, publish assessments | ✅ | ❌ by design (web only) |
-| Take assessments, see results | ❌ | ❌ |
+| Company: write, publish and close job posts | ✅ | ❌ by design (web only) |
+| Jobs feed ranked by fit, job detail, save, follow | ❌ (mobile first) | ✅ Jobs tab |
+| Take assessments, see results | ✅ `/take` | ✅ Tests tab |
 | Dashboard | ❌ | ❌ (home is a connection check) |
 | Notifications | ❌ | ❌ |
 
@@ -275,7 +278,7 @@ M1–M7 stay as they are. M8 onward was reordered on 2026-11-28 for job posts wi
 | 7 | Candidates take assessments; **automatic** scoring of objective questions; verified scores | Loop steps 3–5 | ✅ Done (slices 1–21). Open-ended questions wait for Milestone 13 (AI evaluation) |
 | — | **Before M9:** expand the skill catalogue (35 skills: more technology, design, marketing, languages and soft skills in `skill-taxonomy-data.ts`), so jobs can state their requirements | Jobs and fit | ✅ 119 skills in 16 categories (2026-11-29); search ignores Albanian marks |
 | 8 | Company onboarding: create a company, profile, owner membership, team invitations. Unverified companies can draft jobs; publishing needs verification | Loop step 1 for real companies; jobs | ✅ Done (PRs #49–#58): companies, team roles with a last-owner rule, invite links, Leave company, verification requests with a manual checklist, web screens, mobile read view. See [companies.md](companies.md) |
-| 9 | **Jobs and fit:** job posts (web editor), the candidate jobs feed and job detail (mobile first), fit `fit-v1` shown to the candidate (live), **company follow** (candidates follow companies; the feed shows their new jobs and assessments; companies see a follower count only) | Mobile-first jobs | Not started |
+| 9 | **Jobs and fit:** job posts (web editor), the candidate jobs feed and job detail (mobile first), fit `fit-v1` shown to the candidate (live), **company follow** (candidates follow companies; the feed shows their new jobs and assessments; companies see a follower count only) | Mobile-first jobs | ✅ Done (PRs #60–#67): job posts with publish and close, `fit-v1`, the candidate feed and job detail on mobile, save, follow, demo jobs. Following does not change the feed yet. See [jobs.md](jobs.md) and the [summary](#milestone-9-summary) |
 | 10 | **Applications:** one-tap apply with a dated fit snapshot, the candidate's applications, the company applicants table through `getCandidateView`, status changes, in-app notifications | Loop step 6 for applicants | Not started |
 | 11 | **Mobile-first platform:** Expo push (opt-in, at most one a day, new jobs only at fit ≥ 70), device registration, a sending job (the queue part of M16 moves here), the "what to do next" Home, the new tabs (Home, Jobs, Skills, Profile), company authoring read-only on mobile, a shareable Skill Passport link and QR (verified skills only, revocable) | Vision §7 push | Not started |
 | 12 | **Discovery and invitations:** discoverable candidates ranked by fit per job, **saved candidates** (private to the company; the candidate is not notified), assessment invitations (accept/decline, deadlines, optional passing score), company results for invited candidates | Loop step 2; Vision §5 | Not started |
@@ -358,7 +361,7 @@ Tabs Home, Jobs, Skills (Passport and Take together), Profile. Home is a "what t
 
 ## Milestone 9 plan (decided 2026-11-29)
 
-Jobs and fit, following [the 2026-11-28 plan](#plan-jobs-fit-score-and-a-mobile-first-app-decided-2026-11-28). Nothing here is built yet.
+Jobs and fit, following [the 2026-11-28 plan](#plan-jobs-fit-score-and-a-mobile-first-app-decided-2026-11-28). Done; see the [summary](#milestone-9-summary).
 
 ### Decisions
 
@@ -378,6 +381,25 @@ Jobs and fit, following [the 2026-11-28 plan](#plan-jobs-fit-score-and-a-mobile-
 5. **Web job editor:** list, draft, publish and close, with a notice while the company is not verified; the skill picker uses the new catalogue.
 6. **Mobile first:** jobs feed and job detail with the fit, why, and what would raise it (linked to a takeable assessment when one exists); save and follow.
 7. **Docs and demo:** docs, demo seed jobs and an M9 summary.
+
+### Milestone 9 summary
+
+Done on 2026-11-30, in PRs #60 (skill catalogue) to #67, plus this slice. Details in [jobs.md](jobs.md).
+
+| Slice | What | Evidence |
+|---|---|---|
+| 0 | Skill catalogue: 119 skills in 16 categories, search ignores Albanian marks | PR #60. Unit and database tests |
+| 1 | `JobPost`, `JobPostSkill`, `SavedJob`, `CompanyFollow`, with publishing, location, closed-is-final and pause-on-unverify rules in the database | PR #61. Database tests in CI |
+| 2 | `fit-v1` in `packages/shared`: skills and logistics only, exact arithmetic, "what would raise it" | PR #62. Unit tests, including the worked example (64) |
+| 3 | Company jobs API: create, edit with `expectedUpdatedAt`, publish and close by role, audited | PR #63. Route and database tests in CI |
+| 4 | Candidate jobs API: feed ranked by live fit, detail with the breakdown, save, follow; members see a follower count only | PR #66. Route and database tests in CI |
+| 5 | Web job editor: list, draft, publish, close, verification notice, catalogue skill picker | PR #64. Browser tests (API mocked); checked by hand in a browser on 2026-11-29 |
+| 6 | Mobile Jobs tab (For you, Saved) and job detail with fit, why and raise | PR #67. Unit tests for the helpers; checked by hand on an iPhone (Expo Go) on 2026-11-30. No automated screen tests; Android not verified |
+| 7 | Docs, four demo jobs (the seed verifies the demo company only, audited) | This slice. Unit and database tests |
+
+Also in M9: Albanian dates no longer depend on the browser's or phone's locale data (PR #65; Chrome printed "M11").
+
+**Not done in M9:** following does not change the feed (not scheduled yet; it would fit the Milestone 11 Home); applying is Milestone 10; feed search and filters are Milestone 12. A **privacy impact note** for fit is still required before launch (Milestone 16).
 
 ## Milestone 7 plan
 

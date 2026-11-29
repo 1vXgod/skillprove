@@ -1,9 +1,9 @@
 import { CONFIDENCE_PER_ANSWERED_QUESTION, decodeQuestion, encodeQuestion } from "@skillprove/assessment-engine";
-import { VERIFIED_LEVEL_MIN_CONFIDENCE } from "@skillprove/shared";
-import { rubricCriterionSchema } from "@skillprove/validation";
+import { jobPublishIssues, VERIFIED_LEVEL_MIN_CONFIDENCE } from "@skillprove/shared";
+import { jobPostInputSchema, rubricCriterionSchema } from "@skillprove/validation";
 import { describe, expect, it } from "vitest";
 import { UnsafeTestDatabaseError } from "../test-database-guard";
-import { checkDemoDatabaseUrl, CRITERION_TEXT, DEMO_ASSESSMENTS, demoQuestionContent, parseProductionHosts } from "./demo";
+import { checkDemoDatabaseUrl, CRITERION_TEXT, DEMO_ASSESSMENTS, DEMO_JOBS, demoQuestionContent, parseProductionHosts } from "./demo";
 
 const dev = "postgresql://user:hunter2@ep-dev-1.eu.aws.neon.tech/neondb";
 const devPooled = "postgresql://user:hunter2@ep-dev-1-pooler.eu.aws.neon.tech/neondb";
@@ -96,5 +96,38 @@ describe("demo assessments", () => {
         expect(decodeQuestion(encodeQuestion(content))).toEqual(content);
       }
     }
+  });
+});
+
+describe("demo jobs", () => {
+  // Each job as the API would receive it, with placeholder skill IDs.
+  const asInput = (job: (typeof DEMO_JOBS)[number]) => ({
+    title: job.title,
+    description: job.description,
+    language: job.language,
+    workMode: job.workMode,
+    city: job.city,
+    countryCode: job.countryCode,
+    employmentType: job.employmentType,
+    salaryMin: job.salary?.min ?? null,
+    salaryMax: job.salary?.max ?? null,
+    salaryCurrency: job.salary?.currency ?? null,
+    salaryPeriod: job.salary?.period ?? null,
+    skills: Object.values(job.skills).map((s, i) => ({ skillId: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, ...s })),
+  });
+
+  it("are valid job input that a verified company could publish", () => {
+    for (const job of DEMO_JOBS) {
+      const input = jobPostInputSchema.parse(asInput(job));
+      expect(jobPublishIssues(input, true)).toEqual([]);
+    }
+  });
+
+  it("mix remote and city jobs, required and optional skills, with and without salary", () => {
+    expect(DEMO_JOBS.some((j) => j.workMode === "REMOTE")).toBe(true);
+    expect(DEMO_JOBS.some((j) => j.workMode !== "REMOTE" && j.city)).toBe(true);
+    expect(DEMO_JOBS.every((j) => Object.values(j.skills).some((s) => !s.isRequired))).toBe(true);
+    expect(DEMO_JOBS.some((j) => j.salary === null) && DEMO_JOBS.some((j) => j.salary !== null)).toBe(true);
+    expect(new Set(DEMO_JOBS.map((j) => j.id)).size).toBe(DEMO_JOBS.length);
   });
 });
