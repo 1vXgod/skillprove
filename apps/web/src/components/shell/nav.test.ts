@@ -29,7 +29,7 @@ describe("navSections", () => {
         ["nav.assessments", "/assessments"],
         ["nav.companySettings", "/company"],
         ["nav.candidates", null],
-        ["nav.jobs", null],
+        ["nav.jobs", "/jobs"],
       ],
     });
   });

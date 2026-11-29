@@ -77,7 +77,7 @@ export function navSections({ isCompanyMember, showDesignSystem }: { isCompanyMe
         { label: "nav.assessments", icon: "assessments", href: "/assessments" },
         { label: "nav.companySettings", icon: "company", href: "/company" },
         { label: "nav.candidates", icon: "candidates" },
-        { label: "nav.jobs", icon: "jobs" },
+        { label: "nav.jobs", icon: "jobs", href: "/jobs" },
       ],
     });
   } else {

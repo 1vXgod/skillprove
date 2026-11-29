@@ -30,6 +30,8 @@ export function useSchemaForm<T extends Record<string, string>>(initial: T) {
       onChange: (e: { target: { value: string } }) => setValues((previous) => ({ ...previous, [key]: e.target.value })),
       error: fieldMessage(t, localErrors[key] ?? fieldErrorsOf(serverError)[key]),
     }),
+    /** A field's message, for fields that are not one text input (a list of skills, say). */
+    errorFor: (key: string, serverError: unknown) => fieldMessage(t, localErrors[key] ?? fieldErrorsOf(serverError)[key]),
     /** The parsed input, or null after showing the errors. */
     parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> | null {
       const parsed = schema.safeParse(input);

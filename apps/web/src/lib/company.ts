@@ -56,6 +56,8 @@ export function useCompany() {
     canAuthor: can(COMPANY_ROLE_SETS.authorAssessments),
     canDelete: can(COMPANY_ROLE_SETS.deleteAssessments),
     canManage: can(COMPANY_ROLE_SETS.manageCompany),
+    canAuthorJobs: can(COMPANY_ROLE_SETS.authorJobs),
+    canPublishJobs: can(COMPANY_ROLE_SETS.publishJobs),
     isOwner: role === "OWNER",
   };
 }

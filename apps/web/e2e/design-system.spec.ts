@@ -257,11 +257,11 @@ test.describe("application shell", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(URL);
     const sidebar = page.getByRole("navigation", { name: sq("shell.mainNavigation") }).first();
-    for (const key of ["nav.candidates", "nav.jobs"] as const) {
-      await expect(sidebar.getByRole("link", { name: new RegExp(sq(key)) })).toHaveCount(0);
-      await expect(sidebar.getByText(sq(key))).toBeVisible();
-    }
+    await expect(sidebar.getByRole("link", { name: new RegExp(sq("nav.candidates")) })).toHaveCount(0);
+    await expect(sidebar.getByText(sq("nav.candidates"))).toBeVisible();
     await expect(sidebar.getByText(sq("common.comingSoon")).first()).toBeVisible();
+    // Jobs is built (Milestone 9), so it links.
+    await expect(sidebar.getByRole("link", { name: sq("nav.jobs"), exact: true })).toHaveAttribute("href", "/jobs");
   });
 
   for (const theme of ["light", "dark"] as const) {
