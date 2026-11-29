@@ -60,7 +60,7 @@ Medaljet e aftësive: PR #36; vlerësimet demo që arrijnë medalje me një tent
 5. Para M9: zgjero katalogun e aftësive (35 sot), pastaj Milestone 9: punët dhe përputhshmëria `fit-v1` (shih [roadmap-in](docs/STATUS.md#roadmap)).
 
 ## Detyra për më vonë
-- **Kërkimi i aftësive pa theks:** përdoruesit shqiptarë shpesh shkruajnë "e" për "ë" dhe "c" për "ç", p.sh. "te dhena" nuk e gjen "Të dhëna". Kërkimi duhet t'i trajtojë si të njëjta (`packages/database/src/repositories/skills.ts`).
+- ~~**Kërkimi i aftësive pa theks**~~: u krye me zgjerimin e katalogut (2026-11-29). Shënimi i vjetër: përdoruesit shqiptarë shpesh shkruajnë "e" për "ë" dhe "c" për "ç", p.sh. "te dhena" nuk e gjen "Të dhëna". Kërkimi duhet t'i trajtojë si të njëjta (`packages/database/src/repositories/skills.ts`).
 - **Variantet me disa fjalë:** "React Js" nuk e gjen React, sepse alias-et janë "reactjs" dhe "react.js". Normalizo hapësirat dhe pikat si në alias-e, ashtu edhe në kërkim.
 - **Katalogu i aftësive është i vogël:** ka vetëm 35 aftësi. Zgjeroje para përdoruesve të vërtetë (më shumë teknologji, dizajn, marketing, gjuhë dhe aftësi të buta) në `packages/database/src/seed/skill-taxonomy-data.ts`.
 - **Varësi me dobësi të njohura (`pnpm audit`, 2026-11-25, pas Next.js 16.4.5):** asnjëra nuk është në kodin që u shërben përdoruesve. Të gjitha vijnë nga mjetet e zhvillimit dhe të build-it. Rregulloji kur paketat prind të nxjerrin version me rregullimin, jo me `overrides` të paprovuar.
