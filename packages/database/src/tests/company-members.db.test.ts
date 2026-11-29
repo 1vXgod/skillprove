@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createCompany } from "../repositories/companies";
 import { anonymizeIdentity } from "../repositories/identity";
-import { listCompanyMembers, removeCompanyMember, updateCompanyMember } from "../repositories/company-members";
+import { leaveCompany, listCompanyMembers, removeCompanyMember, updateCompanyMember } from "../repositories/company-members";
 import { createUser, hasNoTestDatabase, useTestDatabase } from "./support";
 
 describe.skipIf(hasNoTestDatabase)("company members", () => {
@@ -72,6 +72,35 @@ describe.skipIf(hasNoTestDatabase)("company members", () => {
     const a = await team();
     const b = await team("VIEWER");
     await expect(updateCompanyMember(db, a.owner.id, a.company.id, b.others[0]!.member.id, { role: "ADMIN" })).rejects.toMatchObject({ reason: "not_found" });
+  });
+
+  describe("leaving", () => {
+    it("lets a member leave: REMOVED with removedAt, audited with IDs only, and no way back without a new invitation", async () => {
+      const { company, others } = await team("RECRUITER");
+      const { user, member } = others[0]!;
+      await leaveCompany(db, user.id, company.id);
+      expect(await db.companyMember.findUniqueOrThrow({ where: { id: member.id } })).toMatchObject({ status: "REMOVED", removedAt: expect.any(Date) });
+      const entry = await db.auditLog.findFirstOrThrow({ where: { companyId: company.id, action: "company.member_left" } });
+      expect(entry).toMatchObject({ actorId: user.id, targetType: "company_member", targetId: member.id, metadata: { role: "RECRUITER" } });
+      expect(JSON.stringify(entry)).not.toContain("@");
+      await expect(leaveCompany(db, user.id, company.id)).rejects.toMatchObject({ reason: "not_found" });
+    });
+
+    it("lets a suspended member and an owner with another owner leave", async () => {
+      const { company, owner, others } = await team("VIEWER", "OWNER");
+      await db.companyMember.update({ where: { id: others[0]!.member.id }, data: { status: "SUSPENDED" } });
+      await leaveCompany(db, others[0]!.user.id, company.id);
+      await leaveCompany(db, owner.id, company.id);
+      expect((await listCompanyMembers(db, company.id)).map((m) => m.role)).toEqual(["OWNER"]);
+    });
+
+    it("refuses the last active owner, and anyone outside the company", async () => {
+      const { company, owner, ownerMember } = await team("ADMIN");
+      await expect(leaveCompany(db, owner.id, company.id)).rejects.toMatchObject({ reason: "last_owner" });
+      expect((await db.companyMember.findUniqueOrThrow({ where: { id: ownerMember.id } })).status).toBe("ACTIVE");
+      const outsider = await createUser(db);
+      await expect(leaveCompany(db, outsider.id, company.id)).rejects.toMatchObject({ reason: "not_found" });
+    });
   });
 
   describe("database trigger (migration 20261129100000_company_last_owner)", () => {

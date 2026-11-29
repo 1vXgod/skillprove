@@ -1031,6 +1031,11 @@ export const en = {
       description: "Companies that invited your verified email address. Accepting adds you to their team.",
       accept: "Accept",
     },
+    leave: {
+      action: "Leave company",
+      title: "Leave {name}?",
+      body: "You lose access to this company now. To come back, you need a new invitation.",
+    },
     invite: {
       title: "Join a company team",
       body: "You were invited to a company on SkillProve. Accept with the account the invitation was sent to.",

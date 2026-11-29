@@ -23,6 +23,7 @@ Companies create assessments today and will post jobs (Milestone 9). This page c
 - Nobody changes, suspends or removes their own membership.
 - A company always keeps **at least one active OWNER** (409 `LAST_OWNER`), also enforced by a database trigger (see [database.md](database.md)).
 - Removing a member keeps the row (status REMOVED); a removed member can be invited again.
+- **Anyone can leave** a company ("Leave company" in Company settings, `DELETE /companies/:id/members/me`), active or suspended, except the last active OWNER (409 `LAST_OWNER`: make someone else owner first). Leaving sets REMOVED with `removedAt`, audited as `company.member_left` with IDs only; coming back needs a new invitation.
 - Deleting an account is never blocked. If it was the company's only active owner, the company is left without one, audited as `company.owner_missing`, until a platform administrator assigns another (follow-up in PROGRES.md).
 
 ## Invitations
@@ -81,6 +82,7 @@ All under `/api/v1`, all signed in.
 | `GET` / `PUT /companies/:id` | members read; owners and admins edit |
 | `GET /companies/:id/members` | members |
 | `PUT` / `DELETE /companies/:id/members/:memberId` | owners and admins |
+| `DELETE /companies/:id/members/me` | the member leaving (any role) |
 | `GET` / `POST /companies/:id/invitations` | owners and admins |
 | `DELETE /companies/:id/invitations/:invitationId` | owners and admins |
 | `POST /invitations/accept` (token in the body) | the invited user |

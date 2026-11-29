@@ -1028,6 +1028,11 @@ export const sq: Messages = {
       description: "Kompanitë që kanë ftuar adresën tënde të verifikuar të email-it. Kur pranon, shtohesh në ekipin e tyre.",
       accept: "Prano",
     },
+    leave: {
+      action: "Largohu nga kompania",
+      title: "Të largohesh nga {name}?",
+      body: "Humb qasjen në këtë kompani menjëherë. Për t'u kthyer, të duhet një ftesë e re.",
+    },
     invite: {
       title: "Bashkohu me ekipin e një kompanie",
       body: "Je ftuar në një kompani në SkillProve. Prano me llogarinë në të cilën u dërgua ftesa.",

@@ -12,6 +12,7 @@ import { GET as listInvitationsRoute, POST as inviteRoute } from "./companies/[c
 import { POST as acceptByTokenRoute } from "./invitations/accept/route";
 import { POST as acceptByIdRoute } from "./me/invitations/[invitationId]/accept/route";
 import { GET as myInvitationsRoute } from "./me/invitations/route";
+import { DELETE as leaveCompanyRoute } from "./companies/[companyId]/members/me/route";
 import { DELETE as removeMemberRoute, PUT as putMemberRoute } from "./companies/[companyId]/members/[memberId]/route";
 import { GET as listMembersRoute } from "./companies/[companyId]/members/route";
 import { GET as getCompanyRoute, PUT as putCompanyRoute } from "./companies/[companyId]/route";
@@ -220,6 +221,22 @@ describe.skipIf(!isLocal)("company API routes", () => {
       const list = companyMemberListSchema.parse((await call(listMembersRoute, { token: owner.token, params: { companyId: company.id } })).body.data);
       expect(list.items.map((m) => m.role)).toEqual(["OWNER"]);
       expect((await call(getCompanyRoute, { token: member.token, params: { companyId: company.id } })).status).toBe(403);
+    });
+
+    it("lets a member leave, refuses the last owner with LAST_OWNER, and 404s without a membership", async () => {
+      const { owner, company, member } = await teamWith("ADMIN");
+      const params = { companyId: company.id };
+      const left = await call(leaveCompanyRoute, { token: member.token, method: "DELETE", params });
+      expect(left.status).toBe(200);
+      expect(left.body.data).toEqual({ left: true });
+      expect((await call(getCompanyRoute, { token: member.token, params })).status).toBe(403);
+      expect((await call(leaveCompanyRoute, { token: member.token, method: "DELETE", params })).status).toBe(404);
+
+      const last = await call(leaveCompanyRoute, { token: owner.token, method: "DELETE", params });
+      expect(last.status).toBe(409);
+      expect(last.body.error?.code).toBe("LAST_OWNER");
+      expect((await call(leaveCompanyRoute, { token: owner.token, method: "DELETE", params: { companyId: "x" } })).status).toBe(404);
+      expect((await call(leaveCompanyRoute, { method: "DELETE", params })).status).toBe(401);
     });
   });
   describe("invitations", () => {

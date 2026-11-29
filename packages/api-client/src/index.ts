@@ -235,6 +235,8 @@ export interface ApiClient {
   listMembers(companyId: string): Promise<CompanyMember[]>;
   updateMember(companyId: string, memberId: string, input: MemberUpdateInput): Promise<CompanyMember>;
   removeMember(companyId: string, memberId: string): Promise<void>;
+  /** The signed-in user leaves; LAST_OWNER for the last active owner. Rejoining needs a new invitation. */
+  leaveCompany(companyId: string): Promise<void>;
   listInvitations(companyId: string): Promise<Invitation[]>;
   /** The token comes back once; the web link is /invite/<token>. No email is sent. */
   createInvitation(companyId: string, input: InvitationCreateInput): Promise<InvitationCreated>;
@@ -326,7 +328,7 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
     await request("DELETE", path, deletedSchema, { authenticated: true });
   };
   const segment = encodeURIComponent;
-  const removeWith = async (path: string, key: "removed" | "revoked") => {
+  const removeWith = async (path: string, key: "removed" | "revoked" | "left") => {
     await request("DELETE", path, z.object({ [key]: z.literal(true) }), { authenticated: true });
   };
   const company = (id: string) => `/companies/${segment(id)}`;
@@ -423,6 +425,7 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
     listMembers: async (id) => (await get(`${company(id)}/members`, companyMemberListSchema, true)).items,
     updateMember: (id, memberId, input) => send("PUT", `${company(id)}/members/${segment(memberId)}`, companyMemberSchema, input),
     removeMember: (id, memberId) => removeWith(`${company(id)}/members/${segment(memberId)}`, "removed"),
+    leaveCompany: (id) => removeWith(`${company(id)}/members/me`, "left"),
     listInvitations: async (id) => (await get(`${company(id)}/invitations`, invitationListSchema, true)).items,
     createInvitation: (id, input) => send("POST", `${company(id)}/invitations`, invitationCreatedSchema, input),
     revokeInvitation: (id, invitationId) => removeWith(`${company(id)}/invitations/${segment(invitationId)}`, "revoked"),

@@ -404,6 +404,8 @@ describe("company methods", () => {
     const client = createApiClient({ baseUrl: "http://api.test", fetch: fetch as unknown as typeof globalThis.fetch, getToken: async () => "t" });
     await expect(client.revokeInvitation(company.id, "i/1")).resolves.toBeUndefined();
     await expect(client.removeMember(company.id, "m1")).resolves.toBeUndefined();
+    const leaving = createApiClient({ baseUrl: "http://api.test", fetch: (async () => new Response(JSON.stringify({ success: true, data: { left: true } }))) as unknown as typeof globalThis.fetch, getToken: async () => "t" });
+    await expect(leaving.leaveCompany(company.id)).resolves.toBeUndefined();
     expect(fetch.mock.calls[0]![0]).toBe(`http://api.test/api/v1/companies/${company.id}/invitations/i%2F1`);
   });
 
