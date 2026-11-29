@@ -20,7 +20,7 @@ export const DEFAULT_ATTEMPT_HOURS = 24;
  * What a candidate may take in Milestone 7: a published version of a public, undeleted
  * assessment with a published rubric, whose questions are all objective.
  */
-const takeableVersion = {
+export const takeableVersion = {
   status: "PUBLISHED",
   assessment: { visibility: "PUBLIC", deletedAt: null },
   rubrics: { some: { publishedAt: { not: null } } },

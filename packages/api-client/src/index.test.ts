@@ -430,6 +430,19 @@ describe("job post methods", () => {
     expect(init.body).toBeUndefined();
   });
 
+  it("sends the feed cursor and follows with the right method and path", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ success: true, data: { items: [], nextCursor: null } })));
+    const client = createApiClient({ baseUrl: "http://api.test", fetch: fetch as unknown as typeof globalThis.fetch, getToken: async () => "t" });
+    await expect(client.getJobFeed({ cursor: "20", limit: 10 })).resolves.toEqual({ items: [], nextCursor: null });
+    expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe("http://api.test/api/v1/jobs?cursor=20&limit=10");
+
+    const follow = vi.fn(async () => new Response(JSON.stringify({ success: true, data: { following: false } })));
+    const other = createApiClient({ baseUrl: "http://api.test", fetch: follow as unknown as typeof globalThis.fetch, getToken: async () => "t" });
+    await expect(other.unfollowCompany(companyId)).resolves.toBeUndefined();
+    const [url, init] = follow.mock.calls[0] as unknown as [string, RequestInit];
+    expect([url, init.method]).toEqual([`http://api.test/api/v1/companies/${companyId}/follow`, "DELETE"]);
+  });
+
   it("names each job error instead of a generic message", () => {
     const key = (code: "COMPANY_UNVERIFIED" | "JOB_REQUIRED_SKILL" | "JOB_LOCATION_REQUIRED" | "JOB_CLOSED") => errorMessageKey(new ApiClientError(code, "x", 409));
     expect([key("COMPANY_UNVERIFIED"), key("JOB_REQUIRED_SKILL"), key("JOB_LOCATION_REQUIRED"), key("JOB_CLOSED")]).toEqual([
