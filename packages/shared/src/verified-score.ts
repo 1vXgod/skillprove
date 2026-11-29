@@ -11,8 +11,13 @@ export const VERIFIED_LEVEL_THRESHOLDS: readonly { level: DifficultyLevel; minSc
   { level: "BEGINNER", minScore: 0 },
 ];
 
+/** The level a score falls in, whatever the confidence. Screens show it only from confidence 50. */
+export function levelForScore(score: number): DifficultyLevel {
+  return VERIFIED_LEVEL_THRESHOLDS.find((t) => score >= t.minScore)?.level ?? "BEGINNER";
+}
+
 /** The level to show for a verified score, or null when confidence is too low to name one. */
 export function verifiedSkillLevel(score: number, confidence: number): DifficultyLevel | null {
   if (confidence < VERIFIED_LEVEL_MIN_CONFIDENCE) return null;
-  return VERIFIED_LEVEL_THRESHOLDS.find((t) => score >= t.minScore)?.level ?? "BEGINNER";
+  return levelForScore(score);
 }

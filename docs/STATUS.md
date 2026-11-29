@@ -322,6 +322,12 @@ Credit per skill (0 to 1), comparing the candidate's level with the job's minimu
 - Medals are not a separate input: a medal is the verified level, so counting it again would double-count.
 - **fit = round(70·R + 15·O + 15·G)**: R is the average credit over required skills, O over optional skills (if a job has none, their 15 points go to R), G the average of work mode, employment type and location (remote job 1; onsite or hybrid: same city 1, same country 0.5, else 0; a preference the candidate left empty counts 0.5).
 - Never an input: name, photo, age, gender, nationality, languages, education.
+- **Details settled when it was built** (M9 slice 2, `calculateFit` in `packages/shared/src/fit.ts`):
+  - A verified score always takes precedence over a self-reported level, even when the claim would earn more credit (decided 2026-11-29). **Why:** a verified score is what an assessment actually showed, and a claim cannot outweigh evidence. If it could, claiming a higher level would raise a candidate's fit above what they proved, which rewards inflated claims and makes verifying a skill look like a risk. Confidence below 50 uses the level the score falls in.
+  - Location for onsite and hybrid jobs: the same city (ignoring case and Albanian marks) in the same country is 1, the same country 0.5, another country 0. A candidate without a city gets at most 0.5; one without a country counts 0.5.
+  - If a job has no required skills (drafts only, since publishing needs one), the 70 points move to optional skills, mirroring the rule for no optional skills.
+  - The arithmetic is exact (whole tenths, integer fractions), and halves round up: 74.5 is 75.
+  - "What would raise it" lists only skills below full credit with a gain of at least 1 point, largest first; the API links each to a takeable assessment when one exists.
 - "What would raise it": for each skill below full credit, the gain if it were verified at the minimum level, ranked, linked to a takeable assessment when one exists.
 
 Example, "Backend developer" (required SQL Intermediate, JavaScript Advanced, TypeScript Intermediate; optional React Beginner; hybrid, full-time, Prishtinë). A candidate with SQL verified Advanced (1.0), JavaScript verified Intermediate (0.6), TypeScript self-reported Advanced (0.5), no React, and matching logistics: R = 0.70, O = 0, G = 1, so fit = 49 + 0 + 15 = **64%**. Verifying TypeScript at Intermediate would add about 12; React at Beginner about 15.
