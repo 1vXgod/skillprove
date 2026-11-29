@@ -14,6 +14,7 @@ import { Alert, AppText, Avatar, Button, Card, Chip, GradientPanel, IconTile, Ra
 import { clerkPublishableKey } from "../lib/auth-config";
 import { queryKeys, useApiClient } from "../lib/use-api";
 import { useI18n, usePreferences, useTheme } from "../theme/preferences-provider";
+import { MyInvitationsCard } from "../components/company-panel";
 
 const USER_STATUSES = ["ACTIVE", "SUSPENDED", "ANONYMIZED"] as const;
 const THEME_ICONS: Record<ThemePreference, IconName> = { light: "sun", dark: "moon", system: "monitor" };
@@ -110,6 +111,9 @@ function SignedInAccount() {
           </View>
         ) : null}
       </Card>
+
+      {/* Here too, so someone in no company yet (no Company tab) can accept an invitation. */}
+      <MyInvitationsCard />
 
       <Card>
         <Heading icon="lock" title={t("account.security")} />
