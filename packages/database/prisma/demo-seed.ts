@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { createPrismaClient } from "../src/index";
-import { addDemoMember, assertDemoBranch, checkDemoDatabaseUrl, parseProductionHosts, seedDemoData } from "../src/seed/demo";
+import { addDemoMember, assertDemoBranch, checkDemoDatabaseUrl, parseProductionHosts, seedDemoData, seedDemoJobs } from "../src/seed/demo";
 import { loadProtectedUrls } from "../src/test-database-guard";
 
 /*
@@ -34,6 +34,9 @@ try {
   console.log(`Seeding demo data into ${new URL(url).hostname}`);
   const { created, existing } = await seedDemoData(client);
   console.log(`Done: ${created} assessments created, ${existing} already there.`);
+  const jobs = await seedDemoJobs(client);
+  if (jobs.companyVerified) console.log("Marked the demo company VERIFIED (audit log: company.demo_verified, SYSTEM).");
+  console.log(`Jobs: ${jobs.created} open jobs created, ${jobs.existing} already there.`);
   const memberEmail = process.env.DEMO_MEMBER_EMAIL;
   if (memberEmail) {
     const membership = await addDemoMember(client, memberEmail);

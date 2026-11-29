@@ -6,8 +6,8 @@ import type { QuestionRow } from "../repositories/assessments";
 import { assertExpectedBranch, checkTestDatabaseUrl, UnsafeTestDatabaseError } from "../test-database-guard";
 
 /*
- * Development-only demo data (Milestone 7): a demo company and six published, public, fully
- * objective assessments, so the candidate flow can be tried on a phone. Never run against
+ * Development-only demo data (Milestones 7 and 9): a demo company, six published, public, fully
+ * objective assessments and four open jobs, so the candidate flow can be tried on a phone. Never run against
  * production. Accepted targets: a local database; a named, server-confirmed Neon branch that is
  * not an application database (the database-test rules); or the configured development
  * database (Neon `main`) when DEMO_ALLOW_DEV_DATABASE=1 opts in explicitly.
@@ -239,6 +239,80 @@ export const DEMO_ASSESSMENTS: readonly DemoAssessment[] = [
   },
 ];
 
+interface DemoJob {
+  /** Fixed, so a second run finds the first one's row instead of adding another. */
+  id: string;
+  title: string;
+  description: string;
+  language: "en" | "sq";
+  workMode: "ONSITE" | "HYBRID" | "REMOTE";
+  city: string | null;
+  countryCode: "XK" | null;
+  employmentType: "FULL_TIME" | "PART_TIME" | "CONTRACT" | "FREELANCE" | "INTERNSHIP";
+  salary: { min: number | null; max: number | null; currency: "EUR"; period: "MONTH" | "HOUR" } | null;
+  /** Skill slug to its requirement. Each job has at least one required skill. */
+  skills: Record<string, { isRequired: boolean; minimumLevel: DifficultyLevel }>;
+}
+
+const required = (minimumLevel: DifficultyLevel) => ({ isRequired: true, minimumLevel });
+const optional = (minimumLevel: DifficultyLevel) => ({ isRequired: false, minimumLevel });
+
+/**
+ * Open jobs of the demo company (Milestone 9), so the jobs feed, fit and "raise your fit" can be
+ * tried. Remote and city jobs, required and optional skills, with and without salary. Their skills
+ * overlap the demo assessments, so "raise your fit" links to something takeable.
+ */
+export const DEMO_JOBS: readonly DemoJob[] = [
+  {
+    id: "de400000-0000-4000-8000-000000000001",
+    title: "Frontend developer (React)",
+    description: "Build the screens of a web product with React and TypeScript, together with a designer and a backend developer. Demo job: not a real position.",
+    language: "en",
+    workMode: "HYBRID",
+    city: "Prishtinë",
+    countryCode: "XK",
+    employmentType: "FULL_TIME",
+    salary: { min: 1200, max: 1800, currency: "EUR", period: "MONTH" },
+    skills: { react: required("ADVANCED"), typescript: required("INTERMEDIATE"), javascript: optional("ADVANCED") },
+  },
+  {
+    id: "de400000-0000-4000-8000-000000000002",
+    title: "Zhvillues/e backend (Node.js)",
+    description: "Shkruaj API dhe pyetje SQL për një produkt që përdoret çdo ditë. Punë nga distanca. Punë demo: nuk është pozitë e vërtetë.",
+    language: "sq",
+    workMode: "REMOTE",
+    city: null,
+    countryCode: null,
+    employmentType: "FULL_TIME",
+    salary: null,
+    skills: { javascript: required("INTERMEDIATE"), sql: required("INTERMEDIATE"), nodejs: optional("INTERMEDIATE"), typescript: optional("INTERMEDIATE") },
+  },
+  {
+    id: "de400000-0000-4000-8000-000000000003",
+    title: "Analist/e i të dhënave (SQL)",
+    description: "Përgatit raporte javore nga baza e të dhënave dhe ndihmo ekipin të marrë vendime. Punë demo: nuk është pozitë e vërtetë.",
+    language: "sq",
+    workMode: "ONSITE",
+    city: "Prizren",
+    countryCode: "XK",
+    employmentType: "PART_TIME",
+    salary: { min: 700, max: 900, currency: "EUR", period: "MONTH" },
+    skills: { sql: required("ADVANCED"), excel: optional("INTERMEDIATE"), "data-analysis": optional("BEGINNER") },
+  },
+  {
+    id: "de400000-0000-4000-8000-000000000004",
+    title: "JavaScript internship",
+    description: "Three months of mentored work on small features and tests. Remote, for students and recent graduates. Demo job: not a real position.",
+    language: "en",
+    workMode: "REMOTE",
+    city: null,
+    countryCode: "XK",
+    employmentType: "INTERNSHIP",
+    salary: { min: 5, max: null, currency: "EUR", period: "HOUR" },
+    skills: { javascript: required("BEGINNER"), git: optional("BEGINNER"), react: optional("BEGINNER") },
+  },
+];
+
 /** A demo question as authoring content, parsed by the same schema the authoring API uses. */
 export function demoQuestionContent(question: DemoQuestion, skillId: string, difficulty: DemoAssessment["difficulty"]): QuestionContent {
   const content: Record<string, unknown> = { ...question, skillId, difficulty: question.difficulty ?? difficulty, estimatedMinutes: 2 };
@@ -307,6 +381,66 @@ export async function seedDemoData(client: PrismaClient): Promise<{ created: num
     created += 1;
   }
   return { created, existing: DEMO_ASSESSMENTS.length - created };
+}
+
+/**
+ * Marks the demo company VERIFIED, if it is not already, so its jobs can be open. Only this
+ * company: it is development data and says so in its description. There is no verification
+ * request behind it (that would mean inventing a legal name and registration number), so this is
+ * recorded in the audit log as SYSTEM with its own action.
+ */
+async function verifyDemoCompany(client: PrismaClient, companyId: string): Promise<boolean> {
+  return client.$transaction(async (tx) => {
+    const { count } = await tx.company.updateMany({ where: { id: companyId, slug: DEMO_COMPANY_SLUG, verificationStatus: { not: "VERIFIED" } }, data: { verificationStatus: "VERIFIED", verifiedAt: new Date() } });
+    if (count === 0) return false;
+    await tx.auditLog.create({ data: { action: "company.demo_verified", actorType: "SYSTEM", companyId, targetType: "company", targetId: companyId, metadata: { source: "demo_seed" } } });
+    return true;
+  });
+}
+
+/**
+ * The demo company's open jobs. Each is created as a draft and then published, so the database's
+ * publishing rules check it (verified company, a required skill, remote or a city). A job already
+ * there is left alone, even if someone closed it: closed is final. Needs `seedDemoData` first.
+ */
+export async function seedDemoJobs(client: PrismaClient): Promise<{ created: number; existing: number; companyVerified: boolean }> {
+  const company = await client.company.findUnique({ where: { slug: DEMO_COMPANY_SLUG }, select: { id: true } });
+  if (!company) throw new Error("The demo company is missing. Run seedDemoData first.");
+  const slugs = [...new Set(DEMO_JOBS.flatMap((j) => Object.keys(j.skills)))];
+  const skills = await client.skill.findMany({ where: { slug: { in: slugs } }, select: { id: true, slug: true } });
+  const skillId = new Map(skills.map((s) => [s.slug, s.id]));
+  const missing = slugs.filter((slug) => !skillId.has(slug));
+  if (missing.length > 0) throw new Error(`Skills ${missing.join(", ")} are missing. Run pnpm db:seed first.`);
+
+  const companyVerified = await verifyDemoCompany(client, company.id);
+  let created = 0;
+  for (const job of DEMO_JOBS) {
+    if (await client.jobPost.findUnique({ where: { id: job.id }, select: { id: true } })) continue;
+    await client.$transaction(async (tx) => {
+      await tx.jobPost.create({
+        data: {
+          id: job.id,
+          companyId: company.id,
+          title: job.title,
+          description: job.description,
+          language: job.language,
+          workMode: job.workMode,
+          city: job.city,
+          countryCode: job.countryCode,
+          employmentType: job.employmentType,
+          salaryMin: job.salary?.min ?? null,
+          salaryMax: job.salary?.max ?? null,
+          salaryCurrency: job.salary?.currency ?? null,
+          salaryPeriod: job.salary?.period ?? null,
+          skills: { create: Object.entries(job.skills).map(([slug, s]) => ({ skillId: skillId.get(slug)!, ...s })) },
+        },
+      });
+      await tx.jobPost.update({ where: { id: job.id }, data: { status: "OPEN", publishedAt: new Date() } });
+      await tx.auditLog.create({ data: { action: "job_post.published", actorType: "SYSTEM", companyId: company.id, targetType: "job_post", targetId: job.id, metadata: { source: "demo_seed" } } });
+    });
+    created += 1;
+  }
+  return { created, existing: DEMO_JOBS.length - created, companyVerified };
 }
 
 /**
