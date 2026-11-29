@@ -27,6 +27,9 @@ export const queryKeys = {
   takeable: (locale: string) => ["takeable-assessments", locale] as const,
   attempt: (id: string) => ["attempt", id] as const,
   attemptResult: (id: string, locale: string) => ["attempt-result", id, locale] as const,
+  jobFeed: (locale: string) => ["job-feed", locale] as const,
+  savedJobs: (locale: string) => ["saved-jobs", locale] as const,
+  jobDetail: (id: string, locale: string) => ["job-detail", id, locale] as const,
 };
 
 export function fieldMessage(t: Translate, code: string | undefined): string | undefined {

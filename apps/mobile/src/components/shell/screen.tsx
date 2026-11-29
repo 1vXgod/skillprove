@@ -2,7 +2,7 @@ import { breakpoints, controlHeights, layout, spacing } from "@skillprove/shared
 import { LOCALES } from "@skillprove/shared/i18n";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { usePreferences } from "../../theme/preferences-provider";
 import { AppText, IconButton, Logo } from "../ui";
@@ -41,15 +41,31 @@ function AppHeader({ showBack, settings }: { showBack: boolean; settings: boolea
  * Every screen's frame: safe areas, the app header, keyboard avoidance and a scrolling body
  * capped at a readable width on tablets. Tab screens show the logo; pushed screens a back button.
  * `settings` adds the gear that opens Settings (on the Profile tab). `footer` stays fixed below
- * the scrolling body, above the keyboard, such as a save bar.
+ * the scrolling body, above the keyboard, such as a save bar. `refresh` adds pull to refresh.
  */
-export function Screen({ children, showBack = false, settings = false, footer }: { children: ReactNode; showBack?: boolean; settings?: boolean; footer?: ReactNode }) {
+export function Screen({
+  children,
+  showBack = false,
+  settings = false,
+  footer,
+  refresh,
+}: {
+  children: ReactNode;
+  showBack?: boolean;
+  settings?: boolean;
+  footer?: ReactNode;
+  refresh?: { refreshing: boolean; onRefresh: () => void };
+}) {
   const { colors } = usePreferences();
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={[styles.flex, { backgroundColor: colors.surface }]}>
       <AppHeader showBack={showBack} settings={settings} />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={[styles.flex, { backgroundColor: colors.background }]}>
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.body}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={refresh ? <RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} tintColor={colors.primary} colors={[colors.primary]} /> : undefined}
+        >
           <SafeAreaView edges={["bottom"]} style={styles.column}>
             {children}
           </SafeAreaView>

@@ -148,6 +148,7 @@ export const candidateJobSchema = z.object({
   skills: z.array(jobPostSkillSchema),
   publishedAt: timestamp,
 });
+export type CandidateJob = z.infer<typeof candidateJobSchema>;
 
 /** A feed or saved-jobs entry: the job and its fit number. */
 export const jobFeedItemSchema = candidateJobSchema.extend({ fit: z.number().int().min(0).max(100), fitVersion: z.literal("fit-v1") });
