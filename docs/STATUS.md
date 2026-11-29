@@ -1,6 +1,6 @@
 # SkillProve: real status
 
-The single place that shows what is built, compared with the long-term [vision](VISION.md). Audited against the code on 2026-11-25 (branch `milestone-6-assessment-generation`), and updated the same day with the CI #6 result. Updated on 2026-11-28 for Milestone 7 slices 14 and 17–19, the design restyle (steps 1–5) and skill medals; rows not mentioned in that update still describe 2026-11-25.
+The single place that shows what is built, compared with the long-term [vision](VISION.md). Audited against the code on 2026-11-25 (branch `milestone-6-assessment-generation`), and updated the same day with the CI #6 result. Updated on 2026-11-28 for Milestone 7 slices 14 and 17–19, the design restyle (steps 1–5) and skill medals. Updated on 2026-11-29 for Milestone 8 (company onboarding, PRs #49–#58, each merged after CI passed). Rows not mentioned in those updates still describe 2026-11-25.
 
 ## What SkillProve is
 
@@ -24,14 +24,14 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 
 | Step | Works today? |
 |---|---|
-| 1. Company creates an assessment | ✅ Built and tested in CI #6 (web wizard, editor, AI generation with a mock provider, publish). There is no way for a company to sign up yet (Milestone 8), so this only works for companies created directly in the database |
+| 1. Company creates an assessment | ✅ Built and tested in CI #6 (web wizard, editor, AI generation with a mock provider, publish). Since Milestone 8, any user with a verified email can create a company on the web and invite a team |
 | 2. Company invites a candidate | ❌ No assessment invitations. `CompanyInvitation` is for company team members, not candidates |
 | 3. Candidate takes the assessment | ✅ Milestone 7 slices 5–8, 13–14 and 17–18: published, fully objective `PUBLIC` assessments can be browsed and taken on mobile and web, with a server-side time limit. Assessments with short-answer, scenario or practical questions cannot be taken yet; their authors see a notice saying so (slice 20) |
 | 4. Evaluation | ✅ Automatic only, for multiple choice, true/false and multiple select (slices 1–2, 9–10). AI-assisted evaluation with human review is Milestone 13 |
 | 5. Verified score appears in the Skill Passport | ✅ Scoring writes verified scores through `recordVerifiedSkillScore`; the result screens and Skill Passport show them with a level and, from confidence 50, a medal. Checked on an iPhone and on the web |
 | 6. Company reviews and compares | ❌ No company access to attempts, results or candidates |
 
-**The loop does not work end to end yet.** Steps 1 and 3–5 work (step 1 only for companies created directly in the database); steps 2 and 6 need Milestone 10 (applicants) and Milestone 12 (invitations).
+**The loop does not work end to end yet.** Steps 1 and 3–5 work; steps 2 and 6 need Milestone 10 (applicants) and Milestone 12 (invitations).
 
 ## Status by vision section
 
@@ -87,9 +87,9 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 
 | Feature | Status | Evidence / notes |
 |---|---|---|
-| Register a company account | ❌ | No create path at all |
-| Company profile and information | 🗄️ | `Company` model. No endpoint |
-| Invite team members | 🗄️ | `CompanyInvitation`, `CompanyMember`. No endpoint |
+| Register a company account | ✅ | `POST /companies` and `/company/new` on the web (M8). Needs a verified email; 3 per user per 24 hours. Repository, route and browser tests ran (CI) |
+| Company profile and information | ✅ | Company settings → Profile (owners and admins edit, others read), `PUT /companies/:id` with `expectedUpdatedAt`. Initials instead of a logo (no files until M14). See [companies.md](companies.md) |
+| Invite team members | ✅ | Invite links copied by the inviter (no email sent yet), 7-day expiry, accept by link or under "Invitations for you" (web and mobile). Roles, a last-owner rule (API and database trigger) and Leave company. Tested in CI and on an iPhone (2026-11-29) |
 | Search and filter candidates | ❌ | `isDiscoverable` is stored but unused |
 | View a candidate's passport within their privacy settings | 🔄 | `GET /candidates/[profileId]` through `getCandidateView`, tested in CI #6. No company screen |
 | Create assessments, generate with AI, set difficulty and duration | 🔄 | See §6 |
@@ -104,11 +104,11 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 
 | Feature | Status | Evidence / notes |
 |---|---|---|
-| Admin role and backend check | 🔄 | `PlatformAdmin` model, `requirePlatformAdmin`. Revoked roles are ignored (`identity-sync.db.test.ts`, CI #6). No admin route uses it yet |
+| Admin role and backend check | 🔄 | `PlatformAdmin` model, `requirePlatformAdmin`. Revoked roles are ignored (`identity-sync.db.test.ts`, CI #6). Used by the company verification routes (M8); no admin screen |
 | Assessment management | 🔄 | Admins can **read** any company's assessments, never edit (route test "lets a platform administrator read but not edit", CI #6). No screen |
 | User, company and candidate management | ❌ | |
 | Reports, analytics, platform statistics | ❌ | |
-| Verification and moderation, reports and complaints | ❌ | `Company.verificationStatus` exists, nothing sets it |
+| Verification and moderation, reports and complaints | 🔄 | Company verification (M8): owners request it, the team checks by hand ([checklist](companies.md#checklist-for-the-team)) and decides through the admin API or the `db:verify-company` dev script, audited, owners notified in-app. No admin screen (M15); no moderation or complaints |
 | Platform configuration | ❌ | |
 | AI usage monitoring | 🗄️ | Token counts and estimated cost stored per AI job. No admin view |
 | System activity logs | 🗄️ | `AuditLog` is written for publishes, profile changes and identity events. No viewer |
@@ -237,6 +237,9 @@ These are rules, not features. Current gaps against them: principle 3 (the candi
 | Skill Passport | ✅ | ✅ |
 | Privacy settings and profile preview | ✅ | ✅ |
 | Account page | ✅ email, status, memberships | Settings only (language, appearance) |
+| Company: create a company, profile, members, invitations, verification | ✅ | ❌ by design (web only) |
+| Company: name, your role, verification status, Leave company | ✅ | ✅ Company tab |
+| Invitations for you (accept without the link) | ✅ | ✅ Company tab and Settings |
 | Company: list and read assessments | ✅ | ✅ read-only |
 | Company: create, edit, AI-generate, publish assessments | ✅ | ❌ by design (web only) |
 | Take assessments, see results | ❌ | ❌ |
@@ -271,7 +274,7 @@ M1–M7 stay as they are. M8 onward was reordered on 2026-11-28 for job posts wi
 | 1–6 | Foundations, database, auth, profiles and Skill Passport, design system and i18n, assessment creation | | Built. Database, route and browser tests passed in CI #6 |
 | 7 | Candidates take assessments; **automatic** scoring of objective questions; verified scores | Loop steps 3–5 | ✅ Done (slices 1–21). Open-ended questions wait for Milestone 13 (AI evaluation) |
 | — | **Before M9:** expand the skill catalogue (35 skills today: more technology, design, marketing, languages and soft skills in `skill-taxonomy-data.ts`), so jobs can state their requirements | Jobs and fit | Not started |
-| 8 | Company onboarding: create a company, profile, owner membership, team invitations. Unverified companies can draft jobs; publishing needs verification | Loop step 1 for real companies; jobs | Not started |
+| 8 | Company onboarding: create a company, profile, owner membership, team invitations. Unverified companies can draft jobs; publishing needs verification | Loop step 1 for real companies; jobs | ✅ Done (PRs #49–#58): companies, team roles with a last-owner rule, invite links, Leave company, verification requests with a manual checklist, web screens, mobile read view. See [companies.md](companies.md) |
 | 9 | **Jobs and fit:** job posts (web editor), the candidate jobs feed and job detail (mobile first), fit `fit-v1` shown to the candidate (live), **company follow** (candidates follow companies; the feed shows their new jobs and assessments; companies see a follower count only) | Mobile-first jobs | Not started |
 | 10 | **Applications:** one-tap apply with a dated fit snapshot, the candidate's applications, the company applicants table through `getCandidateView`, status changes, in-app notifications | Loop step 6 for applicants | Not started |
 | 11 | **Mobile-first platform:** Expo push (opt-in, at most one a day, new jobs only at fit ≥ 70), device registration, a sending job (the queue part of M16 moves here), the "what to do next" Home, the new tabs (Home, Jobs, Skills, Profile), company authoring read-only on mobile, a shareable Skill Passport link and QR (verified skills only, revocable) | Vision §7 push | Not started |
@@ -347,6 +350,29 @@ Tabs Home, Jobs, Skills (Passport and Take together), Profile. Home is a "what t
 - A company sees fit only for applicants, and later (M12) for discoverable candidates whose visibility allows it.
 - GDPR Article 22 (profiling): fit stays advisory and explainable; a **privacy impact note** is required before launch (M16).
 
+## Milestone 9 plan (decided 2026-11-29)
+
+Jobs and fit, following [the 2026-11-28 plan](#plan-jobs-fit-score-and-a-mobile-first-app-decided-2026-11-28). Nothing here is built yet.
+
+### Decisions
+
+| Question | Decision |
+|---|---|
+| Who publishes jobs | Owners and admins publish and close. Recruiters draft and edit |
+| Location | Every job states **remote** or a **city**; there is no default |
+| Verification revoked later | Open jobs are **paused**: hidden from the feed, data kept. They resume when the company is verified again |
+
+### Slices
+
+0. **Before M9: skill catalogue.** About 120 skills in `skill-taxonomy-data.ts` (Albanian and English names, aliases), soft skills as their own category; existing slugs never change, since verified scores point at them. Skill search ignores Albanian marks ("e"/"ë", "c"/"ç"). Tests: unique slugs and aliases, every category exists, the seed runs twice cleanly, accent-insensitive search.
+1. **Schema and repository:** `JobPost`, `JobPostSkill` (required or optional, minimum level), `CompanyFollow`, `SavedJob`. Hand-written rules: publishing needs a VERIFIED company, an open job has at least one required skill and remote or a city, a closed job stays closed, and paused jobs are excluded from the feed.
+2. **`fit-v1`:** a pure, versioned function in `packages/shared` (credit table, 70/15/15) with "what would raise it", tested against the worked example above (64%), no optional skills and empty preferences.
+3. **Company jobs API:** create and edit (owners, admins, recruiters), publish and close (owners and admins), audited; a clear error when the company is not verified; pausing and resuming when verification changes.
+4. **Candidate API:** jobs feed ranked by live fit (signed in only), job detail with the breakdown, save, follow and unfollow (companies see a count only).
+5. **Web job editor:** list, draft, publish and close, with a notice while the company is not verified; the skill picker uses the new catalogue.
+6. **Mobile first:** jobs feed and job detail with the fit, why, and what would raise it (linked to a takeable assessment when one exists); save and follow.
+7. **Docs and demo:** docs, demo seed jobs and an M9 summary.
+
 ## Milestone 7 plan
 
 Decisions (2026-11-25):
@@ -404,7 +430,7 @@ Not part of the original Milestone 7 slices; done alongside them so the candidat
 ### Follow-ups (not in a milestone slice yet)
 
 - **Question dialog** in the web editor is not restyled (left out of 5f to keep it small).
-- **Company picker** on the web assessment list shows the start of the company ID and the role, marked unfinished, until companies have names (Milestone 8).
+- ~~**Company picker**~~: done in PR #54 (real company names).
 - **Delete account and data export** (GDPR): only the candidate profile can be deleted today; listed under Milestone 16.
 - **Toasts**: still none on either platform (Milestone 16).
 - **"No connection" message on a phone** after the offline branches merged: see the next section.
