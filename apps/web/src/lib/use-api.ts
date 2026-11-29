@@ -28,6 +28,8 @@ export const queryKeys = {
   assessmentPreview: (id: string) => ["assessment-preview", id] as const,
   versions: (id: string) => ["assessment-versions", id] as const,
   job: (id: string) => ["ai-job", id] as const,
+  companyJobs: (companyId: string) => ["company-jobs", companyId] as const,
+  companyJob: (companyId: string, jobId: string, locale: string) => ["company-job", companyId, jobId, locale] as const,
   ownProfile: ["own-profile"] as const,
   passport: (locale: string) => ["skill-passport", locale] as const,
   preview: (locale: string) => ["profile-preview", locale] as const,

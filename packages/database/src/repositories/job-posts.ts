@@ -1,4 +1,4 @@
-import { JOB_LIMITS } from "@skillprove/shared";
+import { JOB_LIMITS, jobHasLocation } from "@skillprove/shared";
 import type { Prisma, PrismaClient } from "../generated/prisma/client";
 import type { CompanyRole, DifficultyLevel, EmploymentType, JobPostStatus, PayPeriod, WorkMode } from "../generated/prisma/enums";
 import { isUniqueViolation } from "./candidate-errors";
@@ -68,8 +68,7 @@ const jobInclude = {
 } satisfies Prisma.JobPostInclude;
 export type JobPostRecord = Prisma.JobPostGetPayload<{ include: typeof jobInclude }>;
 
-const hasLocation = (job: { workMode: WorkMode; city: string | null; countryCode: string | null }) =>
-  job.workMode === "REMOTE" || (Boolean(job.city?.trim()) && job.countryCode !== null);
+const hasLocation = jobHasLocation;
 
 /** Turns the database rules' errors into JobDataError, for races the checks above did not catch. */
 function fromDatabase(error: unknown): unknown {
