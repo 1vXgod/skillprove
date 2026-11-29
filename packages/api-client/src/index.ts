@@ -8,8 +8,12 @@ import {
   invitationAcceptedSchema,
   invitationCreatedSchema,
   invitationListSchema,
+  followerCountSchema,
+  jobDetailSchema,
+  jobFeedSchema,
   jobPostListSchema,
   jobPostSchema,
+  savedJobListSchema,
   myCompanyListSchema,
   myInvitationListSchema,
   verificationRequestAdminListSchema,
@@ -19,6 +23,9 @@ import {
   type CompanyMember,
   type CompanyUpdateInput,
   type InvitationCreated,
+  type JobDetail,
+  type JobFeed,
+  type JobFeedItem,
   type JobPost,
   type JobPostInput,
   type JobPostUpdate,
@@ -264,6 +271,18 @@ export interface ApiClient {
   publishJob(companyId: string, jobId: string): Promise<JobPost>;
   /** Final: a closed job cannot reopen. */
   closeJob(companyId: string, jobId: string): Promise<JobPost>;
+  /** How many users follow the company (members only); never who. */
+  getFollowerCount(companyId: string): Promise<number>;
+
+  // Jobs for candidates: open jobs only, ranked and explained by the user's live fit-v1.
+  getJobFeed(query?: { cursor?: string; limit?: number }): Promise<JobFeed>;
+  /** The fit breakdown and what would raise it, with takeable assessments linked. 404 unless open. */
+  getJobDetail(jobId: string): Promise<JobDetail>;
+  saveJob(jobId: string): Promise<void>;
+  unsaveJob(jobId: string): Promise<void>;
+  listSavedJobs(): Promise<JobFeedItem[]>;
+  followCompany(companyId: string): Promise<void>;
+  unfollowCompany(companyId: string): Promise<void>;
 
   /** Platform administrators only. The note is shown to the company's owners. */
   reviewVerification(companyId: string, input: { decision: "VERIFIED" | "REJECTED"; note?: string | null }): Promise<{ id: string; status: "APPROVED" | "REJECTED"; reviewedAt: string | null }>;
@@ -460,6 +479,23 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
     updateJob: (id, jobId, input) => send("PUT", `${company(id)}/jobs/${segment(jobId)}`, jobPostSchema, input),
     publishJob: (id, jobId) => send("POST", `${company(id)}/jobs/${segment(jobId)}/publish`, jobPostSchema, undefined),
     closeJob: (id, jobId) => send("POST", `${company(id)}/jobs/${segment(jobId)}/close`, jobPostSchema, undefined),
+    getFollowerCount: async (id) => (await get(`${company(id)}/followers`, followerCountSchema, true)).count,
+
+    getJobFeed: (query) => get("/jobs", jobFeedSchema, true, query),
+    getJobDetail: (jobId) => get(`/jobs/${segment(jobId)}`, jobDetailSchema, true),
+    saveJob: async (jobId) => {
+      await send("POST", `/jobs/${segment(jobId)}/save`, z.object({ saved: z.literal(true) }), undefined);
+    },
+    unsaveJob: async (jobId) => {
+      await request("DELETE", `/jobs/${segment(jobId)}/save`, z.object({ saved: z.literal(false) }), { authenticated: true });
+    },
+    listSavedJobs: async () => (await get("/me/saved-jobs", savedJobListSchema, true)).items,
+    followCompany: async (id) => {
+      await send("POST", `${company(id)}/follow`, z.object({ following: z.literal(true) }), undefined);
+    },
+    unfollowCompany: async (id) => {
+      await request("DELETE", `${company(id)}/follow`, z.object({ following: z.literal(false) }), { authenticated: true });
+    },
   };
 }
 

@@ -1,6 +1,6 @@
 import { createSign, generateKeyPairSync, randomUUID } from "node:crypto";
 import { createPrismaClient, type PrismaClient } from "@skillprove/database";
-import { companySchema, jobPostListSchema, jobPostSchema } from "@skillprove/validation";
+import { companySchema, followerCountSchema, jobDetailSchema, jobFeedSchema, jobPostListSchema, jobPostSchema, savedJobListSchema } from "@skillprove/validation";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { resetClerkForTests } from "../../../lib/auth/clerk";
 import { POST as postCompanyRoute } from "./companies/route";
@@ -8,6 +8,12 @@ import { POST as closeJobRoute } from "./companies/[companyId]/jobs/[jobId]/clos
 import { POST as publishJobRoute } from "./companies/[companyId]/jobs/[jobId]/publish/route";
 import { GET as getJobRoute, PUT as putJobRoute } from "./companies/[companyId]/jobs/[jobId]/route";
 import { GET as listJobsRoute, POST as createJobRoute } from "./companies/[companyId]/jobs/route";
+import { DELETE as unfollowRoute, POST as followRoute } from "./companies/[companyId]/follow/route";
+import { GET as followersRoute } from "./companies/[companyId]/followers/route";
+import { GET as jobDetailRoute } from "./jobs/[jobId]/route";
+import { DELETE as unsaveRoute, POST as saveRoute } from "./jobs/[jobId]/save/route";
+import { GET as feedRoute } from "./jobs/route";
+import { GET as savedJobsRoute } from "./me/saved-jobs/route";
 
 /**
  * The company jobs API (M9 slice 3) with the real route handlers, guards, Clerk token verification
@@ -220,5 +226,111 @@ describe.skipIf(!isLocal)("company jobs API routes", () => {
     expect((await call(publishJobRoute, { token: second.owner.token, method: "POST", params: other })).status).toBe(404);
     expect((await call(closeJobRoute, { token: second.owner.token, method: "POST", params: other })).status).toBe(404);
     expect((await call(getJobRoute, { token: first.owner.token, params: { companyId: first.company.id, jobId: "x" } })).status).toBe(404);
+  });
+  describe("candidates", () => {
+    /** An open job in a verified company, requiring one skill at Intermediate. */
+    async function openJob(skillId: string, title: string) {
+      const { company, owner } = await team();
+      const created = await call(createJobRoute, {
+        token: owner.token,
+        method: "POST",
+        params: { companyId: company.id },
+        body: { ...(await body({ title, workMode: "REMOTE", city: null, countryCode: null })), skills: [{ skillId, isRequired: true, minimumLevel: "INTERMEDIATE" }] },
+      });
+      const job = jobPostSchema.parse(created.body.data);
+      expect((await call(publishJobRoute, { token: owner.token, method: "POST", params: { companyId: company.id, jobId: job.id } })).status).toBe(200);
+      return { job, company, owner };
+    }
+
+    it("is for signed-in users only", async () => {
+      expect((await call(feedRoute)).status).toBe(401);
+      expect((await call(jobDetailRoute, { params: { jobId: randomUUID() } })).status).toBe(401);
+    });
+
+    it("ranks the feed by the user's live fit and explains a job, linking a takeable assessment", async () => {
+      const [known, unknown] = await skills();
+      const candidate = await signedInUser();
+      await db().userSkill.create({ data: { userId: candidate.user.id, skillId: known!.id, selfReportedLevel: "EXPERT" } });
+      const good = await openJob(known!.id, "Fits");
+      const poor = await openJob(unknown!.id, "Does not fit");
+
+      const feed = jobFeedSchema.parse((await call(feedRoute, { token: candidate.token, path: "/jobs?limit=50" })).body.data);
+      const ids = feed.items.map((j) => j.id);
+      expect(ids.indexOf(good.job.id)).toBeLessThan(ids.indexOf(poor.job.id));
+      expect(feed.items.find((j) => j.id === good.job.id)).toMatchObject({ fit: 53, fitVersion: "fit-v1", company: { id: good.company.id } });
+      expect(JSON.stringify(feed)).not.toContain('"status"');
+
+      const detail = jobDetailSchema.parse((await call(jobDetailRoute, { token: candidate.token, params: { jobId: good.job.id } })).body.data);
+      expect(detail.fit).toMatchObject({ version: "fit-v1", fit: 53, skills: [expect.objectContaining({ evidence: "self_reported", candidateLevel: "EXPERT", credit: 0.5 })] });
+      expect(detail.fit.raise).toEqual([expect.objectContaining({ skillId: known!.id, gain: 42, assessment: null })]);
+
+      // Once an assessment for that skill can be taken, "what would raise it" links to it.
+      const assessment = await db().assessment.create({ data: { ownerType: "PLATFORM", visibility: "PUBLIC" } });
+      const version = await db().assessmentVersion.create({
+        data: {
+          assessmentId: assessment.id,
+          version: 1,
+          title: "SQL check",
+          format: "MULTIPLE_CHOICE",
+          difficulty: "INTERMEDIATE",
+          maxAttempts: 2,
+          questions: { create: { position: 1, type: "SINGLE_CHOICE", prompt: "Pick one.", options: [{ id: "A", text: "A" }, { id: "B", text: "B" }], answerKey: { correctChoiceId: "A" } } },
+          skills: { create: { skillId: known!.id, weight: 100 } },
+        },
+      });
+      const rubric = await db().assessmentRubricVersion.create({ data: { assessmentVersionId: version.id, version: 1, criteria: { create: { key: "correctness", title: "Correctness", weight: 100, skillId: known!.id } } } });
+      await db().assessmentRubricVersion.update({ where: { id: rubric.id }, data: { publishedAt: new Date() } });
+      await db().assessmentVersion.update({ where: { id: version.id }, data: { status: "PUBLISHED", publishedAt: new Date() } });
+      const linked = jobDetailSchema.parse((await call(jobDetailRoute, { token: candidate.token, params: { jobId: good.job.id } })).body.data);
+      expect(linked.fit.raise[0]!.assessment).toEqual({ assessmentId: assessment.id, title: "SQL check" });
+    });
+
+    it("finds no draft, paused or closed job", async () => {
+      const [skill] = await skills();
+      const candidate = await signedInUser();
+      const { job, company, owner } = await openJob(skill!.id, "Soon closed");
+      const draft = jobPostSchema.parse((await call(createJobRoute, { token: owner.token, method: "POST", params: { companyId: company.id }, body: await body() })).body.data);
+      expect((await call(jobDetailRoute, { token: candidate.token, params: { jobId: draft.id } })).status).toBe(404);
+      await db().company.update({ where: { id: company.id }, data: { verificationStatus: "PENDING", verifiedAt: null } });
+      expect((await call(jobDetailRoute, { token: candidate.token, params: { jobId: job.id } })).status).toBe(404);
+      await db().company.update({ where: { id: company.id }, data: { verificationStatus: "VERIFIED", verifiedAt: new Date() } });
+      expect((await call(jobDetailRoute, { token: candidate.token, params: { jobId: job.id } })).status).toBe(200);
+      await call(closeJobRoute, { token: owner.token, method: "POST", params: { companyId: company.id, jobId: job.id } });
+      expect((await call(jobDetailRoute, { token: candidate.token, params: { jobId: job.id } })).status).toBe(404);
+      expect((await call(jobDetailRoute, { token: candidate.token, params: { jobId: "x" } })).status).toBe(404);
+    });
+
+    it("saves and unsaves jobs privately, listing saved jobs that are still open with their fit", async () => {
+      const [skill] = await skills();
+      const candidate = await signedInUser();
+      const { job, company, owner } = await openJob(skill!.id, "Save me");
+      expect((await call(saveRoute, { token: candidate.token, method: "POST", params: { jobId: job.id } })).status).toBe(200);
+      expect((await call(saveRoute, { token: candidate.token, method: "POST", params: { jobId: job.id } })).status).toBe(200);
+      const saved = savedJobListSchema.parse((await call(savedJobsRoute, { token: candidate.token })).body.data);
+      expect(saved.items.map((j) => [j.id, j.fitVersion])).toEqual([[job.id, "fit-v1"]]);
+      expect(jobDetailSchema.parse((await call(jobDetailRoute, { token: candidate.token, params: { jobId: job.id } })).body.data).isSaved).toBe(true);
+
+      expect((await call(unsaveRoute, { token: candidate.token, method: "DELETE", params: { jobId: job.id } })).status).toBe(200);
+      expect(savedJobListSchema.parse((await call(savedJobsRoute, { token: candidate.token })).body.data).items).toEqual([]);
+      await call(saveRoute, { token: candidate.token, method: "POST", params: { jobId: job.id } });
+      await call(closeJobRoute, { token: owner.token, method: "POST", params: { companyId: company.id, jobId: job.id } });
+      expect(savedJobListSchema.parse((await call(savedJobsRoute, { token: candidate.token })).body.data).items).toEqual([]);
+      expect((await call(saveRoute, { token: candidate.token, method: "POST", params: { jobId: job.id } })).status).toBe(404);
+    });
+
+    it("lets anyone follow a company, which sees only how many follow it", async () => {
+      const { company, viewer } = await team({ verified: false });
+      const [a, b] = [await signedInUser(), await signedInUser()];
+      const params = { companyId: company.id };
+      expect((await call(followRoute, { token: a.token, method: "POST", params })).status).toBe(200);
+      expect((await call(followRoute, { token: b.token, method: "POST", params })).status).toBe(200);
+      expect((await call(unfollowRoute, { token: b.token, method: "DELETE", params })).status).toBe(200);
+
+      const count = await call(followersRoute, { token: viewer.token, params });
+      expect(followerCountSchema.parse(count.body.data)).toEqual({ count: 1 });
+      expect(JSON.stringify(count.body)).not.toContain(a.user.id);
+      expect((await call(followersRoute, { token: a.token, params })).status).toBe(403);
+      expect((await call(followRoute, { token: a.token, method: "POST", params: { companyId: randomUUID() } })).status).toBe(404);
+    });
   });
 });

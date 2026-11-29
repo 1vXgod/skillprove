@@ -1,6 +1,6 @@
 # Jobs (Milestone 9)
 
-Companies post jobs and candidates see how well they fit, with an explanation. The plan, the decisions and the `fit-v1` formula are in [STATUS.md](STATUS.md#milestone-9-plan-decided-2026-11-29). This page covers what is built so far: the company jobs API (slice 3). The candidate feed, the web editor and the mobile screens come in later slices.
+Companies post jobs and candidates see how well they fit, with an explanation. The plan, the decisions and the `fit-v1` formula are in [STATUS.md](STATUS.md#milestone-9-plan-decided-2026-11-29). This page covers what is built so far: the company jobs API (slice 3) and the candidate jobs API (slice 4). The web editor and the mobile screens come in later slices.
 
 ## Rules
 
@@ -27,6 +27,26 @@ All under `/api/v1`, all signed in.
 | `POST /companies/:id/jobs/:jobId/close` | owners, admins |
 
 Another company's job, or a malformed ID, is 404.
+
+## Candidate endpoints
+
+All signed in; there are no public job pages. Candidates only ever see **open** jobs of verified companies: drafts, paused and closed jobs are 404.
+
+| Method and path | What |
+|---|---|
+| `GET /jobs` (`?cursor=`, `?limit=` 1–50, default 20) | Open jobs ranked by the user's live fit, highest first (newest first on a tie). `nextCursor` is the position for the next page |
+| `GET /jobs/:jobId` | The job with its fit explained (per skill and logistics), what would raise it, and whether it is saved and its company followed |
+| `POST` / `DELETE /jobs/:jobId/save` | Save or unsave an open job (private; at most 200) |
+| `GET /me/saved-jobs` | Saved jobs that are still open, newest saved first, each with its fit |
+| `POST` / `DELETE /companies/:id/follow` | Follow or unfollow any company (no membership needed) |
+| `GET /companies/:id/followers` | Members only: `{ count }`. No endpoint returns who follows |
+
+### How fit is computed here
+
+- **Live:** computed on each request from the candidate's current data, with `fit-v1` ([the formula](STATUS.md#fit-formula-fit-v1-to-be-tuned)); every result carries its version. Companies will see a dated snapshot taken when someone applies (Milestone 10), never the live number.
+- **Inputs, and only these:** the candidate's verified skill scores and self-reported skill levels, their city and country, and their preferred work modes and employment types (empty counts half). Name, photo, headline, biography, education, experience, profile languages, contact details and salary expectations are never read for fit (`loadFitCandidate`, with a test that changing them leaves the inputs unchanged).
+- **What would raise it:** each skill below full credit with the points it would add if verified at the job's minimum level, linked to an assessment the user can take now (published, public, fully objective, with attempts left or one in progress) when one exists.
+- **Ranking limit:** the feed ranks the 500 newest open jobs. That is plenty for the first market; search and filters come with Milestone 12.
 
 ## Errors
 

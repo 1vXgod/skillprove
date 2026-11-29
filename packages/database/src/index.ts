@@ -133,3 +133,13 @@ export {
   type JobPostRecord,
   type JobSkillData,
 } from "./repositories/job-posts";
+export {
+  getJobForCandidate,
+  JOB_FEED_RANKED_MAX,
+  listJobFeed,
+  loadFitCandidate,
+  takeableAssessmentsForSkills,
+  withFit,
+  type FeedEntry,
+  type TakeableLink,
+} from "./repositories/job-feed";
