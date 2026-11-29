@@ -151,7 +151,7 @@ function ProfileDetails({ profile }: { profile: OwnProfile }) {
     },
   });
 
-  const month = (date: string | null) => (date ? formatDate(locale, new Date(`${date}T00:00:00Z`), { year: "numeric", month: "short" }) : null);
+  const month = (date: string | null) => (date ? formatDate(locale, new Date(`${date}T00:00:00Z`), "monthYear") : null);
   const range = (start: string | null, end: string | null, current = false) => [month(start), current ? t("common.present") : month(end)].filter(Boolean).join(" – ");
   const edit = (section: ProfileSection, id?: string) => router.push({ pathname: "/profile/item", params: id ? { section, id } : { section } });
   const country = PROFILE_COUNTRY_CODES.find((code) => code === profile.countryCode);

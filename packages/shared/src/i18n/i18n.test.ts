@@ -61,10 +61,31 @@ describe("initials", () => {
 describe("Kosovo formatting", () => {
   const date = new Date("2026-02-17T10:00:00Z");
 
-  it("formats dates in the Kosovo time zone for each language", () => {
+  it("formats dates in each language, with Albanian month names that do not depend on the runtime", () => {
     expect(formatDate("en", date)).toBe("17 February 2026");
-    expect(formatDate("sq", date)).toMatch(/17.*2026/);
-    expect(formatDate("sq", date)).not.toBe(formatDate("en", date));
+    expect(formatDate("sq", date)).toBe("17 shkurt 2026");
+    expect(formatDate("en", date, "monthYear")).toBe("Feb 2026");
+    expect(formatDate("sq", date, "monthYear")).toBe("shk 2026");
+  });
+
+  it("uses the day in Kosovo, not in UTC", () => {
+    // 23:30 UTC on 28 February is 00:30 on 1 March in Prishtina (UTC+1), and 22:30 UTC in July is 00:30 (UTC+2).
+    expect(formatDate("sq", new Date("2026-02-28T23:30:00Z"))).toBe("1 mars 2026");
+    expect(formatDate("sq", new Date("2026-07-31T22:30:00Z"))).toBe("1 gusht 2026");
+    expect(formatDate("en", new Date("2026-02-28T23:30:00Z"))).toBe("1 March 2026");
+  });
+
+  it("matches CLDR's Albanian months (Node ships the full data that Chrome lacks)", () => {
+    for (let month = 0; month < 12; month++) {
+      const day = new Date(Date.UTC(2026, month, 15, 10));
+      const intl = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("sq-XK", { timeZone: "Europe/Belgrade", ...options }).format(day);
+      expect(formatDate("sq", day)).toBe(intl({ dateStyle: "long" }));
+      expect(formatDate("sq", day, "monthYear")).toBe(intl({ year: "numeric", month: "short" }));
+    }
+  });
+
+  it("still rejects an invalid date", () => {
+    expect(() => formatDate("sq", new Date("not a date"))).toThrow(RangeError);
   });
 
   it("formats euros", () => {

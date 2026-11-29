@@ -118,6 +118,13 @@ test.describe("company screens", () => {
     await expect(page.getByText(t("companies.invitations.linkTitle", { email: "fatos@teknika.example" }))).toBeVisible();
   });
 
+  test("writes Albanian month names in the browser, not Chrome's M12", async ({ page }) => {
+    await mockApi(page, settingsApi("OWNER"));
+    await page.goto(`${HARNESS}?screen=invitations`);
+    await expect(page.getByText(t("companies.invitations.expires", { date: "6 dhjetor 2026" }))).toBeVisible();
+    await expect(page.getByText(/\bM12\b/)).toHaveCount(0);
+  });
+
   test("tells viewers that invitations are for owners and admins", async ({ page }) => {
     await mockApi(page, settingsApi("VIEWER"));
     await page.goto(`${HARNESS}?screen=invitations`);
