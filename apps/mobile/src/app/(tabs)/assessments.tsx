@@ -8,6 +8,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { STATUS_TILE } from "../../components/assessment-status";
+import { CompanyCard, MyInvitationsCard } from "../../components/company-panel";
 import { QueryState } from "../../components/query-state";
 import { Screen } from "../../components/shell/screen";
 import { SignedInGate } from "../../components/shell/signed-in-gate";
@@ -25,13 +26,19 @@ export default function AssessmentsScreen() {
   );
 }
 
-/** Read-only: companies create and edit assessments on the website. */
+/**
+ * The Company tab: which company and your role, invitations for you, Leave company, and the
+ * company's assessments read-only (companies create and edit them on the website).
+ */
 function AssessmentsContent() {
   const { t } = useI18n();
   const client = useApiClient();
   const [status, setStatus] = useState<AssessmentStatus | "">("");
-  const me = useQuery({ queryKey: queryKeys.me, queryFn: client.getCurrentUser, retry: false });
-  const companyId = me.data?.companies[0]?.companyId ?? null;
+  const me = useQuery({ queryKey: queryKeys.myCompanies, queryFn: client.listMyCompanies, retry: false });
+  const [chosen, setChosen] = useState<string | null>(null);
+  const companies = me.data ?? [];
+  const current = companies.find((c) => c.companyId === chosen) ?? companies[0] ?? null;
+  const companyId = current?.companyId ?? null;
   const list = useQuery({
     queryKey: [...queryKeys.assessments(companyId ?? ""), status],
     queryFn: () => client.listAssessments(companyId as string, { pageSize: 50, status: status || undefined }),
@@ -57,10 +64,11 @@ function AssessmentsContent() {
   );
 
   if (!me.isSuccess) return <QueryState query={me} skeleton={[96, 96]} header={header} />;
-  if (!companyId) {
+  if (!current) {
     return (
       <View style={styles.gap}>
         {header}
+        <MyInvitationsCard />
         <EmptyState icon="clipboard" title={t("assessments.noCompany")} />
       </View>
     );
@@ -68,6 +76,8 @@ function AssessmentsContent() {
   return (
     <View style={styles.gap}>
       {header}
+      <MyInvitationsCard />
+      <CompanyCard companies={companies} current={current} onChoose={setChosen} />
       {filter}
       {!list.isSuccess ? (
         <QueryState query={list} skeleton={[120, 120]} />

@@ -14,6 +14,8 @@ export function useApiClient(): ApiClient {
 
 export const queryKeys = {
   me: ["me"] as const,
+  myCompanies: ["my-companies"] as const,
+  myInvitations: ["my-invitations"] as const,
   assessments: (companyId: string) => ["assessments", companyId] as const,
   assessment: (id: string, locale: string) => ["assessment", id, locale] as const,
   versions: (id: string) => ["assessment-versions", id] as const,
