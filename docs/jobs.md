@@ -85,7 +85,7 @@ Milestone 10, slice 5. Every notification type, not only applications: company i
 - **Web:** a bell in the header with the unread count (rechecked every minute and on focus), and `/notifications`. Opening one marks it read and goes to its page, switching to its company first. New applications open the job until the applicants table (slice 7); a candidate's own application has no web page, so it says to use the app.
 - **Mobile:** a bell next to Profile on every tab screen, and a Notifications screen. Invitations open Settings, verification the Company tab (on the first company), new applications the company's job, and the candidate's own applications the job detail.
 - Push notifications are Milestone 11.
-- Database and route tests ran against a local database. The web page has browser tests. The mobile screen has not been checked on a phone yet.
+- Database and route tests ran against a local database. The web page has browser tests. Checked by hand on an iPhone (iOS, Expo Go) and the web on 2026-12-01; Android not verified.
 
 ## Mobile (candidates)
 
