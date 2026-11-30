@@ -12,6 +12,8 @@ describe("jobLocation", () => {
     expect(jobLocation(en, { workMode: "REMOTE", city: null, countryCode: "XK" })).toBe("Remote · Kosovo");
     expect(jobLocation(sq, { workMode: "HYBRID", city: "Prishtinë", countryCode: "XK" })).toBe("Hibride · Prishtinë, Kosova");
     expect(jobLocation(en, { workMode: "ONSITE", city: "  ", countryCode: "AL" })).toBe("On-site · Albania");
+    // Drafts may not have a place yet.
+    expect(jobLocation(en, { workMode: "ONSITE", city: null, countryCode: null })).toBe("On-site · Location not set");
   });
 });
 

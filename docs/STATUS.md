@@ -245,6 +245,7 @@ These are rules, not features. Current gaps against them: principle 3 (the candi
 | Company: list and read assessments | ✅ | ✅ read-only, Company tab → Assessments |
 | Company: create, edit, AI-generate, publish assessments | ✅ | ❌ by design (web only) |
 | Company: write, publish and close job posts | ✅ | ❌ by design (web only) |
+| Company: list and read job posts | ✅ | ✅ read-only, Company tab → Jobs |
 | Jobs feed ranked by fit, job detail, save, follow | ❌ (mobile first) | ✅ Jobs tab |
 | Take assessments, see results | ✅ `/take` | ✅ Tests tab |
 | Dashboard | ❌ | ❌ (home is a connection check) |
