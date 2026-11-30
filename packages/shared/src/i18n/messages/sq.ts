@@ -1087,6 +1087,9 @@ export const sq: Messages = {
     companyInvitation: "Je ftuar të bashkohesh me ekipin e një kompanie.",
     companyVerified: "Kompania jote u verifikua.",
     companyRejected: "Verifikimi i kompanisë tënde nuk u miratua. Shih shënimin te cilësimet e kompanisë.",
+    applicationReceived: "Dikush aplikoi për një nga punët e kompanisë tënde.",
+    applicationShortlisted: "Je në listën e ngushtë për një punë ku aplikove.",
+    applicationDeclined: "Një kompani e refuzoi aplikimin tënd.",
   },
   take: {
     title: "Bëj një vlerësim",

@@ -65,6 +65,15 @@ enum JobPostStatus {
   CLOSED
 }
 
+/// Milestone 10. SUBMITTED -> VIEWED -> SHORTLISTED; DECLINED and WITHDRAWN are final.
+enum JobApplicationStatus {
+  SUBMITTED
+  VIEWED
+  SHORTLISTED
+  DECLINED
+  WITHDRAWN
+}
+
 enum InvitationStatus {
   PENDING
   ACCEPTED
@@ -231,6 +240,7 @@ enum NotificationType {
   ASSESSMENT_INVITATION
   EVALUATION_READY
   SYSTEM
+  APPLICATION_UPDATE
 }
 
 enum DevicePlatform {
@@ -282,6 +292,7 @@ model User {
   jobPostsCreated        JobPost[]                       @relation("JobPostCreator")
   companyFollows         CompanyFollow[]
   savedJobs              SavedJob[]
+  jobApplications        JobApplication[]
   skills                 UserSkill[]
   verifiedSkillScores    VerifiedSkillScore[]
   scoreCalculations      VerifiedSkillScoreCalculation[]
@@ -339,6 +350,7 @@ model Company {
   verificationRequests CompanyVerificationRequest[]
   jobPosts             JobPost[]
   followers            CompanyFollow[]
+  jobApplications      JobApplication[]
 
   @@index([verificationStatus])
   @@map("companies")
@@ -422,10 +434,11 @@ model JobPost {
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company   Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  createdBy User?          @relation("JobPostCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  skills    JobPostSkill[]
-  savedBy   SavedJob[]
+  company      Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  createdBy    User?            @relation("JobPostCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  skills       JobPostSkill[]
+  savedBy      SavedJob[]
+  applications JobApplication[]
 
   @@index([status, publishedAt])
   @@index([companyId, status])
@@ -462,6 +475,41 @@ model CompanyFollow {
 }
 
 /// A job a candidate saved for later. Private to the candidate.
+/// A candidate's application to a job (Milestone 10). One per job and candidate. The company sees
+/// the candidate only as the consent record shows, for this application only, and the fit snapshot
+/// taken from that view when the candidate applied. Hand-written rules: migration
+/// `20261203100000_job_applications`.
+model JobApplication {
+  id              String               @id @default(uuid()) @db.Uuid
+  jobPostId       String               @map("job_post_id") @db.Uuid
+  /// The job's company, copied so company reads stay scoped. A trigger checks it matches the job.
+  companyId       String               @map("company_id") @db.Uuid
+  candidateUserId String               @map("candidate_user_id") @db.Uuid
+  status          JobApplicationStatus @default(SUBMITTED)
+  /// Fit snapshot from the company's view at apply time (`createdAt` is its date). Never changes.
+  fitVersion      String               @map("fit_version") @db.VarChar(20)
+  fit             Int
+  fitBreakdown    Json                 @map("fit_breakdown")
+  /// Consent record: when the candidate confirmed, and exactly what the preview showed. Never changes.
+  consentedAt     DateTime             @map("consented_at") @db.Timestamptz(3)
+  consentShown    Json                 @map("consent_shown")
+  viewedAt        DateTime?            @map("viewed_at") @db.Timestamptz(3)
+  shortlistedAt   DateTime?            @map("shortlisted_at") @db.Timestamptz(3)
+  declinedAt      DateTime?            @map("declined_at") @db.Timestamptz(3)
+  withdrawnAt     DateTime?            @map("withdrawn_at") @db.Timestamptz(3)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  jobPost   JobPost @relation(fields: [jobPostId], references: [id], onDelete: Restrict)
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  candidate User    @relation(fields: [candidateUserId], references: [id], onDelete: Cascade)
+
+  @@unique([jobPostId, candidateUserId])
+  @@index([companyId, jobPostId, status])
+  @@index([candidateUserId, createdAt])
+  @@map("job_applications")
+}
+
 model SavedJob {
   userId    String   @map("user_id") @db.Uuid
   jobPostId String   @map("job_post_id") @db.Uuid

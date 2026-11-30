@@ -143,3 +143,16 @@ export {
   type FeedEntry,
   type TakeableLink,
 } from "./repositories/job-feed";
+export {
+  createJobApplication,
+  JobApplicationError,
+  listJobApplications,
+  listMyJobApplications,
+  openJobApplication,
+  setJobApplicationStatus,
+  withdrawJobApplication,
+  type ConsentRecord,
+  type FitSnapshot,
+  type JobApplicationErrorReason,
+  type JobApplicationRecord,
+} from "./repositories/job-applications";
