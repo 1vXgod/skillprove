@@ -1,4 +1,4 @@
-import { colors, fontFamilies, shadowColor, shadows, typography, type ColorTokens, type ShadowName, type ThemeName, type TypeStyle } from "@skillprove/shared/design";
+import { colors, fontFamilies, shadowColor, shadows, typography, type ColorTokens, type ShadowName, type ThemeName, type ThemePreference, type TypeStyle } from "@skillprove/shared/design";
 
 /** React Native wants string weights. */
 const WEIGHTS = { 400: "400", 500: "500", 600: "600", 700: "700" } as const;
@@ -41,3 +41,13 @@ export function shadowStyle(name: ShadowName, theme: ThemeName) {
 export function paletteFor(theme: ThemeName): ColorTokens {
   return colors[theme];
 }
+
+/**
+ * The interface style iOS should draw its own parts in (tab bar, Liquid Glass, keyboard, alerts):
+ * the app's theme when one is chosen, the phone's when "system" is. Without this they follow the
+ * phone even when the app is set the other way.
+ */
+export function nativeColorScheme(preference: ThemePreference): "auto" | ThemeName {
+  return preference === "system" ? "auto" : preference;
+}
+

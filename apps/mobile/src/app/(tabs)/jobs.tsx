@@ -20,7 +20,7 @@ export default function JobsTab() {
   // pull to refresh can reach them.
   if (!clerkPublishableKey) {
     return (
-      <Screen>
+      <Screen tab>
         <SignedInGate>{null}</SignedInGate>
       </Screen>
     );
@@ -68,7 +68,7 @@ function JobsScreen() {
   );
 
   return (
-    <Screen refresh={{ refreshing: current.isRefetching && !feed.isFetchingNextPage, onRefresh: () => void current.refetch() }}>
+    <Screen tab refresh={{ refreshing: current.isRefetching && !feed.isFetchingNextPage, onRefresh: () => void current.refetch() }}>
       <SignedInGate>
         {view === "forYou" ? (
           !feed.isSuccess ? (

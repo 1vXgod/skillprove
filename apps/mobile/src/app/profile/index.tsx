@@ -16,9 +16,10 @@ import { errorMessage, queryKeys, useApiClient } from "../../lib/use-api";
 import { useI18n, useTheme } from "../../theme/preferences-provider";
 import { controlHeights, radius, spacing } from "@skillprove/shared/design";
 
+/** Pushed from the header's Profile button on every tab; Settings opens from its gear. */
 export default function ProfileScreen() {
   return (
-    <Screen settings>
+    <Screen showBack settings>
       <SignedInGate>
         <ProfileContent />
       </SignedInGate>

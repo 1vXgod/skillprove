@@ -16,7 +16,7 @@ import { Feather } from "@expo/vector-icons";
 
 export default function SkillPassportScreen() {
   return (
-    <Screen>
+    <Screen tab>
       <SignedInGate>
         <PassportContent />
       </SignedInGate>

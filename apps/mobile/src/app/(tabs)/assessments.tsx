@@ -18,7 +18,7 @@ import { useI18n, useTheme } from "../../theme/preferences-provider";
 
 export default function AssessmentsScreen() {
   return (
-    <Screen>
+    <Screen tab>
       <SignedInGate>
         <AssessmentsContent />
       </SignedInGate>

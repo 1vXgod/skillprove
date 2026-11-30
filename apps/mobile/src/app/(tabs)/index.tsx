@@ -15,7 +15,7 @@ import { usePreferences } from "../../theme/preferences-provider";
 
 export default function HomeScreen() {
   return (
-    <Screen>
+    <Screen tab>
       <SignedInGate>
         <Home />
       </SignedInGate>

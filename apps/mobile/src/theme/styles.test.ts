@@ -1,6 +1,6 @@
 import { colors, controlHeights, fontFamilies, shadows, typography } from "@skillprove/shared/design";
 import { describe, expect, it } from "vitest";
-import { paletteFor, shadowStyle, textStyle } from "./styles";
+import { nativeColorScheme, paletteFor, shadowStyle, textStyle } from "./styles";
 
 describe("textStyle", () => {
   it("maps shared type tokens to React Native styles", () => {
@@ -39,3 +39,12 @@ describe("theme palettes", () => {
     expect(controlHeights.touch).toBe(44);
   });
 });
+
+describe("nativeColorScheme", () => {
+  it("draws iOS parts in the app's chosen theme, or the phone's for system", () => {
+    expect(nativeColorScheme("light")).toBe("light");
+    expect(nativeColorScheme("dark")).toBe("dark");
+    expect(nativeColorScheme("system")).toBe("auto");
+  });
+});
+

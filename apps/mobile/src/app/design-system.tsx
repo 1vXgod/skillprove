@@ -1,7 +1,7 @@
 import { colors, radius, spacing, TYPE_STYLES, type ColorTokens } from "@skillprove/shared/design";
 import { Redirect, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Screen } from "../components/shell/screen";
 import {
   Alert,
@@ -19,6 +19,7 @@ import {
   IconButton,
   Input,
   LightMark,
+  LiquidGlass,
   Logo,
   Modal,
   PasswordInput,
@@ -34,6 +35,7 @@ import {
   Tabs,
   Textarea,
 } from "../components/ui";
+import { useGlassMode } from "../lib/use-glass";
 import { usePreferences } from "../theme/preferences-provider";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -55,6 +57,42 @@ function EffectLabel({ title, help }: { title: string; help: string }) {
         {help}
       </AppText>
     </View>
+  );
+}
+
+const GLASS_MODE_KEY = { glass: "glass", solid: "solid", "solid-contrast": "solidContrast" } as const;
+
+/** Real iOS glass over colour, with the mode this phone uses right now. */
+function LiquidGlassSample() {
+  const { t, colors: palette } = usePreferences();
+  const mode = useGlassMode();
+  const [presses, setPresses] = useState(0);
+  const swatches = [palette.primary, palette.accent, palette.success, palette.warning, palette.info];
+  return (
+    <>
+      <EffectLabel title={t("designSystem.effectsItems.liquidGlass")} help={t("designSystem.effectsItems.liquidGlassHelp")} />
+      <AppText variant="bodySmall" tone="mutedForeground">
+        {t("designSystem.effectsItems.liquidGlassMode", { mode: t(`designSystem.effectsItems.liquidGlassModes.${GLASS_MODE_KEY[mode]}`) })}
+      </AppText>
+      <View style={[styles.effectPanel, { backgroundColor: palette.background, borderColor: palette.border }]}>
+        <View style={[StyleSheet.absoluteFill, styles.swatchRows]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {swatches.map((color) => (
+            <View key={color} style={[styles.flex, { backgroundColor: color }]} />
+          ))}
+        </View>
+        <LiquidGlass style={styles.glassSample}>
+          <AppText variant="h4">{t("designSystem.effectsItems.liquidGlassSample")}</AppText>
+          <AppText variant="bodySmall">{t("designSystem.effectsItems.liquidGlassSampleBody")}</AppText>
+        </LiquidGlass>
+        <LiquidGlass interactive style={styles.glassSample}>
+          <Pressable accessibilityRole="button" onPress={() => setPresses((n) => n + 1)} style={styles.glassPress}>
+            <AppText variant="label">
+              {t("designSystem.effectsItems.liquidGlassInteractive")} ({presses})
+            </AppText>
+          </Pressable>
+        </LiquidGlass>
+      </View>
+    </>
   );
 }
 
@@ -151,6 +189,8 @@ function Showcase() {
             </Card>
           ))}
         </View>
+
+        <LiquidGlassSample />
 
         <EffectLabel title={t("designSystem.effectsItems.gradientText")} help={t("designSystem.effectsItems.gradientTextHelp")} />
         <GradientText variant="hero">{t("designSystem.effectsItems.sampleAccent")}</GradientText>
@@ -361,6 +401,9 @@ const styles = StyleSheet.create({
   pill: { alignSelf: "flex-start", borderWidth: 1, borderRadius: radius.full, paddingHorizontal: spacing[3], paddingVertical: spacing[1] },
   centered: { alignItems: "center" },
   marks: { flexDirection: "row", alignItems: "flex-end", gap: spacing[4] },
+  swatchRows: { flexDirection: "column" },
+  glassSample: { padding: spacing[4], gap: spacing[1] },
+  glassPress: { minHeight: 44, justifyContent: "center" },
   listCard: { padding: spacing[2], gap: 0 },
   flex: { flex: 1 },
   section: { gap: spacing[3], paddingTop: spacing[4] },
