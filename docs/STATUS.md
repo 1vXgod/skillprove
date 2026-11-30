@@ -463,6 +463,7 @@ Not part of the original Milestone 7 slices; done alongside them so the candidat
 - **Toasts**: still none on either platform (Milestone 16).
 - **"No connection" message on a phone** after the offline branches merged: see the next section.
 - **Dependency update slice**: Expo packages behind the SDK, `expo-network` pinned, and the audit findings listed in `PROGRES.md`.
+- **Tab bar shrink on scroll (iOS)**: could not be made to work in Expo Go (no test shrank it on an iPhone, 2026-11-30), so the bar stays full size. It needs a development build made with `RNS_GAMMA_ENABLED=1` and `ScrollViewMarker` around each tab's scroll view; see [design-system.md](design-system.md#known-limitation-the-tab-bar-does-not-shrink-on-scroll). Not planned while the app is tested in Expo Go.
 
 ### Loading, offline and timeouts (found on the phone, 2026-11-26)
 

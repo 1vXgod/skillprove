@@ -1,7 +1,7 @@
 import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import { useEffect, useState } from "react";
 import { AccessibilityInfo, Platform } from "react-native";
-import { glassMode, tabBarKind, type GlassMode, type GlassSettings, type GlassSupport } from "./glass";
+import { glassMode, type GlassMode, type GlassSettings, type GlassSupport } from "./glass";
 
 /** What this device supports. It cannot change while the app runs, so it is read once. */
 export const GLASS_SUPPORT: GlassSupport = (() => {
@@ -13,9 +13,6 @@ export const GLASS_SUPPORT: GlassSupport = (() => {
     return { isIOS, liquidGlass: false, apiAvailable: false };
   }
 })();
-
-/** Native tabs with Liquid Glass on iOS 26 and later, today's tab bar elsewhere. Fixed for the session. */
-export const TAB_BAR_KIND = tabBarKind(GLASS_SUPPORT);
 
 /** The two iOS settings, kept current while the app runs. Both stay off elsewhere. */
 function useGlassSettings(): GlassSettings {

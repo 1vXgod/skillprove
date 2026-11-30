@@ -8,11 +8,15 @@ import { NativeTabs } from "expo-router/native-tabs";
 import { StyleSheet, View } from "react-native";
 import { Spinner } from "../../components/ui";
 import { clerkPublishableKey } from "../../lib/auth-config";
+import { tabBarKind } from "../../lib/glass";
 import { tabsFor, type TabSpec } from "../../lib/tabs";
 import { queryKeys, useApiClient } from "../../lib/use-api";
-import { TAB_BAR_KIND } from "../../lib/use-glass";
+import { GLASS_SUPPORT } from "../../lib/use-glass";
 import { usePreferences } from "../../theme/preferences-provider";
 import { textStyle } from "../../theme/styles";
+
+/** Native tabs with Liquid Glass on iOS 26 and later, today's tab bar elsewhere. Fixed for the session. */
+const TAB_BAR = tabBarKind(GLASS_SUPPORT);
 
 /**
  * The signed-in app: a bottom tab bar over the main screens. Detail screens (an attempt, profile
@@ -52,22 +56,23 @@ function TabBar() {
   const me = useQuery({ queryKey: queryKeys.me, queryFn: client.getCurrentUser, retry: false });
   if (me.isPending && me.fetchStatus === "fetching") return <Loading />;
   const tabs = tabsFor({ isCompanyMember: (me.data?.companies.length ?? 0) > 0 });
-  return TAB_BAR_KIND === "native" ? <NativeTabBar tabs={tabs} /> : <ClassicTabBar tabs={tabs} />;
+  return TAB_BAR === "native" ? <NativeTabBar tabs={tabs} /> : <ClassicTabBar tabs={tabs} />;
 }
 
 /**
- * iOS draws it, with Liquid Glass, in the system font. It is set to shrink while a screen is
- * scrolled down, as in standard iOS, but in Expo Go on the iPhone it stays static so far (being
- * looked into); `Screen` limits it to screens that really scroll. Each screen
- * keeps its own safe-area padding (`disableAutomaticContentInsets`), so iOS does not add a second
- * gap above the bar.
+ * iOS draws it, with Liquid Glass, in the system font. It stays full size while scrolling: we could
+ * not make it shrink in Expo Go. iOS shrinks the bar only when it knows which scroll view to watch;
+ * the one way to tell it in react-native-screens 4.30 (`ScrollViewMarker`) is left out of Expo Go,
+ * and without it the bar did not shrink in any test on an iPhone (2026-11-30), not even for a bare
+ * ScrollView. A development build made with RNS_GAMMA_ENABLED=1 could wrap tab scroll views in the
+ * marker; see docs/design-system.md, "Liquid Glass (iOS)".
  */
 function NativeTabBar({ tabs }: { tabs: TabSpec[] }) {
   const { t, colors } = usePreferences();
   return (
-    <NativeTabs tintColor={colors.primary} minimizeBehavior="onScrollDown">
+    <NativeTabs tintColor={colors.primary} minimizeBehavior="never">
       {tabs.map((tab) => (
-        <NativeTabs.Trigger key={tab.name} name={tab.name} hidden={!tab.visible} disableAutomaticContentInsets>
+        <NativeTabs.Trigger key={tab.name} name={tab.name} hidden={!tab.visible}>
           <NativeTabs.Trigger.Icon sf={tab.sf} />
           <NativeTabs.Trigger.Label>{t(tab.label)}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
