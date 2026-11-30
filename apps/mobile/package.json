@@ -16,6 +16,7 @@
     "@expo/vector-icons": "^15.1.1",
     "@skillprove/api-client": "workspace:*",
     "@skillprove/assessment-engine": "workspace:*",
+    "@skillprove/permissions": "workspace:*",
     "@skillprove/shared": "workspace:*",
     "@skillprove/validation": "workspace:*",
     "@tanstack/react-query": "catalog:",

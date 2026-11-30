@@ -4,11 +4,10 @@ import { controlHeights, radius, spacing } from "@skillprove/shared/design";
 import { formatDate } from "@skillprove/shared/i18n";
 import type { AssessmentListItem } from "@skillprove/validation";
 import { useQuery } from "@tanstack/react-query";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { STATUS_TILE } from "../../components/assessment-status";
-import { CompanyCard, MyInvitationsCard } from "../../components/company-panel";
 import { QueryState } from "../../components/query-state";
 import { Screen } from "../../components/shell/screen";
 import { SignedInGate } from "../../components/shell/signed-in-gate";
@@ -16,9 +15,9 @@ import { Alert, AppText, Badge, Card, Chip, ChipGroup, EmptyState, IconTile } fr
 import { queryKeys, useApiClient } from "../../lib/use-api";
 import { useI18n, useTheme } from "../../theme/preferences-provider";
 
-export default function AssessmentsScreen() {
+export default function CompanyAssessmentsScreen() {
   return (
-    <Screen tab>
+    <Screen showBack>
       <SignedInGate>
         <AssessmentsContent />
       </SignedInGate>
@@ -26,23 +25,15 @@ export default function AssessmentsScreen() {
   );
 }
 
-/**
- * The Company tab: which company and your role, invitations for you, Leave company, and the
- * company's assessments read-only (companies create and edit them on the website).
- */
+/** The company's assessments, read-only: companies create and edit them on the website. */
 function AssessmentsContent() {
   const { t } = useI18n();
   const client = useApiClient();
+  const { companyId } = useLocalSearchParams<{ companyId: string }>();
   const [status, setStatus] = useState<AssessmentStatus | "">("");
-  const me = useQuery({ queryKey: queryKeys.myCompanies, queryFn: client.listMyCompanies, retry: false });
-  const [chosen, setChosen] = useState<string | null>(null);
-  const companies = me.data ?? [];
-  const current = companies.find((c) => c.companyId === chosen) ?? companies[0] ?? null;
-  const companyId = current?.companyId ?? null;
   const list = useQuery({
-    queryKey: [...queryKeys.assessments(companyId ?? ""), status],
-    queryFn: () => client.listAssessments(companyId as string, { pageSize: 50, status: status || undefined }),
-    enabled: companyId !== null,
+    queryKey: [...queryKeys.assessments(companyId), status],
+    queryFn: () => client.listAssessments(companyId, { pageSize: 50, status: status || undefined }),
     retry: false,
   });
 
@@ -52,36 +43,20 @@ function AssessmentsContent() {
         {t("assessments.title")}
       </AppText>
       <Alert tone="info" message={t("assessments.mobile.readOnlyNotice")} />
+      <ChipGroup
+        label={t("assessments.list.filterStatus")}
+        value={status}
+        onChange={setStatus}
+        options={[{ value: "" as const, label: t("assessments.list.filterAll") }, ...ASSESSMENT_STATUSES.map((s) => ({ value: s, label: t(`assessments.status.${s}`) }))]}
+      />
     </View>
   );
-  const filter = (
-    <ChipGroup
-      label={t("assessments.list.filterStatus")}
-      value={status}
-      onChange={setStatus}
-      options={[{ value: "" as const, label: t("assessments.list.filterAll") }, ...ASSESSMENT_STATUSES.map((s) => ({ value: s, label: t(`assessments.status.${s}`) }))]}
-    />
-  );
 
-  if (!me.isSuccess) return <QueryState query={me} skeleton={[96, 96]} header={header} />;
-  if (!current) {
-    return (
-      <View style={styles.gap}>
-        {header}
-        <MyInvitationsCard />
-        <EmptyState icon="clipboard" title={t("assessments.noCompany")} />
-      </View>
-    );
-  }
+  if (!list.isSuccess) return <QueryState query={list} skeleton={[120, 120]} header={header} />;
   return (
     <View style={styles.gap}>
       {header}
-      <MyInvitationsCard />
-      <CompanyCard companies={companies} current={current} onChoose={setChosen} />
-      {filter}
-      {!list.isSuccess ? (
-        <QueryState query={list} skeleton={[120, 120]} />
-      ) : list.data.items.length === 0 ? (
+      {list.data.items.length === 0 ? (
         <Card>
           <EmptyState icon="clipboard" title={t("assessments.list.empty")} />
         </Card>

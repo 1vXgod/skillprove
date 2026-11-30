@@ -1,6 +1,6 @@
 # Companies (Milestone 8, done 2026-11-29)
 
-Companies create assessments today and will post jobs (Milestone 9). This page covers creating a company, its team, invitations and verification. The web dashboard has the screens (Company settings, `/company/new` and the invite link `/invite/<token>`). The mobile app's Company tab shows the company, your role and its verification status, "Invitations for you" (also under Settings) and Leave company; the team, invitations and verification are managed on the web.
+Companies create assessments today and will post jobs (Milestone 9). This page covers creating a company, its team, invitations and verification. The web dashboard has the screens (Company settings, `/company/new` and the invite link `/invite/<token>`). The mobile app's Company tab is a read-only hub: the company with your role, its verification status (with the team's note after a rejection) and follower count, "Invitations for you" (also under Settings) and Leave company, then Assessments, Team and, for owners and admins, pending Invitations as their own screens. The team, invitations and verification are managed on the web.
 
 ## Creating a company
 
