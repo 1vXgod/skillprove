@@ -1,0 +1,24 @@
+import type { NotificationTarget } from "@skillprove/shared";
+import type { Href } from "expo-router";
+
+/**
+ * The app's screen for a notification's target, or null when there is none. The screen checks
+ * access again.
+ */
+export function mobileDestination(target: NotificationTarget | null): Href | null {
+  if (!target) return null;
+  switch (target.kind) {
+    case "myInvitations":
+      // Settings lists pending invitations for everyone; the Company tab is only there for members.
+      return "/settings";
+    case "companyVerification":
+      // The Company tab shows the verification status. It opens on the first company, which is the
+      // right one for most people; the tab's switcher covers the rest.
+      return "/company";
+    case "applicant":
+      // The applicants screen comes with the website's in M10 slice 7; until then, the job.
+      return { pathname: "/company/job", params: { companyId: target.companyId, jobId: target.jobPostId } };
+    case "myApplication":
+      return { pathname: "/jobs/detail", params: { jobId: target.jobPostId } };
+  }
+}

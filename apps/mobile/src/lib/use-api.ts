@@ -36,6 +36,10 @@ export const queryKeys = {
   jobFeed: (locale: string) => ["job-feed", locale] as const,
   savedJobs: (locale: string) => ["saved-jobs", locale] as const,
   jobDetail: (id: string, locale: string) => ["job-detail", id, locale] as const,
+  /** Prefix of both below, to refresh them together. */
+  notifications: ["notifications"] as const,
+  notificationList: ["notifications", "list"] as const,
+  notificationCount: ["notifications", "count"] as const,
 };
 
 export function fieldMessage(t: Translate, code: string | undefined): string | undefined {

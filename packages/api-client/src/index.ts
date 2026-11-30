@@ -17,6 +17,11 @@ import {
   applyPreviewSchema,
   myApplicationListSchema,
   myApplicationSchema,
+  notificationListSchema,
+  notificationSchema,
+  notificationsMarkedSchema,
+  type Notification,
+  type NotificationList,
   applicantDetailSchema,
   applicantListSchema,
   type ApplicantDetail,
@@ -308,6 +313,12 @@ export interface ApiClient {
   /** Notifies the candidate. APPLICATION_FINAL once declined or withdrawn. */
   setApplicantStatus(companyId: string, applicationId: string, status: "shortlist" | "decline"): Promise<ApplicantDetail>;
 
+  // Notifications (Milestone 10): the signed-in user's own, newest first, each with its message and
+  // where it leads. `unreadCount` covers all of them. Marking one read twice keeps the first time.
+  listNotifications(options?: { cursor?: string; limit?: number }): Promise<NotificationList>;
+  markNotificationRead(notificationId: string): Promise<Notification>;
+  markAllNotificationsRead(): Promise<void>;
+
   /** Platform administrators only. The note is shown to the company's owners. */
   reviewVerification(companyId: string, input: { decision: "VERIFIED" | "REJECTED"; note?: string | null }): Promise<{ id: string; status: "APPROVED" | "REJECTED"; reviewedAt: string | null }>;
 }
@@ -518,6 +529,11 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
     applyToJob: (jobId, previewId) => send("POST", `/jobs/${segment(jobId)}/apply`, myApplicationSchema, { confirm: true, previewId }),
     listMyApplications: async () => (await get("/me/applications", myApplicationListSchema, true)).items,
     withdrawApplication: (applicationId) => send("POST", `/me/applications/${segment(applicationId)}/withdraw`, myApplicationSchema, undefined),
+    listNotifications: (options = {}) => get("/me/notifications", notificationListSchema, true, { cursor: options.cursor, limit: options.limit }),
+    markNotificationRead: (notificationId) => send("POST", `/me/notifications/${segment(notificationId)}/read`, notificationSchema, undefined),
+    markAllNotificationsRead: async () => {
+      await send("POST", "/me/notifications/read-all", notificationsMarkedSchema, undefined);
+    },
     listApplicants: async (id, jobId) => (await get(`${company(id)}/jobs/${segment(jobId)}/applications`, applicantListSchema, true)).items,
     getApplicant: (id, applicationId) => get(`${company(id)}/applications/${segment(applicationId)}`, applicantDetailSchema, true),
     setApplicantStatus: (id, applicationId, status) => send("POST", `${company(id)}/applications/${segment(applicationId)}/${status}`, applicantDetailSchema, undefined),

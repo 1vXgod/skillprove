@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { AccountSettings } from "../../../components/account/account-settings";
 import { SkillPassportView } from "../../../components/passport/skill-passport";
 import { HomeDashboard } from "../../../components/home/home-dashboard";
+import { NotificationBell } from "../../../components/notifications/notification-bell";
+import { NotificationList } from "../../../components/notifications/notification-list";
 import { PrivacySettings } from "../../../components/privacy/privacy-settings";
 import { ProfileOverview } from "../../../components/profile/profile-overview";
 import { ProfileTabs } from "../../../components/profile/profile-tabs";
@@ -32,6 +34,7 @@ export default async function CandidateScreensPage({ searchParams }: { searchPar
     <PlaceholderTokenProvider>
       <AppShell
         showDesignSystem
+        notifications={<NotificationBell />}
         account={
           <Link href="/sign-in" className={buttonClasses({ variant: "outline", size: "sm" })}>
             {t("auth.signIn")}
@@ -48,6 +51,11 @@ export default async function CandidateScreensPage({ searchParams }: { searchPar
             <>
               <PageHeader title={t("take.title")} description={t("take.description")} />
               <TakeableList />
+            </>
+          ) : screen === "notifications" ? (
+            <>
+              <PageHeader title={t("notificationCenter.title")} description={t("notificationCenter.description")} />
+              <NotificationList />
             </>
           ) : screen === "home" ? (
             <HomeDashboard />

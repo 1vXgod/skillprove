@@ -71,6 +71,22 @@ All signed in; there are no public job pages. Candidates only ever see **open** 
   - Saves send `expectedUpdatedAt`; a conflict shows a message instead of overwriting.
 - Browser tests: `apps/web/e2e/jobs.spec.ts`, with the API mocked.
 
+## In-app notifications
+
+Milestone 10, slice 5. Every notification type, not only applications: company invitations, verification decisions, new applications (to owners, admins and recruiters), and shortlisted or declined (to the candidate). They are written in the same transaction as what they report, with a translation key and IDs only.
+
+| Method and path | What |
+|---|---|
+| `GET /me/notifications` (`?cursor=`, `?limit=` 1–50, default 20) | The user's own, newest first. Each has `message` (the key under `notifications.*`), `target` (where it leads), `readAt` and `createdAt`, plus `unreadCount` for all of them. The stored payload is never sent. A cursor that is not the user's gives an empty page |
+| `POST /me/notifications/:id/read` | Marks one read; repeating keeps the first time. Anyone else's is `NOT_FOUND` |
+| `POST /me/notifications/read-all` | Marks all the user's unread ones read |
+
+- `presentNotification` in `packages/shared` turns a stored row into the message and target. An unknown template, or a payload without the expected IDs, gives `null`, and the apps show a generic line with no link rather than a raw key.
+- **Web:** a bell in the header with the unread count (rechecked every minute and on focus), and `/notifications`. Opening one marks it read and goes to its page, switching to its company first. New applications open the job until the applicants table (slice 7); a candidate's own application has no web page, so it says to use the app.
+- **Mobile:** a bell next to Profile on every tab screen, and a Notifications screen. Invitations open Settings, verification the Company tab (on the first company), new applications the company's job, and the candidate's own applications the job detail.
+- Push notifications are Milestone 11.
+- Database and route tests ran against a local database. The web page has browser tests. Checked by hand on an iPhone (iOS, Expo Go) and the web on 2026-12-01; Android not verified.
+
 ## Mobile (candidates)
 
 The **Jobs** tab, after Home. Screens in `apps/mobile/src/app/(tabs)/jobs.tsx` and `apps/mobile/src/app/jobs/detail.tsx`.
