@@ -14,6 +14,11 @@ import {
   jobPostListSchema,
   jobPostSchema,
   savedJobListSchema,
+  applyPreviewSchema,
+  myApplicationListSchema,
+  myApplicationSchema,
+  type ApplyPreview,
+  type MyApplication,
   myCompanyListSchema,
   myInvitationListSchema,
   verificationRequestAdminListSchema,
@@ -284,6 +289,14 @@ export interface ApiClient {
   followCompany(companyId: string): Promise<void>;
   unfollowCompany(companyId: string): Promise<void>;
 
+  // Applications (Milestone 10). The preview lists exactly what the company will see and its fit;
+  // applying confirms that preview (PREVIEW_CHANGED if it changed since, ALREADY_APPLIED, JOB_NOT_OPEN).
+  getApplyPreview(jobId: string): Promise<ApplyPreview>;
+  applyToJob(jobId: string, previewId: string): Promise<MyApplication>;
+  listMyApplications(): Promise<MyApplication[]>;
+  /** Final: APPLICATION_FINAL if already declined or withdrawn. */
+  withdrawApplication(applicationId: string): Promise<MyApplication>;
+
   /** Platform administrators only. The note is shown to the company's owners. */
   reviewVerification(companyId: string, input: { decision: "VERIFIED" | "REJECTED"; note?: string | null }): Promise<{ id: string; status: "APPROVED" | "REJECTED"; reviewedAt: string | null }>;
 }
@@ -490,6 +503,10 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
       await request("DELETE", `/jobs/${segment(jobId)}/save`, z.object({ saved: z.literal(false) }), { authenticated: true });
     },
     listSavedJobs: async () => (await get("/me/saved-jobs", savedJobListSchema, true)).items,
+    getApplyPreview: (jobId) => get(`/jobs/${segment(jobId)}/apply`, applyPreviewSchema, true),
+    applyToJob: (jobId, previewId) => send("POST", `/jobs/${segment(jobId)}/apply`, myApplicationSchema, { confirm: true, previewId }),
+    listMyApplications: async () => (await get("/me/applications", myApplicationListSchema, true)).items,
+    withdrawApplication: (applicationId) => send("POST", `/me/applications/${segment(applicationId)}/withdraw`, myApplicationSchema, undefined),
     followCompany: async (id) => {
       await send("POST", `${company(id)}/follow`, z.object({ following: z.literal(true) }), undefined);
     },
@@ -522,7 +539,11 @@ export type ErrorMessageKey =
   | "errors.companyUnverified"
   | "errors.jobRequiredSkill"
   | "errors.jobLocationRequired"
-  | "errors.jobClosed";
+  | "errors.jobClosed"
+  | "errors.jobNotOpen"
+  | "errors.alreadyApplied"
+  | "errors.applicationFinal"
+  | "errors.previewChanged";
 
 /** The translation key for a field's validation code, or undefined for anything unrecognised. */
 export function validationMessageKey(code: string | undefined): ValidationMessageKey | undefined {
@@ -548,6 +569,10 @@ export function errorMessageKey(error: unknown): ErrorMessageKey {
   if (error.code === "JOB_REQUIRED_SKILL") return "errors.jobRequiredSkill";
   if (error.code === "JOB_LOCATION_REQUIRED") return "errors.jobLocationRequired";
   if (error.code === "JOB_CLOSED") return "errors.jobClosed";
+  if (error.code === "JOB_NOT_OPEN") return "errors.jobNotOpen";
+  if (error.code === "ALREADY_APPLIED") return "errors.alreadyApplied";
+  if (error.code === "APPLICATION_FINAL") return "errors.applicationFinal";
+  if (error.code === "PREVIEW_CHANGED") return "errors.previewChanged";
   if (error.code === "SERVICE_UNAVAILABLE") return "errors.aiUnavailable";
   if (error.code === "PROFILE_REQUIRED") return "errors.profileRequired";
   if (error.code === "ATTEMPTS_EXHAUSTED") return "errors.attemptsExhausted";

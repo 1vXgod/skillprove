@@ -117,6 +117,29 @@ function fromJobDataError(error: unknown): ApiError | null {
   }
 }
 
+/** Expected job application failures, recognised by shape for the same reason. */
+function fromJobApplicationError(error: unknown): ApiError | null {
+  if (!(error instanceof Error) || error.name !== "JobApplicationError" || !("reason" in error)) return null;
+  switch (error.reason) {
+    case "not_found":
+      return notFound();
+    case "forbidden":
+      return new ApiError("FORBIDDEN", "You cannot make this change.", 403);
+    case "job_closed":
+      return new ApiError("JOB_NOT_OPEN", "This job is no longer open.", 409);
+    case "duplicate":
+      return new ApiError("ALREADY_APPLIED", "You have already applied to this job.", 409);
+    case "final":
+      return new ApiError("APPLICATION_FINAL", "This application was declined or withdrawn.", 409);
+    case "transition":
+      return new ApiError("CONFLICT", "This application cannot do that in its current state.", 409);
+    case "candidate":
+      return new ApiError("FORBIDDEN", "This account cannot apply.", 403);
+    default:
+      return null;
+  }
+}
+
 /** Expected failures while taking an assessment, recognised by shape for the same reason. */
 function fromAttemptDataError(error: unknown): ApiError | null {
   if (!(error instanceof Error) || error.name !== "AttemptDataError" || !("reason" in error)) return null;
@@ -209,7 +232,7 @@ export function withErrorHandling<Args extends unknown[]>(
     try {
       return await handler(...args);
     } catch (error) {
-      const expected = error instanceof ApiError ? error : (fromCandidateDataError(error) ?? fromAssessmentDataError(error) ?? fromAttemptDataError(error) ?? fromCompanyDataError(error) ?? fromJobDataError(error));
+      const expected = error instanceof ApiError ? error : (fromCandidateDataError(error) ?? fromAssessmentDataError(error) ?? fromAttemptDataError(error) ?? fromCompanyDataError(error) ?? fromJobDataError(error) ?? fromJobApplicationError(error));
       if (expected) return fail(expected.code, expected.message, expected.status, expected.fields);
       console.error("Unhandled API error", JSON.stringify(describeError(error)));
       return fail("INTERNAL_ERROR", "Something went wrong.", 500);

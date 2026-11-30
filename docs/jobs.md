@@ -40,6 +40,10 @@ All signed in; there are no public job pages. Candidates only ever see **open** 
 | `GET /me/saved-jobs` | Saved jobs that are still open, newest saved first, each with its fit |
 | `POST` / `DELETE /companies/:id/follow` | Follow or unfollow any company (no membership needed) |
 | `GET /companies/:id/followers` | Members only: `{ count }`. No endpoint returns who follows |
+| `GET /jobs/:jobId/apply` | Milestone 10. Before applying: exactly what the company will see (`shown`: the profile as verified companies see it under the candidate's settings, also when it is otherwise private) and the fit it will get (from that view only), with a `previewId`. 404 unless open; `PROFILE_REQUIRED` without a profile |
+| `POST /jobs/:jobId/apply` | `{ confirm: true, previewId }`. Stores the fit snapshot and the consent record (when, and exactly what the preview showed; shared with this company for this application only). `PREVIEW_CHANGED` if what the company would see changed since the preview, `ALREADY_APPLIED` (also after withdrawing), `JOB_NOT_OPEN` |
+| `GET /me/applications` | The user's applications, newest first, with status, the fit the company got and its date |
+| `POST /me/applications/:id/withdraw` | Final; `APPLICATION_FINAL` if already declined or withdrawn |
 
 ### How fit is computed here
 

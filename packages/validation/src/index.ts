@@ -50,3 +50,4 @@ export * from "./assessment";
 export * from "./attempt";
 export * from "./company";
 export * from "./job";
+export * from "./application";
