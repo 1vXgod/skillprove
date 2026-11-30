@@ -280,7 +280,7 @@ M1–M7 stay as they are. M8 onward was reordered on 2026-11-28 for job posts wi
 | — | **Before M9:** expand the skill catalogue (35 skills: more technology, design, marketing, languages and soft skills in `skill-taxonomy-data.ts`), so jobs can state their requirements | Jobs and fit | ✅ 119 skills in 16 categories (2026-11-29); search ignores Albanian marks |
 | 8 | Company onboarding: create a company, profile, owner membership, team invitations. Unverified companies can draft jobs; publishing needs verification | Loop step 1 for real companies; jobs | ✅ Done (PRs #49–#58): companies, team roles with a last-owner rule, invite links, Leave company, verification requests with a manual checklist, web screens, mobile read view. See [companies.md](companies.md) |
 | 9 | **Jobs and fit:** job posts (web editor), the candidate jobs feed and job detail (mobile first), fit `fit-v1` shown to the candidate (live), **company follow** (candidates follow companies; the feed shows their new jobs and assessments; companies see a follower count only) | Mobile-first jobs | ✅ Done (PRs #60–#67): job posts with publish and close, `fit-v1`, the candidate feed and job detail on mobile, save, follow, demo jobs. Following does not change the feed yet. See [jobs.md](jobs.md) and the [summary](#milestone-9-summary) |
-| 10 | **Applications:** one-tap apply with a dated fit snapshot, the candidate's applications, the company applicants table through `getCandidateView`, status changes, in-app notifications | Loop step 6 for applicants | Not started |
+| 10 | **Applications:** one-tap apply with a dated fit snapshot, the candidate's applications, the company applicants table through `getCandidateView`, status changes, in-app notifications | Loop step 6 for applicants | Planned: [plan](#milestone-10-plan-decided-2026-11-30) |
 | 11 | **Mobile-first platform:** Expo push (opt-in, at most one a day, new jobs only at fit ≥ 70), device registration, a sending job (the queue part of M16 moves here), the "what to do next" Home, the new tabs (Home, Jobs, Skills, Profile), company authoring read-only on mobile, a shareable Skill Passport link and QR (verified skills only, revocable) | Vision §7 push | Not started |
 | 12 | **Discovery and invitations:** discoverable candidates ranked by fit per job, **saved candidates** (private to the company; the candidate is not notified), assessment invitations (accept/decline, deadlines, optional passing score), company results for invited candidates | Loop step 2; Vision §5 | Not started |
 | 13 | AI-assisted evaluation with human review, for short-answer, scenario and practical questions (makes them takeable) | Vision §6 AI evaluation | Not started |
@@ -401,6 +401,49 @@ Done on 2026-11-30, in PRs #60 (skill catalogue) to #67, plus this slice. Detail
 Also in M9: Albanian dates no longer depend on the browser's or phone's locale data (PR #65; Chrome printed "M11").
 
 **Not done in M9:** following does not change the feed (not scheduled yet; it would fit the Milestone 11 Home); applying is Milestone 10; feed search and filters are Milestone 12. A **privacy impact note** for fit is still required before launch (Milestone 16).
+
+### After Milestone 9 (2026-11-30)
+
+Mobile work between M9 and M10, each checked by hand on an iPhone (iOS 27, Expo Go); Android not verified.
+
+| PR | What |
+|---|---|
+| #69 | **Liquid Glass tab bar** on iOS 26 and later (iOS's own tab bar, SF Symbols, system font; Android and older iOS keep the app's tab bar), at most **five tabs** (Home, Jobs, Tests, Passport, Company for members) decided once from `/me`, **Profile** moved to a pushed screen opened from a glass **Profile button** in every tab's header, the `LiquidGlass` wrapper with solid fallbacks for "Reduce Transparency" and "Increase Contrast", and the app theme passed to iOS (`Appearance.setColorScheme`) |
+| #70 | **Static tab bar:** shrink on scroll could not be made to work in Expo Go, so the bar stays full size; a known limitation in [design-system.md](design-system.md#known-limitation-the-tab-bar-does-not-shrink-on-scroll) |
+| #71 | **Company tab as a read-only hub:** company, role, verification (with the team's note), follower count, Leave company, then Assessments, Team and (owners and admins) pending Invitations as their own screens |
+| open | **Company tab Jobs** (`company-tab-jobs`): the company's jobs with a status filter and a read-only job detail |
+
+## Milestone 10 plan (decided 2026-11-30)
+
+Applications, following [the 2026-11-28 plan](#plan-jobs-fit-score-and-a-mobile-first-app-decided-2026-11-28). Nothing here is built yet.
+
+### Already decided (2026-11-28)
+
+- One application per job and candidate. Statuses: submitted, viewed, shortlisted, declined, withdrawn.
+- The company sees a **fit snapshot with its date and version**, taken when the candidate applies; the candidate keeps seeing a live fit.
+- The company-side fit uses **only what `getCandidateView` shows**, so it can never reveal hidden skills or location. Fit is advisory: no automatic rejection, no hiding below a cutoff, and the company screen says so.
+- One-tap apply shows the candidate what the company will see under their privacy settings.
+- Notifications are in-app, with IDs only in their payloads (`APPLICATION_UPDATE`). Push comes in Milestone 11.
+
+### Decided 2026-11-30
+
+1. **What applying shares:** applying is consent to show **that company, for that application only**, the profile as `getCandidateView` shows it to verified companies, even if the profile is otherwise private. Before confirming, the preview lists **exactly** what the company will see, and the candidate must confirm. A **consent record** (the date and what was shown) is stored with the application.
+2. **Which fit is snapshotted:** the fit computed from the company's view, shown to the candidate in the preview before applying.
+3. **Who changes statuses:** owners, admins and recruiters (the `recruit` role set). "Viewed" is set automatically the first time a member opens the application. Declined and withdrawn are final.
+4. **Applying again:** not after withdrawing or being declined: one application per job and candidate.
+5. **Closed and paused jobs:** no new applications; existing ones stay readable for the company and the candidate.
+6. **Who gets notified:** the candidate on shortlisted and declined (not on viewed); company members with the `recruit` roles on each new application.
+
+### Slices
+
+1. **Schema and repository:** `JobApplication` (job, candidate, status, fit snapshot with version, breakdown and date, and the consent record: when and exactly what was shown). Database rules: one per job and candidate, only open jobs of verified companies at insert, allowed status transitions, the snapshot never changes. `APPLICATION_UPDATE` notifications. Database tests.
+2. **Company-view fit:** a pure function in `packages/shared` that builds fit inputs from what `getCandidateView` returns, with tests that hidden skills and location never change the result.
+3. **Candidate API:** preview (what the company will see and the fit it gets), apply, withdraw, my applications.
+4. **Company API:** applicants per job through `getCandidateView` with the snapshot, one application, status changes (role-checked, audited), "viewed" set on first open.
+5. **In-app notifications:** list and mark read, on web and mobile (today there is no notification screen).
+6. **Mobile:** apply from job detail with the preview, "Applied" in the Jobs tab with statuses, withdraw.
+7. **Web:** applicants table per job (status filter, snapshot date and fit, the advisory note), application detail with the snapshot breakdown, status actions.
+8. **Docs, demo applications and an M10 summary.**
 
 ## Milestone 7 plan
 
