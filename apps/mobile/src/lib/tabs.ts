@@ -5,7 +5,7 @@ import type { SFSymbolIcon } from "expo-router/native-tabs";
 type SFSymbolName = Extract<SFSymbolIcon["sf"], string>;
 
 /** Route names inside app/(tabs), in tab bar order. */
-export type TabName = "index" | "jobs" | "take" | "skill-passport" | "assessments";
+export type TabName = "index" | "jobs" | "take" | "skill-passport" | "company";
 
 export interface TabSpec {
   name: TabName;
@@ -32,6 +32,6 @@ export function tabsFor({ isCompanyMember }: { isCompanyMember: boolean }): TabS
     { name: "jobs", label: "nav.jobs", icon: "briefcase", sf: { default: "briefcase", selected: "briefcase.fill" }, visible: true },
     { name: "take", label: "nav.assessmentsTab", icon: "edit-3", sf: { default: "square.and.pencil", selected: "square.and.pencil" }, visible: true },
     { name: "skill-passport", label: "nav.passportShort", icon: "award", sf: { default: "rosette", selected: "rosette" }, visible: true },
-    { name: "assessments", label: "nav.company", icon: "users", sf: { default: "person.2", selected: "person.2.fill" }, visible: isCompanyMember },
+    { name: "company", label: "nav.company", icon: "users", sf: { default: "person.2", selected: "person.2.fill" }, visible: isCompanyMember },
   ];
 }

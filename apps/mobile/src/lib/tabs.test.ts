@@ -10,8 +10,8 @@ describe("tabsFor", () => {
   });
 
   it("adds the Company tab last, only for company members", () => {
-    expect(tabsFor({ isCompanyMember: false }).find((t) => t.name === "assessments")?.visible).toBe(false);
-    expect(visible(true)).toEqual(["index", "jobs", "take", "skill-passport", "assessments"]);
+    expect(tabsFor({ isCompanyMember: false }).find((t) => t.name === "company")?.visible).toBe(false);
+    expect(visible(true)).toEqual(["index", "jobs", "take", "skill-passport", "company"]);
   });
 
   it("never has more than five tabs, so iOS never adds its automatic More tab", () => {

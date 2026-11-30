@@ -272,6 +272,9 @@ importers:
       '@skillprove/assessment-engine':
         specifier: workspace:*
         version: link:../../packages/assessment-engine
+      '@skillprove/permissions':
+        specifier: workspace:*
+        version: link:../../packages/permissions
       '@skillprove/shared':
         specifier: workspace:*
         version: link:../../packages/shared

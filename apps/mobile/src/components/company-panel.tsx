@@ -2,7 +2,7 @@ import { spacing } from "@skillprove/shared/design";
 import { formatDate } from "@skillprove/shared/i18n";
 import type { MyCompany } from "@skillprove/validation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { errorMessage, queryKeys, useApiClient } from "../lib/use-api";
 import { useI18n } from "../theme/preferences-provider";
@@ -18,10 +18,11 @@ function useRefreshMemberships() {
 
 /**
  * The company the user is working in: initials (no logos yet), name, their role and the
- * verification status, a chooser when there are several, and Leave company. Read-only otherwise:
+ * verification status, anything passed as children (the follower count), a chooser when there are
+ * several, and Leave company. Read-only otherwise:
  * the team is managed on the website. The API checks membership and role on every request.
  */
-export function CompanyCard({ companies, current, onChoose }: { companies: MyCompany[]; current: MyCompany; onChoose: (companyId: string) => void }) {
+export function CompanyCard({ companies, current, onChoose, children }: { companies: MyCompany[]; current: MyCompany; onChoose: (companyId: string) => void; children?: ReactNode }) {
   const { t } = useI18n();
   const client = useApiClient();
   const refresh = useRefreshMemberships();
@@ -50,6 +51,7 @@ export function CompanyCard({ companies, current, onChoose }: { companies: MyCom
           </View>
         </View>
       </View>
+      {children}
       {companies.length > 1 && (
         <Select label={t("companies.switchCompany")} value={current.companyId} onChange={onChoose} options={companies.map((c) => ({ value: c.companyId, label: c.name }))} />
       )}

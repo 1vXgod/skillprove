@@ -239,9 +239,10 @@ These are rules, not features. Current gaps against them: principle 3 (the candi
 | Privacy settings and profile preview | ✅ | ✅ |
 | Account page | ✅ email, status, memberships | Settings only (language, appearance) |
 | Company: create a company, profile, members, invitations, verification | ✅ | ❌ by design (web only) |
-| Company: name, your role, verification status, Leave company | ✅ | ✅ Company tab |
+| Company: name, your role, verification status, Leave company | ✅ | ✅ Company tab (with the verification note and follower count) |
+| Company: team and pending invitations (invitations for owners and admins) | ✅ manage | ✅ read-only, Company tab |
 | Invitations for you (accept without the link) | ✅ | ✅ Company tab and Settings |
-| Company: list and read assessments | ✅ | ✅ read-only |
+| Company: list and read assessments | ✅ | ✅ read-only, Company tab → Assessments |
 | Company: create, edit, AI-generate, publish assessments | ✅ | ❌ by design (web only) |
 | Company: write, publish and close job posts | ✅ | ❌ by design (web only) |
 | Jobs feed ranked by fit, job detail, save, follow | ❌ (mobile first) | ✅ Jobs tab |
