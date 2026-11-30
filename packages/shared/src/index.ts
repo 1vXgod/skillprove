@@ -43,6 +43,14 @@ export const API_ERROR_CODES = [
   "JOB_LOCATION_REQUIRED",
   /** The job is closed, which is final: it cannot change or reopen. */
   "JOB_CLOSED",
+  /** Candidates: the job is no longer open (closed or paused), so it takes no applications. */
+  "JOB_NOT_OPEN",
+  /** The candidate already applied to this job (one application per job, also after withdrawing). */
+  "ALREADY_APPLIED",
+  /** The application was declined or withdrawn, which is final. */
+  "APPLICATION_FINAL",
+  /** What the company would see changed since the preview. Clients show the new preview to confirm again. */
+  "PREVIEW_CHANGED",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];

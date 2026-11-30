@@ -12,6 +12,10 @@ export const JOB_LIMITS = {
 export const JOB_POST_STATUSES = ["DRAFT", "OPEN", "PAUSED", "CLOSED"] as const;
 export type JobPostStatus = (typeof JOB_POST_STATUSES)[number];
 
+/** Milestone 10. DECLINED and WITHDRAWN are final. */
+export const JOB_APPLICATION_STATUSES = ["SUBMITTED", "VIEWED", "SHORTLISTED", "DECLINED", "WITHDRAWN"] as const;
+export type JobApplicationStatus = (typeof JOB_APPLICATION_STATUSES)[number];
+
 /** Badge tone per status, the same on web and mobile. */
 export const JOB_STATUS_TONE = { DRAFT: "warning", OPEN: "success", PAUSED: "info", CLOSED: "neutral" } as const satisfies Record<JobPostStatus, string>;
 

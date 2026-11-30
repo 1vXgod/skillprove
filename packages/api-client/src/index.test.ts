@@ -452,4 +452,34 @@ describe("job post methods", () => {
       "errors.jobClosed",
     ]);
   });
+
+  it("applies with an explicit confirmation of the preview, and names each application error", async () => {
+    const application = {
+      id: "33333333-3333-4333-8333-333333333333",
+      status: "SUBMITTED",
+      job: { id: "44444444-4444-4444-8444-444444444444", title: "Backend developer", status: "OPEN", company: { id: "55555555-5555-4555-8555-555555555555", name: "Teknika", slug: "teknika" } },
+      fit: 58,
+      fitVersion: "fit-v1",
+      consentedAt: "2026-11-30T10:00:00.000Z",
+      createdAt: "2026-11-30T10:00:00.000Z",
+      viewedAt: null,
+      shortlistedAt: null,
+      declinedAt: null,
+      withdrawnAt: null,
+    };
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ success: true, data: application }), { status: 201 }));
+    const client = createApiClient({ baseUrl: "http://api.test", fetch: fetch as unknown as typeof globalThis.fetch, getToken: async () => "t" });
+    const previewId = "a".repeat(64);
+    await expect(client.applyToJob("j/1", previewId)).resolves.toMatchObject({ status: "SUBMITTED", fit: 58 });
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect([url, init.method, JSON.parse(String(init.body))]).toEqual(["http://api.test/api/v1/jobs/j%2F1/apply", "POST", { confirm: true, previewId }]);
+
+    const key = (code: "JOB_NOT_OPEN" | "ALREADY_APPLIED" | "APPLICATION_FINAL" | "PREVIEW_CHANGED") => errorMessageKey(new ApiClientError(code, "x", 409));
+    expect([key("JOB_NOT_OPEN"), key("ALREADY_APPLIED"), key("APPLICATION_FINAL"), key("PREVIEW_CHANGED")]).toEqual([
+      "errors.jobNotOpen",
+      "errors.alreadyApplied",
+      "errors.applicationFinal",
+      "errors.previewChanged",
+    ]);
+  });
 });

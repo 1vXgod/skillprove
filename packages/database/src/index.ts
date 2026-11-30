@@ -139,6 +139,7 @@ export {
   listJobFeed,
   loadFitCandidate,
   takeableAssessmentsForSkills,
+  toFitJob,
   withFit,
   type FeedEntry,
   type TakeableLink,
