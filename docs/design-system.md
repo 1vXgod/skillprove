@@ -36,14 +36,40 @@ Web and mobile share one set of design tokens and one set of translations. Compo
 ## Showcase
 
 - **Web:** `/design-system`. On in development. In a production build it returns 404 unless the server runs with `SKILLPROVE_DESIGN_SYSTEM=enabled`, which only the browser tests set. It is also excluded from search engines.
-- **Mobile:** Preferences → Design system, in development builds only. A production build redirects it home.
+- **Mobile:** the header's Profile button → Settings (gear) → Design system, in development builds only. A production build redirects it home.
 
 ## Components
 
 | Web | Mobile |
 |---|---|
-| Button, IconButton, Input, PasswordInput, Textarea, Select, Checkbox, Radio, RadioGroup, Switch, Label, Separator, Card, Badge, Avatar, Tooltip, DropdownMenu, Dialog, AlertDialog, Tabs, Skeleton, Spinner, Progress, Alert, EmptyState, Breadcrumb, Pagination | Button, IconButton, Input, PasswordInput, Textarea, Select, Checkbox, RadioGroup, Switch, Card, Badge, Avatar, Modal, Tabs, Skeleton, Spinner, Progress, Alert, EmptyState, Separator, AppText |
+| Button, IconButton, Input, PasswordInput, Textarea, Select, Checkbox, Radio, RadioGroup, Switch, Label, Separator, Card, Badge, Avatar, Tooltip, DropdownMenu, Dialog, AlertDialog, Tabs, Skeleton, Spinner, Progress, Alert, EmptyState, Breadcrumb, Pagination | Button, IconButton, Input, PasswordInput, Textarea, Select, Checkbox, RadioGroup, Switch, Card, Badge, Avatar, Modal, Tabs, Skeleton, Spinner, Progress, Alert, EmptyState, Separator, AppText, LiquidGlass |
 
 Web dialogs use the native `<dialog>` element, which traps focus, makes the page inert and closes on Escape. Menus and tabs follow the WAI-ARIA keyboard patterns. Mobile controls keep a 44-point touch target and report their role and state to screen readers.
 
 Mobile has no tooltip, dropdown menu, breadcrumb or pagination, which have no good touch equivalent yet.
+
+## Liquid Glass (iOS)
+
+Since iOS 26, iOS draws its bars and controls in "Liquid Glass". The mobile app uses it only where iOS supports it; Android and older iPhones keep the solid look.
+
+| Where | iOS 26 and later | Android and older iOS |
+|---|---|---|
+| Tab bar | iOS's own tab bar (`expo-router/native-tabs`): glass, system font, SF Symbols | The app's tab bar (`expo-router/js-tabs`), same tabs |
+| Profile button in the header | `LiquidGlass`, interactive | Solid circle |
+| Content: cards, forms, lists | Solid, never glass | Solid |
+
+- **`LiquidGlass`** (`apps/mobile/src/components/ui/liquid-glass.tsx`) wraps `expo-glass-effect`, in the app's theme. It offers regular glass only: on the iPhone, clear glass mixed with the text behind it and tinted glass made text hard to read. Never fade it, or anything around it, with `opacity` below 1 (Apple's advice; at low opacity the glass stops rendering); animate `glassEffectStyle` instead. It is not `Card variant="glass"`, which is a translucent card drawn from tokens.
+- **When it is glass:** `glassMode` (`apps/mobile/src/lib/glass.ts`, unit-tested for every combination) gives glass only on iOS with Liquid Glass and its API (`isLiquidGlassAvailable`, `isGlassEffectAPIAvailable`), with "Reduce Transparency" and "Increase Contrast" both off. With "Reduce Transparency" it is the solid card surface; with "Increase Contrast", that surface with a `mutedForeground` border. Both settings are followed while the app runs. iOS makes its own tab bar solid with "Reduce Transparency".
+- **Theme:** the app's light, dark or system choice is passed to iOS with `Appearance.setColorScheme`, so the tab bar, glass, keyboard and alerts follow the app, not the phone. Android is left as it was.
+- **Tabs:** at most five (iOS turns a sixth into "More"): Home, Jobs, Tests, Passport, and Company for members. The list is decided once from `/me` at launch, because native tabs rebuild when a tab is shown or hidden; after that it changes only when the user joins or leaves a company. Profile is a pushed screen, opened from the header.
+- **Contrast:** glass has no fixed background, so `tokens.test.ts` cannot check text on it. The solid fallbacks use tested token pairs; text on glass is checked by eye on an iPhone.
+- Checked by hand on an iPhone (iOS 27, Expo Go). Android not verified.
+
+### Known limitation: the tab bar does not shrink on scroll
+
+Standard iOS apps can shrink the tab bar while scrolling down. SkillProve's stays full size (`minimizeBehavior="never"`): we could not make it shrink in Expo Go.
+
+- iOS shrinks the bar only when it knows which scroll view to watch. react-native-screens 4.30, the version in Expo SDK 58, tells it only through its experimental `ScrollViewMarker`, whose native part is included only in builds made with `RNS_GAMMA_ENABLED=1`. Expo Go does not include it: on the iPhone the marker showed "Unimplemented component".
+- Without the marker, iOS has to find the scroll view itself, and in our tests on an iPhone (Expo Go, 2026-11-30) the bar never shrank: not for a tab whose whole content was a bare `ScrollView`, not for the app's own screens (also with the scroll view placed first), and not for an exact copy of an earlier demo in which the bar had been seen to shrink, whether opened on top of the app's tabs or in their place, with or without the tab bar's tint colour. Why that early demo shrank is not known.
+- Tapping the tab you are on does not scroll back to the top either (checked the same day).
+- **What would fix it:** a development build (EAS, or Xcode on a Mac) made with `RNS_GAMMA_ENABLED=1`, with each tab's scroll view wrapped in `ScrollViewMarker`. One report in react-native-screens issue #4145 says the marker takes effect only from a tab's second appearance, so it would need testing. Not planned while the app is tested in Expo Go.
