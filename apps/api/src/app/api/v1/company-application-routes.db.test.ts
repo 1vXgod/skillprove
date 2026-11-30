@@ -1,6 +1,6 @@
 import { createSign, generateKeyPairSync, randomUUID } from "node:crypto";
 import { createPrismaClient, type PrismaClient } from "@skillprove/database";
-import { applicantDetailSchema, applicantListSchema, applyPreviewSchema, jobPostListSchema, myApplicationSchema } from "@skillprove/validation";
+import { applicantDetailSchema, applicantListSchema, applyPreviewSchema, jobPostListSchema, myApplicationListSchema, myApplicationSchema } from "@skillprove/validation";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { resetClerkForTests } from "../../../lib/auth/clerk";
 import { POST as declineRoute } from "./companies/[companyId]/applications/[applicationId]/decline/route";
@@ -10,6 +10,7 @@ import { GET as applicantsRoute } from "./companies/[companyId]/jobs/[jobId]/app
 import { GET as companyJobsRoute } from "./companies/[companyId]/jobs/route";
 import { GET as previewRoute, POST as applyRoute } from "./jobs/[jobId]/apply/route";
 import { POST as withdrawRoute } from "./me/applications/[applicationId]/withdraw/route";
+import { GET as myApplicationsRoute } from "./me/applications/route";
 
 /**
  * The company side of applications (M10 slice 4) with the real route handlers, guards, Clerk token
@@ -153,7 +154,7 @@ describe.skipIf(!isLocal)("company applications API routes", () => {
 
   it("shows what was shared on its date with the fit snapshot, marks it viewed once and does not tell the candidate", async () => {
     const team = await companyWithJob();
-    const { user, preview, applicationId } = await applicant(team.jobId, team.skillId);
+    const { user, token, preview, applicationId } = await applicant(team.jobId, team.skillId);
     const params = { companyId: team.companyId, applicationId };
 
     const first = applicantDetailSchema.parse((await call(applicationRoute, { token: team.recruiter.token, params })).body.data);
@@ -167,6 +168,11 @@ describe.skipIf(!isLocal)("company applications API routes", () => {
     expect(again.viewedAt).toBe(first.viewedAt);
     expect(await db().auditLog.count({ where: { action: "job_application.viewed", targetId: applicationId } })).toBe(1);
     expect(await db().notification.count({ where: { userId: user.id } })).toBe(0);
+
+    // The candidate's own list does not say it was opened either: SUBMITTED, with no opening time.
+    const mine = (await call(myApplicationsRoute, { token })).body.data as { items: Record<string, unknown>[] };
+    expect(myApplicationListSchema.parse(mine).items).toEqual([expect.objectContaining({ id: applicationId, status: "SUBMITTED" })]);
+    expect(mine.items[0]).not.toHaveProperty("viewedAt");
   });
 
   it("never shows more than the consent record, even when the candidate shows more today", async () => {

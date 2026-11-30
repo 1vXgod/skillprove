@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createJobApplication, getOpenJobPost, getProfilePreview, skillName, toFitJob, type FitSnapshot, type JobApplicationRecord, type PrismaClient } from "@skillprove/database";
-import { companyViewFit } from "@skillprove/shared";
+import { candidateApplicationStatus, companyViewFit } from "@skillprove/shared";
 import { applyPreviewSchema, candidateViewSchema, companyFitSchema, myApplicationSchema, type ApplyPreview, type CandidateView, type CompanyFit, type MyApplication } from "@skillprove/validation";
 import { ApiError, notFound } from "../http";
 
@@ -64,13 +64,12 @@ const iso = (date: Date | null) => date?.toISOString() ?? null;
 export function toMyApplication(record: JobApplicationRecord): MyApplication {
   return myApplicationSchema.parse({
     id: record.id,
-    status: record.status,
+    status: candidateApplicationStatus(record.status),
     job: { id: record.jobPostId, title: record.jobPost.title, status: record.jobPost.status, company: record.jobPost.company },
     fit: record.fit,
     fitVersion: record.fitVersion,
     consentedAt: record.consentedAt.toISOString(),
     createdAt: record.createdAt.toISOString(),
-    viewedAt: iso(record.viewedAt),
     shortlistedAt: iso(record.shortlistedAt),
     declinedAt: iso(record.declinedAt),
     withdrawnAt: iso(record.withdrawnAt),

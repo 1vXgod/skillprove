@@ -462,7 +462,6 @@ describe("job post methods", () => {
       fitVersion: "fit-v1",
       consentedAt: "2026-11-30T10:00:00.000Z",
       createdAt: "2026-11-30T10:00:00.000Z",
-      viewedAt: null,
       shortlistedAt: null,
       declinedAt: null,
       withdrawnAt: null,

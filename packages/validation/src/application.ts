@@ -1,4 +1,4 @@
-import { JOB_APPLICATION_STATUSES, JOB_POST_STATUSES } from "@skillprove/shared";
+import { CANDIDATE_APPLICATION_STATUSES, JOB_APPLICATION_STATUSES, JOB_POST_STATUSES } from "@skillprove/shared";
 import { z } from "zod";
 import { candidateViewSchema, msg } from "./candidate";
 import { FIT_EVIDENCE, jobFitSchema, jobPostSkillSchema } from "./job";
@@ -36,16 +36,18 @@ export const applyRequestSchema = z.object({
 });
 export type ApplyRequest = z.infer<typeof applyRequestSchema>;
 
-/** One of the candidate's own applications, with the fit snapshot the company got and its date. */
+/**
+ * One of the candidate's own applications, with the fit snapshot the company got and its date.
+ * Whether a company has opened it is not shown: VIEWED reads as SUBMITTED, with no opening time.
+ */
 export const myApplicationSchema = z.object({
   id: z.uuid(),
-  status: z.enum(JOB_APPLICATION_STATUSES),
+  status: z.enum(CANDIDATE_APPLICATION_STATUSES),
   job: z.object({ id: z.uuid(), title: z.string(), status: z.enum(JOB_POST_STATUSES), company: companyRefSchema }),
   fit: z.number().int().min(0).max(100),
   fitVersion: z.string(),
   consentedAt: timestamp,
   createdAt: timestamp,
-  viewedAt: timestamp.nullable(),
   shortlistedAt: timestamp.nullable(),
   declinedAt: timestamp.nullable(),
   withdrawnAt: timestamp.nullable(),
