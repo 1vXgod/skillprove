@@ -47,6 +47,7 @@ All signed in; there are no public job pages. Candidates only ever see **open** 
 - **Inputs, and only these:** the candidate's verified skill scores and self-reported skill levels, their city and country, and their preferred work modes and employment types (empty counts half). Name, photo, headline, biography, education, experience, profile languages, contact details and salary expectations are never read for fit (`loadFitCandidate`, with a test that changing them leaves the inputs unchanged).
 - **What would raise it:** each skill below full credit with the points it would add if verified at the job's minimum level, linked to an assessment the user can take now (published, public, fully objective, with attempts left or one in progress) when one exists.
 - **Ranking limit:** the feed ranks the 500 newest open jobs. That is plenty for the first market; search and filters come with Milestone 12.
+- **The fit a company gets** (Milestone 10, used for the snapshot stored when a candidate applies): `companyViewFit` in `packages/shared/src/company-fit.ts` builds the inputs only from the profile as the company sees it (`getCandidateView` or `getProfilePreview`). A hidden location counts as no location, and hidden verified skills leave only the self-reported levels, so it can never reveal what the candidate hid. Tested in `company-fit.test.ts` (including 300 seeded profiles that differ only in hidden data) and through the real view in `company-view-fit.db.test.ts`.
 
 ## Web editor (companies)
 

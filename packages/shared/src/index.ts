@@ -61,3 +61,4 @@ export * from "./company";
 export * from "./search-text";
 export * from "./job";
 export * from "./fit";
+export * from "./company-fit";
