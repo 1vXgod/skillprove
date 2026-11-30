@@ -1100,6 +1100,9 @@ export const en = {
     companyInvitation: "You have been invited to join a company team.",
     companyVerified: "Your company has been verified.",
     companyRejected: "Your company's verification was not approved. See the note in company settings.",
+    applicationReceived: "Someone applied to one of your company's jobs.",
+    applicationShortlisted: "You were shortlisted for a job you applied to.",
+    applicationDeclined: "A company declined your application.",
   },
   take: {
     title: "Take an assessment",
