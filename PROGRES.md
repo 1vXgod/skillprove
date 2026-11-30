@@ -2,7 +2,7 @@
 
 > Gjendja e plotë veçori për veçori, krahasuar me [vizionin](docs/VISION.md), dhe roadmap-i nga milestone 8 e tutje janë te [docs/STATUS.md](docs/STATUS.md). Ky skedar mban shënimet e punës dhe hapin tjetër.
 
-Gjendja sipas kodit, përditësuar më 2026-11-25 dhe më 2026-11-28 (Milestone 7 hapat 14 dhe 17–19, ridizajni hapat 1–5, medaljet). **CI #6** (bashkimi i PR #3) kaloi gjithçka: `@skillprove/database` 123/123 dhe `@skillprove/api` 105/105, **0 të anashkaluara**, si dhe `db:migrate:deploy`, build-i dhe testet në shfletues (`test:e2e`). Lokalisht, pa bazë testuese, 137 testet e bazës dhe të rrugëve ende anashkalohen; ato llogariten sepse i ekzekutoi CI.
+Gjendja sipas kodit, përditësuar më 2026-11-25, 2026-11-28 dhe 2026-11-30 (Milestone 7, ridizajni, medaljet, Milestone 9 dhe puna në mobile pas saj). **CI #6** (bashkimi i PR #3) kaloi gjithçka: `@skillprove/database` 123/123 dhe `@skillprove/api` 105/105, **0 të anashkaluara**, si dhe `db:migrate:deploy`, build-i dhe testet në shfletues (`test:e2e`). Lokalisht, pa bazë testuese, 137 testet e bazës dhe të rrugëve ende anashkalohen; ato llogariten sepse i ekzekutoi CI.
 
 ## Çfarë funksionon
 | Veçoria | Skedarët |
@@ -15,6 +15,9 @@ Gjendja sipas kodit, përditësuar më 2026-11-25 dhe më 2026-11-28 (Milestone 
 | Marrja e vlerësimeve, vlerësimi automatik dhe rezultati (mobile dhe web) | `apps/mobile/src/app/take/`, `apps/web/src/components/take/`, `apps/api/src/app/api/v1/me/assessments/`, `.../me/attempts/`, `packages/assessment-engine` |
 | Medaljet e aftësive (ari nga 80, argjendi nga 60, bronzi nga 40, vetëm me besueshmëri ≥ 50) | `packages/shared/src/skill-medal.ts`, komponenti `SkillMedal` në të dy aplikacionet |
 | Ballina e kandidatit (web dhe mobile) | `apps/web/src/components/home/`, `apps/mobile/src/app/(tabs)/index.tsx` |
+| Punët dhe përputhshmëria `fit-v1` (Milestone 9): redaktori në web, lista dhe faqja e punës në mobile, ruajtja dhe ndjekja e kompanive | `apps/web/src/components/jobs/`, `apps/mobile/src/app/(tabs)/jobs.tsx`, `apps/mobile/src/app/jobs/`, `packages/shared/src/fit.ts`, `docs/jobs.md` |
+| Shiriti i tab-eve me Liquid Glass në iOS 26+ (pesë tab-e), butoni i Profilit në krye | `apps/mobile/src/app/(tabs)/_layout.tsx`, `apps/mobile/src/components/ui/liquid-glass.tsx`, `apps/mobile/src/components/shell/profile-button.tsx` |
+| Tab-i Kompania në mobile (vetëm për lexim): përmbledhja, verifikimi, ndjekësit, punët, vlerësimet, ekipi, ftesat | `apps/mobile/src/app/(tabs)/company.tsx`, `apps/mobile/src/app/company/` |
 | Mbrojtja e të dhënave | Triggera në `packages/database/prisma/migrations/`, `test-database-guard.ts`, `.github/workflows/ci.yml` |
 
 ## Çfarë u ndërtua përtej HARTA-s origjinale
@@ -43,11 +46,12 @@ Medaljet e aftësive: PR #36; vlerësimet demo që arrijnë medalje me një tent
 - **Hyrja në mobile** kërkon `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`; pa të shfaqet mesazh "nuk është konfiguruar".
 
 ## Nuk është nisur
-- Punët dhe përputhshmëria (Milestone 9), aplikimet (Milestone 10), ftesat për vlerësime (Milestone 12).
+- Aplikimet (Milestone 10, plani te [docs/STATUS.md](docs/STATUS.md#milestone-10-plan-decided-2026-11-30)), ftesat për vlerësime (Milestone 12).
 - Ndarja e profilit sipas kompanisë: vendim më 2026-11-18 ta heqim për tani. Privatësia = dukshmëri + kalime për detajet. Mund të vijë më vonë (tani milestone 17 te STATUS.md).
 - Kërkimi i kandidatëve nga kompanitë, mjetet e punësimit, pagesat.
 
 ## Probleme të njohura
+- Shiriti i tab-eve në iOS nuk zvogëlohet kur lëviz poshtë: në Expo Go nuk arritëm ta bëjmë të funksionojë (testuar në iPhone më 2026-11-30). Shih [docs/design-system.md](docs/design-system.md#known-limitation-the-tab-bar-does-not-shrink-on-scroll).
 - Ekranet mobile nuk kanë teste automatike. Të gjitha kontrollet me dorë në telefon u bënë në një iPhone (iOS, Expo Go); Android nuk është verifikuar.
 - Baza e zhvillimit (Neon `main`) ishte 2 migrime prapa (`20261104120000_candidate_interests_technologies`, `20261105100000_assessment_generation`), prandaj skeda Profili jepte gabim 500 në web dhe mobile. U aplikuan me `pnpm db:migrate:deploy` më 2026-11-25; `migrate status` tani thotë që skema është e përditësuar. Do të shtohet një kontroll në `/health/ready` për migrimet e paaplikuara.
 
@@ -57,7 +61,8 @@ Medaljet e aftësive: PR #36; vlerësimet demo që arrijnë medalje me një tent
 3. ~~Përfundo Milestone 7~~: u krye (hapat 1–21). Marrja, vlerësimi `auto-v1`, nivelet, medaljet dhe njoftimi për autorët janë te `docs/assessments.md`. Lista e plotë e hapave është te [docs/STATUS.md](docs/STATUS.md#milestone-7-plan).
    Vendim më 2026-11-25: vlerësimi në Milestone 7 është **vetëm automatik**, për pyetjet objektive. Vlerësimi me AI me rishikim nga njeriu vjen më vonë.
 4. ~~Milestone 8: regjistrimi i kompanive~~: u krye (PR #49–#58). Kompania, rolet e ekipit, ftesat me lidhje, largimi nga kompania dhe verifikimi janë te `docs/companies.md`.
-5. Para M9: zgjero katalogun e aftësive (35 sot), pastaj Milestone 9: punët dhe përputhshmëria `fit-v1` (shih [roadmap-in](docs/STATUS.md#roadmap)).
+5. ~~Katalogu i aftësive dhe Milestone 9: punët dhe përputhshmëria `fit-v1`~~: u krye (PR #60–#68). Pas saj: Liquid Glass dhe tab-i Kompania në mobile (PR #69–#71, plus punët e kompanisë në pritje).
+6. Milestone 10: aplikimet. Plani u vendos më 2026-11-30, shih [docs/STATUS.md](docs/STATUS.md#milestone-10-plan-decided-2026-11-30).
 
 ## Detyra për më vonë
 - ~~**Kërkimi i aftësive pa theks**~~: u krye me zgjerimin e katalogut (2026-11-29). Shënimi i vjetër: përdoruesit shqiptarë shpesh shkruajnë "e" për "ë" dhe "c" për "ç", p.sh. "te dhena" nuk e gjen "Të dhëna". Kërkimi duhet t'i trajtojë si të njëjta (`packages/database/src/repositories/skills.ts`).
