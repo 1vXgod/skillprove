@@ -16,7 +16,7 @@ All three apps use one Clerk application, `app_3LZBXVJ9ZWv8j3okBi2662Vqohy`, wit
 ## How it fits together
 
 - **Web** uses `<SignIn />`, `<SignUp />` and `<UserButton />` from `@clerk/nextjs`. `/account` is protected.
-- **Mobile** uses `useHostedAuth()` from `@clerk/expo`, which opens Clerk's Account Portal in a browser session and returns to the app. It works in Expo Go. `tokenCache` keeps the session in `expo-secure-store`.
+- **Mobile** uses `useHostedAuth()` from `@clerk/expo`, which opens Clerk's Account Portal in a browser session and returns to the app. It works in Expo Go on iPhone, but not on Android (see [the known limitation](#known-limitation-sign-in-on-android-in-expo-go)). `tokenCache` keeps the session in `expo-secure-store`.
 - Prebuilt and hosted flows were chosen over custom forms because they already handle verification, recovery, bot protection, multi-factor steps and enumeration protection.
 - **Both clients** send `Authorization: Bearer <session token>` through `packages/api-client`, fetching a current token for each request.
 - **The API** verifies every token itself with `@clerk/backend`.
@@ -57,14 +57,34 @@ The webhook variable uses Clerk's official name, `CLERK_WEBHOOK_SIGNING_SECRET`.
 
 ## Phone testing with Expo Go
 
-Manual checks so far were done on an iPhone (iOS) with Expo Go; Android has not been verified. After a code change, reload the app (press `r` in the Metro terminal) before testing, or the phone keeps the old bundle.
+Sign-in works on an iPhone (iOS) with Expo Go and on the web. On Android in Expo Go it does not return to the app; see the known limitation below. After a code change, reload the app (press `r` in the Metro terminal) before testing, or the phone keeps the old bundle.
 
 1. Add keys to `apps/mobile/.env` and `apps/api/.env.local`.
 2. Run the API and mobile apps as in the README. Restart Expo after changing `.env`.
 3. Scan the QR code and tap **Sign in** or **Create account**.
 4. After returning to the app, it should show "Signed in as ...". That line comes from the API, so it proves the whole path.
 
-If the browser does not return to the app, check the redirect URL Clerk reports for Expo Go. A development build is needed for native Google or Apple sign-in, and for Clerk's native components, but not for the hosted flow.
+If the browser does not return to the app, check the redirect URL Clerk reports for Expo Go. A development build is needed for native Google or Apple sign-in, and for Clerk's native components. On iPhone the hosted flow does not need one; on Android it does (below).
+
+### Known limitation: sign-in on Android in Expo Go
+
+**Parked.** Sign-in and sign-up do not complete on Android in Expo Go. iPhone (Expo Go) and the web work. Nothing has been built for it.
+
+**What was tested (2026-11-30):**
+
+- Google sign-in on an Android phone in Expo Go, with Chrome as the default browser: the flow ends on Clerk's page (`…accounts.dev`), which shows "If you are not redirected automatically, tap Continue". Tapping **Continue** does nothing, and the app is never brought back.
+- Email and password sign-up gets stuck the same way. It runs on the same hosted page, so it ends on the same hand-back.
+
+**Why:** the app passes no redirect URL, so in Expo Go `useHostedAuth()` uses `makeRedirectUri({ path: "hosted-auth-callback", isTripleSlashed: true })`, which is `exp://<dev server address>/--/hosted-auth-callback` on both platforms. On iOS the browser session catches that URL itself (`ASWebAuthenticationSession`). Android has no such session: `expo-web-browser` opens a Custom Tab and waits for the browser to hand the `exp://` link to Expo Go, and that hand-off does not happen. Outside Expo Go, Clerk uses `clerk://com.skillprove.app.hosted-callback`, which the `@clerk/expo` config plugin registers in the native project. A custom `redirectUrl` does not help in Expo Go, which only receives `exp://` links.
+
+Email verification uses a code (`email_code`), not a link, so it is not involved.
+
+**Options, neither chosen:**
+
+1. **A development build** (EAS, or a local Android build). The plugin's `clerk://` callback is then registered, and native Google sign-in also becomes possible.
+2. **An in-app email, password and code form** with Clerk's `useSignIn` and `useSignUp`, which needs no browser and works in Expo Go. It means building sign-in, sign-up, the code step and password reset in Albanian and English, and it partly reverses the choice of hosted flows above. Google on Android would still go through the browser and stay broken.
+
+References: [Clerk hosted auth guide](https://clerk.com/docs/expo/guides/account-portal/hosted-auth), [`useHostedAuth()`](https://clerk.com/docs/reference/expo/native-hooks/use-hosted-auth). Neither covers Android in Expo Go.
 
 ## Account synchronization
 
