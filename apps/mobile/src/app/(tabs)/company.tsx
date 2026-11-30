@@ -27,7 +27,7 @@ export default function CompanyScreen() {
 
 /**
  * The Company tab: invitations for you, the company with your role, its verification and
- * followers, Leave company, and a row for each section (assessments, team, and invitations for
+ * followers, Leave company, and a row for each section (jobs, assessments, team, and invitations for
  * owners and admins), each opening a read-only screen. Editing stays on the website.
  */
 function CompanyHub() {
@@ -120,7 +120,7 @@ function VerificationCard({ company }: { company: MyCompany }) {
   );
 }
 
-const SECTION_ICON: Record<CompanySection, IconName> = { assessments: "clipboard", team: "users", invitations: "mail" };
+const SECTION_ICON: Record<CompanySection, IconName> = { jobs: "briefcase", assessments: "clipboard", team: "users", invitations: "mail" };
 
 /** One row per section the role can open, with a count. */
 function Sections({ company }: { company: MyCompany }) {
@@ -129,6 +129,7 @@ function Sections({ company }: { company: MyCompany }) {
   const id = company.companyId;
   const sections = companySections(company.role);
   const canSeeInvitations = sections.includes("invitations");
+  const jobs = useQuery({ queryKey: queryKeys.companyJobs(id), queryFn: () => client.listCompanyJobs(id), retry: false });
   const assessments = useQuery({ queryKey: [...queryKeys.assessments(id), "count"], queryFn: () => client.listAssessments(id, { pageSize: 1 }), retry: false });
   const members = useQuery({ queryKey: queryKeys.companyMembers(id), queryFn: () => client.listMembers(id), retry: false });
   const invitations = useQuery({ queryKey: queryKeys.companyInvitations(id), queryFn: () => client.listInvitations(id), enabled: canSeeInvitations, retry: false });
@@ -136,6 +137,7 @@ function Sections({ company }: { company: MyCompany }) {
   const settle = <T,>(query: { data?: T; isPending: boolean; fetchStatus: string }, text: (data: T) => string) =>
     query.data !== undefined ? text(query.data) : query.isPending && query.fetchStatus === "fetching" ? undefined : null;
   const count: Record<CompanySection, string | null | undefined> = {
+    jobs: settle(jobs, (d) => t("companyHub.jobsCount", { open: d.filter((j) => j.status === "OPEN").length, total: d.length })),
     assessments: settle(assessments, (d) => t("companyHub.assessmentsCount", { count: d.total })),
     team: settle(members, (d) => t("companyHub.teamCount", { count: d.length })),
     invitations: settle(invitations, (d) => t("companyHub.invitationsCount", { count: d.filter((i) => i.status === "PENDING").length })),

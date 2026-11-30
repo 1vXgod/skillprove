@@ -12,6 +12,9 @@ export const JOB_LIMITS = {
 export const JOB_POST_STATUSES = ["DRAFT", "OPEN", "PAUSED", "CLOSED"] as const;
 export type JobPostStatus = (typeof JOB_POST_STATUSES)[number];
 
+/** Badge tone per status, the same on web and mobile. */
+export const JOB_STATUS_TONE = { DRAFT: "warning", OPEN: "success", PAUSED: "info", CLOSED: "neutral" } as const satisfies Record<JobPostStatus, string>;
+
 export const JOB_LANGUAGES = ["sq", "en"] as const;
 
 /** The salary shown on a job is information only, never part of fit. Mirrors the database enum. */

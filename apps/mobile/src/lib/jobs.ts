@@ -4,12 +4,16 @@ import type { CandidateJob } from "@skillprove/validation";
 type Place = Pick<CandidateJob, "workMode" | "city" | "countryCode">;
 type Salary = Pick<CandidateJob, "salaryMin" | "salaryMax" | "salaryCurrency" | "salaryPeriod">;
 
-/** "Remote", "Remote · Kosovo" or "Hybrid · Prishtinë, Kosovo". Open jobs always have one of these. */
+/**
+ * "Remote", "Remote · Kosovo" or "Hybrid · Prishtinë, Kosovo". Open jobs always have one of these; a
+ * draft may not have a place yet, which reads "On-site · Location not set".
+ */
 export function jobLocation(t: Translate, job: Place): string {
   const country = job.countryCode ? t(`profile.countries.${job.countryCode as "XK"}`) : null;
   const place = [job.city?.trim() || null, country].filter(Boolean).join(", ");
   const mode = t(`workMode.${job.workMode}`);
-  return place ? `${mode} · ${place}` : mode;
+  if (place) return `${mode} · ${place}`;
+  return job.workMode === "REMOTE" ? mode : `${mode} · ${t("jobs.list.noLocation")}`;
 }
 
 /**

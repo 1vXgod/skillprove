@@ -1,14 +1,12 @@
 "use client";
 
-import { type JobPostStatus } from "@skillprove/shared";
+import { JOB_STATUS_TONE, type JobPostStatus } from "@skillprove/shared";
 import type { JobPost } from "@skillprove/validation";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useI18n } from "../../lib/i18n";
 import { ArchiveIcon, EditIcon, InfoIcon, SuccessIcon } from "../icons";
-import { Alert, Badge, buttonClasses, type Tone } from "../ui";
-
-export const JOB_STATUS_TONE: Record<JobPostStatus, Tone> = { DRAFT: "warning", OPEN: "success", PAUSED: "info", CLOSED: "neutral" };
+import { Alert, Badge, buttonClasses } from "../ui";
 
 export const JOB_STATUS_TILE: Record<JobPostStatus, { icon: ReactNode; tone: "warning" | "success" | "neutral" | "primary" }> = {
   DRAFT: { icon: <EditIcon size={18} />, tone: "warning" },
