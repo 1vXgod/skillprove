@@ -1,7 +1,7 @@
 import { JOB_APPLICATION_STATUSES, JOB_POST_STATUSES } from "@skillprove/shared";
 import { z } from "zod";
 import { candidateViewSchema, msg } from "./candidate";
-import { jobFitSchema } from "./job";
+import { FIT_EVIDENCE, jobFitSchema, jobPostSkillSchema } from "./job";
 
 // ---------------------------------------------------------------------------
 // Job applications (Milestone 10, decided 2026-11-30): applying shares the profile, exactly as the
@@ -53,3 +53,46 @@ export const myApplicationSchema = z.object({
 export type MyApplication = z.infer<typeof myApplicationSchema>;
 
 export const myApplicationListSchema = z.object({ items: z.array(myApplicationSchema) });
+
+// ---------------------------------------------------------------------------
+// Applicants, as the company sees them (owners, admins and recruiters only)
+// ---------------------------------------------------------------------------
+
+/**
+ * The fit snapshot with its date (`takenAt`) and version. Details that came from sections the
+ * candidate has hidden since are null: a skill whose evidence was a verified score, the location match.
+ */
+export const applicantFitSchema = companyFitSchema.omit({ skills: true, logistics: true }).extend({
+  takenAt: timestamp,
+  logistics: z.object({ workMode: z.number(), employmentType: z.number(), location: z.number().nullable() }),
+  skills: z.array(jobPostSkillSchema.extend({ evidence: z.enum(FIT_EVIDENCE).nullable(), candidateLevel: z.string().nullable(), credit: z.number().nullable() })),
+});
+export type ApplicantFit = z.infer<typeof applicantFitSchema>;
+
+/** One applicant in a job's list. After a withdrawal: status and dates only (`name` and `fit` are null). */
+export const applicantSummarySchema = z.object({
+  id: z.uuid(),
+  jobId: z.uuid(),
+  status: z.enum(JOB_APPLICATION_STATUSES),
+  name: z.string().nullable(),
+  fit: z.number().int().min(0).max(100).nullable(),
+  fitVersion: z.string().nullable(),
+  createdAt: timestamp,
+  viewedAt: timestamp.nullable(),
+  shortlistedAt: timestamp.nullable(),
+  declinedAt: timestamp.nullable(),
+  withdrawnAt: timestamp.nullable(),
+});
+export type ApplicantSummary = z.infer<typeof applicantSummarySchema>;
+export const applicantListSchema = z.object({ items: z.array(applicantSummarySchema) });
+
+/**
+ * One application. `shared` is what the candidate shared when applying (`consentedAt`), with every
+ * section they have hidden since blanked; never more than that. After a withdrawal `shared` and
+ * `fitSnapshot` are null.
+ */
+export const applicantDetailSchema = applicantSummarySchema.extend({
+  shared: z.object({ consentedAt: timestamp, profile: candidateViewSchema }).nullable(),
+  fitSnapshot: applicantFitSchema.nullable(),
+});
+export type ApplicantDetail = z.infer<typeof applicantDetailSchema>;

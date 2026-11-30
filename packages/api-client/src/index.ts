@@ -17,6 +17,10 @@ import {
   applyPreviewSchema,
   myApplicationListSchema,
   myApplicationSchema,
+  applicantDetailSchema,
+  applicantListSchema,
+  type ApplicantDetail,
+  type ApplicantSummary,
   type ApplyPreview,
   type MyApplication,
   myCompanyListSchema,
@@ -297,6 +301,13 @@ export interface ApiClient {
   /** Final: APPLICATION_FINAL if already declined or withdrawn. */
   withdrawApplication(applicationId: string): Promise<MyApplication>;
 
+  // Applicants (owners, admins and recruiters): only what the candidate shared when applying, minus
+  // what they hid since; withdrawn ones show status and dates. Opening one marks it viewed.
+  listApplicants(companyId: string, jobId: string): Promise<ApplicantSummary[]>;
+  getApplicant(companyId: string, applicationId: string): Promise<ApplicantDetail>;
+  /** Notifies the candidate. APPLICATION_FINAL once declined or withdrawn. */
+  setApplicantStatus(companyId: string, applicationId: string, status: "shortlist" | "decline"): Promise<ApplicantDetail>;
+
   /** Platform administrators only. The note is shown to the company's owners. */
   reviewVerification(companyId: string, input: { decision: "VERIFIED" | "REJECTED"; note?: string | null }): Promise<{ id: string; status: "APPROVED" | "REJECTED"; reviewedAt: string | null }>;
 }
@@ -507,6 +518,9 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
     applyToJob: (jobId, previewId) => send("POST", `/jobs/${segment(jobId)}/apply`, myApplicationSchema, { confirm: true, previewId }),
     listMyApplications: async () => (await get("/me/applications", myApplicationListSchema, true)).items,
     withdrawApplication: (applicationId) => send("POST", `/me/applications/${segment(applicationId)}/withdraw`, myApplicationSchema, undefined),
+    listApplicants: async (id, jobId) => (await get(`${company(id)}/jobs/${segment(jobId)}/applications`, applicantListSchema, true)).items,
+    getApplicant: (id, applicationId) => get(`${company(id)}/applications/${segment(applicationId)}`, applicantDetailSchema, true),
+    setApplicantStatus: (id, applicationId, status) => send("POST", `${company(id)}/applications/${segment(applicationId)}/${status}`, applicantDetailSchema, undefined),
     followCompany: async (id) => {
       await send("POST", `${company(id)}/follow`, z.object({ following: z.literal(true) }), undefined);
     },

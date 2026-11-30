@@ -1,4 +1,4 @@
-import { createJobPost } from "@skillprove/database";
+import { countApplicantsByJob, createJobPost } from "@skillprove/database";
 import { COMPANY_ROLE_SETS } from "@skillprove/permissions";
 import { jobPostInputSchema, jobPostListSchema, jobStatusFilterSchema } from "@skillprove/validation";
 import { z } from "zod";
@@ -13,13 +13,18 @@ type Context = RouteContext<{ companyId: string }>;
 
 const listQuery = z.object({ status: jobStatusFilterSchema.optional() });
 
-/** The company's jobs, drafts and paused ones included, for any active member. `?status=` filters. */
+/**
+ * The company's jobs, drafts and paused ones included, for any active member, each with its
+ * applicant counts (not withdrawn, and not yet opened). `?status=` filters.
+ */
 export const GET = withAuth(async (request, user, context: Context) => {
   const { companyId } = await context.params;
   const { scope } = await requireCompanyMembership(user, companyId);
   const { status } = parseQuery(request, listQuery);
   const locale = contentLocale(request, user);
-  return ok(jobPostListSchema.parse({ items: (await scope.listJobPosts(status)).map((job) => toJobPost(job, locale)) }));
+  const jobs = await scope.listJobPosts(status);
+  const counts = await countApplicantsByJob(requireDb(), scope.companyId, jobs.map((job) => job.id));
+  return ok(jobPostListSchema.parse({ items: jobs.map((job) => ({ ...toJobPost(job, locale), applicants: counts.get(job.id) ?? { total: 0, new: 0 } })) }));
 });
 
 /** A new draft (owners, admins and recruiters). Publishing is a separate step for owners and admins. */

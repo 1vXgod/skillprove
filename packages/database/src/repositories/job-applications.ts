@@ -1,3 +1,4 @@
+import type { SharingSettings } from "@skillprove/shared";
 import type { Prisma, PrismaClient } from "../generated/prisma/client";
 import type { CompanyRole } from "../generated/prisma/enums";
 import { isUniqueViolation } from "./candidate-errors";
@@ -210,4 +211,58 @@ export async function setJobApplicationStatus(
     });
     return updated;
   });
+}
+
+/**
+ * Each applicant's current section settings (and portfolio items still visible), so the company
+ * sees the consent record minus whatever was hidden since. No profile means nothing is shown.
+ */
+export async function loadSharingSettings(db: PrismaClient, userIds: readonly string[]): Promise<Map<string, SharingSettings>> {
+  const profiles = await db.candidateProfile.findMany({
+    where: { userId: { in: [...userIds] } },
+    select: { userId: true, privacySettings: true, portfolioItems: { where: { isVisible: true }, select: { id: true } } },
+  });
+  const settings = new Map<string, SharingSettings>();
+  for (const userId of userIds) settings.set(userId, NOTHING_SHOWN);
+  for (const p of profiles) {
+    const s = p.privacySettings;
+    if (!s) continue;
+    settings.set(p.userId, {
+      showLocation: s.showLocation,
+      showContactEmail: s.showContactEmail,
+      showPhoneNumber: s.showPhoneNumber,
+      showExperience: s.showExperience,
+      showEducation: s.showEducation,
+      showVerifiedSkills: s.showVerifiedSkills,
+      visiblePortfolioIds: p.portfolioItems.map((item) => item.id),
+    });
+  }
+  return settings;
+}
+
+const NOTHING_SHOWN: SharingSettings = {
+  showLocation: false,
+  showContactEmail: false,
+  showPhoneNumber: false,
+  showExperience: false,
+  showEducation: false,
+  showVerifiedSkills: false,
+  visiblePortfolioIds: [],
+};
+
+/** Per job: applications that are not withdrawn (`total`) and those not yet opened (`new`). */
+export async function countApplicantsByJob(db: PrismaClient, companyId: string, jobIds: readonly string[]): Promise<Map<string, { total: number; new: number }>> {
+  const rows = await db.jobApplication.groupBy({
+    by: ["jobPostId", "status"],
+    where: { companyId, jobPostId: { in: [...jobIds] }, status: { not: "WITHDRAWN" } },
+    _count: { _all: true },
+  });
+  const counts = new Map(jobIds.map((id) => [id, { total: 0, new: 0 }]));
+  for (const row of rows) {
+    const entry = counts.get(row.jobPostId);
+    if (!entry) continue;
+    entry.total += row._count._all;
+    if (row.status === "SUBMITTED") entry.new += row._count._all;
+  }
+  return counts;
 }
