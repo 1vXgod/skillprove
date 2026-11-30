@@ -19,12 +19,15 @@ All under `/api/v1`, all signed in.
 
 | Method and path | Who |
 |---|---|
-| `GET /companies/:id/jobs` (optional `?status=DRAFT\|OPEN\|PAUSED\|CLOSED`) | members |
+| `GET /companies/:id/jobs` (optional `?status=DRAFT\|OPEN\|PAUSED\|CLOSED`) | members. Each job has `applicants: { total, new }`: applications not withdrawn, and those not yet opened |
 | `POST /companies/:id/jobs` | owners, admins, recruiters |
 | `GET /companies/:id/jobs/:jobId` | members |
 | `PUT /companies/:id/jobs/:jobId` (with `expectedUpdatedAt`) | owners, admins, recruiters |
 | `POST /companies/:id/jobs/:jobId/publish` | owners, admins |
 | `POST /companies/:id/jobs/:jobId/close` | owners, admins |
+| `GET /companies/:id/jobs/:jobId/applications` | owners, admins, recruiters. Milestone 10: each applicant's status and dates, name and fit (both null once withdrawn) |
+| `GET /companies/:id/applications/:applicationId` | owners, admins, recruiters. What the candidate shared when applying (`shared.consentedAt`), with every section hidden since blanked, never more than that record; the fit snapshot with its date and version, minus details from sections hidden since. The first open marks it viewed (audited; the candidate is not told). Once withdrawn: status and dates only |
+| `POST /companies/:id/applications/:applicationId/shortlist`, `.../decline` | owners, admins, recruiters. Audited; the candidate is notified. Declined is final (`APPLICATION_FINAL`) |
 
 Another company's job, or a malformed ID, is 404.
 

@@ -34,6 +34,7 @@ const job = (extra: object = {}) => ({
   closedAt: null,
   createdAt: NOW,
   updatedAt: NOW,
+  applicants: { total: 0, new: 0 },
   ...extra,
 });
 const required = [{ skillId: SQL, name: "SQL", isRequired: true, minimumLevel: "INTERMEDIATE" }];

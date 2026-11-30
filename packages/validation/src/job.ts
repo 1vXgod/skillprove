@@ -122,14 +122,19 @@ export const jobPostSchema = z.object({
 });
 export type JobPost = z.infer<typeof jobPostSchema>;
 
-export const jobPostListSchema = z.object({ items: z.array(jobPostSchema) });
+/** Applications on a job (Milestone 10): `total` leaves out withdrawn ones; `new` are not yet opened. */
+export const applicantCountsSchema = z.object({ total: z.number().int().min(0), new: z.number().int().min(0) });
+export type ApplicantCounts = z.infer<typeof applicantCountsSchema>;
+
+/** The company's job list: each job with its applicant counts. */
+export const jobPostListSchema = z.object({ items: z.array(jobPostSchema.extend({ applicants: applicantCountsSchema })) });
 export type JobPostList = z.infer<typeof jobPostListSchema>;
 
 // ---------------------------------------------------------------------------
 // Candidates (slice 4): OPEN jobs only, each with the candidate's live fit-v1.
 // ---------------------------------------------------------------------------
 
-const FIT_EVIDENCE = ["verified", "verified_low_confidence", "self_reported", "none"] as const;
+export const FIT_EVIDENCE = ["verified", "verified_low_confidence", "self_reported", "none"] as const;
 
 /** A job as candidates see it. No status (always open), no internal dates, no author. */
 export const candidateJobSchema = z.object({

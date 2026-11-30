@@ -145,10 +145,12 @@ export {
   type TakeableLink,
 } from "./repositories/job-feed";
 export {
+  countApplicantsByJob,
   createJobApplication,
   JobApplicationError,
   listJobApplications,
   listMyJobApplications,
+  loadSharingSettings,
   openJobApplication,
   setJobApplicationStatus,
   withdrawJobApplication,
