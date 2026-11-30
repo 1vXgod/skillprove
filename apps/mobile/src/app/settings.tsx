@@ -149,7 +149,7 @@ function SignedInAccount() {
         <AppText variant="bodySmall" tone="mutedForeground">
           {t("account.deleteHint")}
         </AppText>
-        <Button label={t("account.goToProfile")} variant="outline" size="sm" onPress={() => router.push("/profile")} />
+        <Button label={t("account.goToProfile")} variant="outline" size="sm" onPress={() => router.dismissTo("/profile")} />
       </Card>
     </>
   );

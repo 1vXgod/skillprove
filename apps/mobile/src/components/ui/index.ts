@@ -4,6 +4,7 @@ export { Alert, Avatar, Badge, Card, CardHeader, Chip, EmptyState, IconTile, Pro
 export { GradientPanel, HeroCard, Logo, LogoMark, SkillRow, StatCard } from "./brand";
 export { SkillMedal } from "./medal";
 export { GlowBackground, GradientText, LightMark } from "./effects";
+export { LiquidGlass } from "./liquid-glass";
 export { Input, PasswordInput, Select, Textarea, type SelectOption } from "./inputs";
 export { Modal, Tabs, type TabItem } from "./overlay";
 export { AppText } from "./text";

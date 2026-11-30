@@ -4,11 +4,13 @@ import { fontFamilies } from "@skillprove/shared/design";
 import { useQuery } from "@tanstack/react-query";
 import { Redirect } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
+import { NativeTabs } from "expo-router/native-tabs";
 import { StyleSheet, View } from "react-native";
 import { Spinner } from "../../components/ui";
 import { clerkPublishableKey } from "../../lib/auth-config";
-import { tabsFor } from "../../lib/tabs";
+import { tabsFor, type TabSpec } from "../../lib/tabs";
 import { queryKeys, useApiClient } from "../../lib/use-api";
+import { TAB_BAR_KIND } from "../../lib/use-glass";
 import { usePreferences } from "../../theme/preferences-provider";
 import { textStyle } from "../../theme/styles";
 
@@ -22,26 +24,61 @@ export default function TabsLayout() {
   return <SignedInTabs />;
 }
 
-function SignedInTabs() {
+function Loading() {
   const { colors } = usePreferences();
+  return (
+    <View style={[styles.loading, { backgroundColor: colors.background }]}>
+      <Spinner />
+    </View>
+  );
+}
+
+function SignedInTabs() {
   const { isLoaded, isSignedIn } = useAuth();
-  if (!isLoaded) {
-    return (
-      <View style={[styles.loading, { backgroundColor: colors.background }]}>
-        <Spinner />
-      </View>
-    );
-  }
+  if (!isLoaded) return <Loading />;
   if (!isSignedIn) return <Redirect href="/welcome" />;
   return <TabBar />;
 }
 
+/**
+ * The tab list is decided once, from the first answer of `/me`: native tabs rebuild themselves
+ * (and return to Home) whenever a tab is hidden or shown, so the Company tab must not appear a
+ * moment after launch. Offline the request waits, so the tabs open without Company rather than
+ * keep a spinner up. After that the list changes only when the user joins or leaves a company.
+ * Membership decides only what is shown; the API checks it on every request.
+ */
 function TabBar() {
-  const { t, colors } = usePreferences();
   const client = useApiClient();
-  // Company membership decides only whether the Company tab shows; the API checks it on every request.
   const me = useQuery({ queryKey: queryKeys.me, queryFn: client.getCurrentUser, retry: false });
+  if (me.isPending && me.fetchStatus === "fetching") return <Loading />;
   const tabs = tabsFor({ isCompanyMember: (me.data?.companies.length ?? 0) > 0 });
+  return TAB_BAR_KIND === "native" ? <NativeTabBar tabs={tabs} /> : <ClassicTabBar tabs={tabs} />;
+}
+
+/**
+ * iOS draws it, with Liquid Glass, in the system font. It is set to shrink while a screen is
+ * scrolled down, as in standard iOS, but in Expo Go on the iPhone it stays static so far (being
+ * looked into); `Screen` limits it to screens that really scroll. Each screen
+ * keeps its own safe-area padding (`disableAutomaticContentInsets`), so iOS does not add a second
+ * gap above the bar.
+ */
+function NativeTabBar({ tabs }: { tabs: TabSpec[] }) {
+  const { t, colors } = usePreferences();
+  return (
+    <NativeTabs tintColor={colors.primary} minimizeBehavior="onScrollDown">
+      {tabs.map((tab) => (
+        <NativeTabs.Trigger key={tab.name} name={tab.name} hidden={!tab.visible} disableAutomaticContentInsets>
+          <NativeTabs.Trigger.Icon sf={tab.sf} />
+          <NativeTabs.Trigger.Label>{t(tab.label)}</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+      ))}
+    </NativeTabs>
+  );
+}
+
+/** Today's tab bar, unchanged, for Android and iOS before 26. */
+function ClassicTabBar({ tabs }: { tabs: TabSpec[] }) {
+  const { t, colors } = usePreferences();
   return (
     <Tabs
       screenOptions={{
