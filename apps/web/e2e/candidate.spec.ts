@@ -713,3 +713,68 @@ test.describe("account and settings", () => {
     await expect(page.getByText(t("account.loadFailed"))).toBeVisible();
   });
 });
+
+test.describe("notifications", () => {
+  const COMPANY = "66666666-6666-4666-8666-666666666666";
+  const JOB = "77777777-7777-4777-8777-777777777777";
+  const APPLICATION = "88888888-8888-4888-8888-888888888888";
+  const ids = ["a1111111-1111-4111-8111-111111111111", "a2222222-2222-4222-8222-222222222222", "a3333333-3333-4333-8333-333333333333", "a4444444-4444-4444-8444-444444444444"] as const;
+  const items = [
+    { id: ids[0], message: "applicationReceived", target: { kind: "applicant", companyId: COMPANY, jobPostId: JOB, applicationId: APPLICATION }, readAt: null, createdAt: NOW },
+    { id: ids[1], message: "applicationShortlisted", target: { kind: "myApplication", jobPostId: JOB, applicationId: APPLICATION }, readAt: null, createdAt: NOW },
+    { id: ids[2], message: "companyVerified", target: { kind: "companyVerification", companyId: COMPANY }, readAt: NOW, createdAt: NOW },
+    { id: ids[3], message: null, target: null, readAt: null, createdAt: NOW },
+  ];
+  const list = (unreadCount = 3) => okJson({ items, nextCursor: null, unreadCount });
+
+  test("shows the unread count, each message with no raw keys, and marks one or all read", async ({ page }) => {
+    const requests = await mockApi(page, {
+      "GET /me/notifications": () => list(),
+      [`POST /me/notifications/${ids[1]}/read`]: () => okJson({ ...items[1], readAt: NOW }),
+      "POST /me/notifications/read-all": () => okJson({ unreadCount: 0 }),
+    });
+    await page.goto(`${HARNESS}?screen=notifications`);
+    await hydrated(page);
+
+    await expect(page.getByRole("link", { name: t("notificationCenter.openUnread", { count: 3 }) })).toBeVisible();
+    for (const key of ["notifications.applicationReceived", "notifications.applicationShortlisted", "notifications.companyVerified", "notifications.generic"] as const) {
+      await expect(page.getByText(t(key))).toBeVisible();
+    }
+    await expect(page.getByText(t("notificationCenter.seeInApp"))).toBeVisible();
+    await expect(page.locator("#main")).not.toContainText("notifications.");
+
+    // The candidate's own application has no page on the website: it is marked read on its own.
+    await page.getByRole("button", { name: t("notificationCenter.markRead") }).first().click();
+    await expect.poll(() => requests.some((r) => r.method === "POST" && r.path === `/me/notifications/${ids[1]}/read`)).toBe(true);
+
+    await page.getByRole("button", { name: t("notificationCenter.markAllRead") }).click();
+    await expect.poll(() => requests.some((r) => r.method === "POST" && r.path === "/me/notifications/read-all")).toBe(true);
+  });
+
+  test("opens a new application on its job, switching to the job's company and marking it read", async ({ page }) => {
+    const requests = await mockApi(page, { "GET /me/notifications": () => list(), [`POST /me/notifications/${ids[0]}/read`]: () => okJson({ ...items[0], readAt: NOW }) });
+    await page.goto(`${HARNESS}?screen=notifications`);
+    await hydrated(page);
+    await page.getByRole("button", { name: new RegExp(t("notifications.applicationReceived")) }).click();
+    await expect.poll(() => decodeURIComponent(page.url())).toContain(`/jobs/${JOB}`);
+    expect(requests.some((r) => r.method === "POST" && r.path === `/me/notifications/${ids[0]}/read`)).toBe(true);
+    expect(await page.evaluate(() => window.localStorage.getItem("skillprove.company"))).toBe(COMPANY);
+  });
+
+  test("says when there are none, and the bell then shows no number", async ({ page }) => {
+    await mockApi(page, { "GET /me/notifications": () => okJson({ items: [], nextCursor: null, unreadCount: 0 }) });
+    await page.goto(`${HARNESS}?screen=notifications`);
+    await hydrated(page);
+    await expect(page.getByText(t("notificationCenter.empty"))).toBeVisible();
+    await expect(page.getByRole("link", { name: t("notificationCenter.open"), exact: true })).toBeVisible();
+  });
+
+  test("fits a 360 px phone with the bell and a large count", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await mockApi(page, { "GET /me/notifications": () => list(120) });
+    await page.goto(`${HARNESS}?screen=notifications`);
+    await hydrated(page);
+    await expect(page.getByRole("link", { name: t("notificationCenter.openUnread", { count: 120 }) })).toContainText("99+");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+});

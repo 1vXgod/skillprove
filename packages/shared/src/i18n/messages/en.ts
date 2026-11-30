@@ -1107,6 +1107,21 @@ export const en = {
     applicationReceived: "Someone applied to one of your company's jobs.",
     applicationShortlisted: "You were shortlisted for a job you applied to.",
     applicationDeclined: "A company declined your application.",
+    /** For a notification this version does not know yet. */
+    generic: "You have a new notification.",
+  },
+  notificationCenter: {
+    title: "Notifications",
+    description: "Updates about your applications, companies and invitations.",
+    open: "Notifications",
+    openUnread: "Notifications, {count} unread",
+    empty: "No notifications yet",
+    emptyBody: "When something changes, you will see it here.",
+    unread: "Unread",
+    markRead: "Mark as read",
+    markAllRead: "Mark all as read",
+    loadMore: "Show more",
+    seeInApp: "Open the SkillProve app to see your applications.",
   },
   take: {
     title: "Take an assessment",

@@ -90,3 +90,4 @@ export const PlusIcon = icon(["M12 5v14", "M5 12h14"]);
 export const EditIcon = icon(["M4 20h4L19 9l-4-4L4 16z", "M13.5 6.5l4 4"]);
 export const TrashIcon = icon(["M4 7h16", "M9 7V4h6v3", "M6 7l1 13h10l1-13"]);
 export const SearchIcon = icon(["M11 18a7 7 0 100-14 7 7 0 000 14z", "M20 20l-4-4"]);
+export const BellIcon = icon(["M6 16v-5a6 6 0 0112 0v5l2 2H4z", "M10 21a2 2 0 004 0"]);

@@ -159,3 +159,4 @@ export {
   type JobApplicationErrorReason,
   type JobApplicationRecord,
 } from "./repositories/job-applications";
+export { listNotifications, markAllNotificationsRead, markNotificationRead, type NotificationRecord } from "./repositories/notifications";

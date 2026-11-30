@@ -102,6 +102,8 @@ function NavSections({ sections, onNavigate }: { sections: NavSection[]; onNavig
 interface AppShellProps {
   /** The account control for the header, such as UserMenu. */
   account: ReactNode;
+  /** The notifications control for the header, such as NotificationBell. */
+  notifications?: ReactNode;
   /** Lists the internal design system page in navigation. */
   showDesignSystem?: boolean;
   /** Shows the Company section (assessment authoring). Only company members need it. */
@@ -125,7 +127,7 @@ function SidebarTagline() {
  * The signed-in layout: a fixed sidebar from the lg breakpoint, and a drawer below it. The
  * drawer is a native modal dialog, so focus is trapped and Escape closes it.
  */
-export function AppShell({ account, showDesignSystem = false, isCompanyMember = false, children }: AppShellProps) {
+export function AppShell({ account, notifications, showDesignSystem = false, isCompanyMember = false, children }: AppShellProps) {
   const { t } = useI18n();
   const sections = navSections({ isCompanyMember, showDesignSystem });
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -179,7 +181,7 @@ export function AppShell({ account, showDesignSystem = false, isCompanyMember = 
       </dialog>
 
       <div className="flex min-h-dvh flex-col lg:pl-[var(--sp-sidebar-width)]">
-        <header className="sticky top-0 z-[var(--sp-z-sticky)] flex h-[var(--sp-header-height)] items-center gap-2 border-b border-border/60 bg-surface/80 px-4 backdrop-blur-xl sm:px-6">
+        <header className="sticky top-0 z-[var(--sp-z-sticky)] flex h-[var(--sp-header-height)] items-center gap-2 border-b border-border/60 bg-surface/80 px-3 backdrop-blur-xl sm:px-6">
           <IconButton
             label={t("shell.openNavigation")}
             icon={<MenuIcon size={20} />}
@@ -191,6 +193,7 @@ export function AppShell({ account, showDesignSystem = false, isCompanyMember = 
             <Brand />
           </div>
           <div className="ml-auto flex items-center gap-1">
+            {notifications}
             <LanguageMenu />
             <ThemeMenu />
             <div className="ml-2 flex items-center">{account}</div>

@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { queryKeys, useApiClient } from "../../lib/use-api";
+import { NotificationBell } from "../notifications/notification-bell";
 import { AppShell } from "./app-shell";
 import { UserMenu } from "./user-menu";
 
@@ -15,7 +16,7 @@ export function SignedInAppShell({ showDesignSystem, children }: { showDesignSys
   const client = useApiClient();
   const me = useQuery({ queryKey: queryKeys.me, queryFn: client.getCurrentUser, retry: false });
   return (
-    <AppShell account={<UserMenu />} showDesignSystem={showDesignSystem} isCompanyMember={(me.data?.companies.length ?? 0) > 0}>
+    <AppShell account={<UserMenu />} notifications={<NotificationBell />} showDesignSystem={showDesignSystem} isCompanyMember={(me.data?.companies.length ?? 0) > 0}>
       {children}
     </AppShell>
   );

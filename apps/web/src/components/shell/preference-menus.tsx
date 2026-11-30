@@ -42,7 +42,8 @@ export function LanguageMenu() {
     <DropdownMenu
       trigger={(props) => (
         <button type="button" {...props} aria-label={`${t("language.label")}: ${t(`language.${locale}`)}`} className={TRIGGER}>
-          <GlobeIcon size={18} />
+          {/* On phones the code alone, as in the mobile app, so the header fits 360 px with the notifications bell. */}
+          <GlobeIcon size={18} className="hidden sm:block" />
           <span className="uppercase">{locale}</span>
         </button>
       )}
