@@ -105,3 +105,12 @@ export async function getSkillPassport(db: PrismaClient, userId: string, locale:
   ]);
   return { verified, inAssessment, selfReported };
 }
+
+/** How many skills are on the Skill Passport, self-reported or verified (each counted once). */
+export async function countPassportSkills(db: PrismaClient, userId: string): Promise<number> {
+  const [claimed, verified] = await Promise.all([
+    db.userSkill.findMany({ where: { userId }, select: { skillId: true } }),
+    db.verifiedSkillScore.findMany({ where: { userId }, select: { skillId: true } }),
+  ]);
+  return new Set([...claimed, ...verified].map((s) => s.skillId)).size;
+}

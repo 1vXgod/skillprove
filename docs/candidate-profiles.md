@@ -33,8 +33,20 @@ All require a session token. Responses use `{ success, data }` or `{ success: fa
 | `DELETE /me/skills/{skillId}` | | `{ deleted: true }` | |
 | `GET /me/skill-passport` | | `skillPassportSchema` | `verified`, `inAssessment` and `selfReported`, as separate lists |
 | `GET /candidates/{profileId}` | | `candidateViewSchema` | Another user's profile, filtered by privacy. 404 when not allowed |
+| `GET /me/next-steps` | | `nextStepsSchema` | "What to do next" (Milestone 11a): at most six ranked items, each with the IDs its screen needs. See below |
 
 Endpoints that return skill names accept `?locale=sq|en`. Without it they use the user's saved language.
+
+### What to do next
+
+`nextSteps` in `packages/shared` ranks the items; the API gathers their inputs from what the candidate already sees elsewhere. In order, at most six:
+
+1. **Continue an assessment** in progress.
+2. **Application updates:** up to two unread shortlisted or declined notifications, newest first (ones whose application cannot be opened are left out).
+3. **Company invitations** pending for the user's email, as a count.
+4. **Finish your profile:** the next missing item in the completeness order, with the percentage.
+5. **Jobs that fit:** among the top three of the jobs feed, those with live fit 70 or more.
+6. **Raise your fit:** the takeable assessment with the largest gain across those top three jobs, also when they are below 70; not when it is already the attempt in progress.
 
 Limits per profile: 50 experiences, 30 education entries, 50 certificates, 50 portfolio items, 20 languages, 100 self-reported skills, and 15 interests or technologies. The database enforces the list sizes too.
 

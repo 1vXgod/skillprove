@@ -73,3 +73,4 @@ export * from "./company-fit";
 export * from "./applicant";
 export * from "./notification";
 export * from "./my-application";
+export * from "./next-steps";

@@ -67,7 +67,7 @@ export {
   type CandidateViewRecord,
   type ViewerAudience,
 } from "./repositories/candidate-view";
-export { getSkillPassport } from "./repositories/skill-passport";
+export { countPassportSkills, getSkillPassport } from "./repositories/skill-passport";
 export {
   addSelfReportedSkill,
   removeSelfReportedSkill,
@@ -159,4 +159,4 @@ export {
   type JobApplicationErrorReason,
   type JobApplicationRecord,
 } from "./repositories/job-applications";
-export { listNotifications, markAllNotificationsRead, markNotificationRead, type NotificationRecord } from "./repositories/notifications";
+export { listNotifications, listUnreadApplicationUpdates, markAllNotificationsRead, markNotificationRead, type NotificationRecord } from "./repositories/notifications";

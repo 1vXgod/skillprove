@@ -52,3 +52,4 @@ export * from "./company";
 export * from "./job";
 export * from "./application";
 export * from "./notification";
+export * from "./next-steps";
