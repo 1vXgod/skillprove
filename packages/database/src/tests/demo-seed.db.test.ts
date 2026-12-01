@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { candidateViewSchema } from "@skillprove/validation";
 import { listTakeableAssessments } from "../repositories/attempts";
+import { getProfilePreview } from "../repositories/candidate-view";
 import { listJobFeed } from "../repositories/job-feed";
-import { addDemoMember, DEMO_ASSESSMENTS, DEMO_COMPANY_SLUG, DEMO_JOBS, seedDemoData, seedDemoJobs } from "../seed/demo";
+import { addDemoMember, DEMO_ASSESSMENTS, DEMO_CANDIDATES, DEMO_COMPANY_SLUG, DEMO_JOBS, seedDemoApplications, seedDemoData, seedDemoJobs } from "../seed/demo";
 import { seedSkillTaxonomy } from "../seed/skill-taxonomy";
 import { createCandidate, createUser, hasNoTestDatabase, useTestDatabase } from "./support";
 
@@ -85,6 +87,43 @@ describe.skipIf(hasNoTestDatabase)("demo seed", () => {
     const open = jobs.filter((j) => j.status === "OPEN").map((j) => j.id);
     expect(open.length).toBeGreaterThan(0);
     expect(feed.items.map((e) => e.job.id)).toEqual(expect.arrayContaining(open));
+  });
+
+  it("adds applications from demo candidates once, with the consent record the API stores, ending at each status", async () => {
+    await seedSkillTaxonomy(db);
+    await seedDemoData(db);
+    await seedDemoJobs(db);
+    // The test database is not reset between runs: the first call may find them there, or skip a
+    // demo job the next test closed in an earlier run.
+    const first = await seedDemoApplications(db);
+    expect(first.created + first.existing + first.skipped).toBe(DEMO_CANDIDATES.length);
+    const again = await seedDemoApplications(db);
+    expect(again.created).toBe(0);
+    expect(again.existing + again.skipped).toBe(DEMO_CANDIDATES.length);
+
+    const statuses = new Set<string>();
+    for (const candidate of DEMO_CANDIDATES) {
+      const user = await db.user.findUniqueOrThrow({ where: { email: candidate.email }, include: { candidateProfile: true } });
+      // No sign-in: no Clerk subject, so no session can ever belong to a demo candidate.
+      expect(user).toMatchObject({ authSubject: null, status: "ACTIVE" });
+      expect(user.candidateProfile?.fullName).toBe(candidate.fullName);
+      const application = await db.jobApplication.findUnique({ where: { jobPostId_candidateUserId: { jobPostId: candidate.jobId, candidateUserId: user.id } } });
+      if (!application) continue;
+      statuses.add(application.status);
+      expect(application.status).toBe(candidate.outcome);
+      expect(application.fitVersion).toBe("fit-v1");
+      // Exactly what the API preview shows: the candidate view as verified companies see it.
+      const preview = await getProfilePreview(db, user.id, "sq");
+      expect(application.consentShown).toMatchObject({ jobId: candidate.jobId, shown: JSON.parse(JSON.stringify(candidateViewSchema.parse(preview?.view))) });
+      expect(application.fitBreakdown).toMatchObject({ version: "fit-v1", fit: application.fit });
+      expect(await db.auditLog.count({ where: { action: "job_application.submitted", targetId: application.id, actorId: user.id } })).toBe(1);
+      const companySteps = { SUBMITTED: [], VIEWED: ["viewed"], SHORTLISTED: ["viewed", "shortlisted"], DECLINED: ["viewed", "declined"], WITHDRAWN: [] }[candidate.outcome];
+      for (const step of companySteps) {
+        expect(await db.auditLog.count({ where: { action: `job_application.${step}`, targetId: application.id, actorType: "SYSTEM" } })).toBe(1);
+      }
+      if (candidate.outcome === "WITHDRAWN") expect(application.withdrawnAt).not.toBeNull();
+    }
+    if (first.skipped === 0 && again.skipped === 0) expect(statuses).toEqual(new Set(["SUBMITTED", "VIEWED", "SHORTLISTED", "DECLINED", "WITHDRAWN"]));
   });
 
   it("leaves a demo job someone closed closed on the next run", async () => {

@@ -122,6 +122,14 @@ The **Jobs** tab, after Home. Screens in `apps/mobile/src/app/(tabs)/jobs.tsx` a
 
 Jobs can be open only for a verified company, so the seed marks **the demo company only** as VERIFIED, if it is not already. There is no verification request behind it (that would mean inventing a legal name and registration number); the change is recorded in the audit log as `company.demo_verified` by SYSTEM. Each job is created as a draft and then published, so the database's publishing rules check it, and the publish is audited as SYSTEM. A job already there is left alone, even if someone closed it. See [database.md](database.md#demo-data-development-only) for where the seed may run.
 
+## Demo applications
+
+`pnpm db:seed:demo` (development only, see [database.md](database.md#demo-data-development-only)) also adds six demo candidates and their applications to the demo jobs, so the applicants pages and notifications can be tried; with `DEMO_MEMBER_EMAIL` you are a member who can see them.
+
+- The candidates have no sign-in (no Clerk subject), "(demo)" in their names, `.invalid` email addresses, and different privacy settings, from private to shared, so the application page shows shared and not-shared sections.
+- Each applies through the same steps as the API: the consent record is their view as verified companies see it, and the fit snapshot is computed from that view alone. The demo company's owners, admins and recruiters get the usual new-application notifications.
+- The applications end at every status: two submitted, one viewed, one shortlisted, one declined, one withdrawn. The company's steps are written by the seed and audited as SYSTEM with `source: demo_seed` (the demo company has no recruiter to act); the withdrawal goes through the candidate's own function. Demo candidates are not notified, since nobody can sign in as them.
+
 ## Not built yet
 
 - **Following does not change the feed.** Candidates can follow and unfollow, and companies see a follower count, but the feed does not show followed companies' new jobs or assessments. The mobile screen says so. Not scheduled yet; it would fit the "what to do next" Home (Milestone 11).

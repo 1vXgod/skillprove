@@ -1,13 +1,20 @@
 import { encodeQuestion } from "@skillprove/assessment-engine";
-import { questionContentSchema, type QuestionContent } from "@skillprove/validation";
+import { companyViewFit } from "@skillprove/shared";
+import { candidateViewSchema, companyFitSchema, questionContentSchema, type QuestionContent } from "@skillprove/validation";
 import type { Prisma, PrismaClient } from "../generated/prisma/client";
-import type { DifficultyLevel } from "../generated/prisma/enums";
+import type { AvailabilityStatus, DifficultyLevel, EmploymentType, ProfileVisibility, SelfReportedLevel, WorkMode } from "../generated/prisma/enums";
 import type { QuestionRow } from "../repositories/assessments";
+import { getProfilePreview } from "../repositories/candidate-view";
+import { createJobApplication, withdrawJobApplication } from "../repositories/job-applications";
+import { toFitJob } from "../repositories/job-feed";
+import { getOpenJobPost } from "../repositories/job-posts";
+import { skillName } from "../repositories/skills";
 import { assertExpectedBranch, checkTestDatabaseUrl, UnsafeTestDatabaseError } from "../test-database-guard";
 
 /*
- * Development-only demo data (Milestones 7 and 9): a demo company, six published, public, fully
- * objective assessments and four open jobs, so the candidate flow can be tried on a phone. Never run against
+ * Development-only demo data (Milestones 7, 9 and 10): a demo company, six published, public, fully
+ * objective assessments, four open jobs and applications from demo candidates, so the candidate
+ * flow can be tried on a phone and the applicants pages on the web. Never run against
  * production. Accepted targets: a local database; a named, server-confirmed Neon branch that is
  * not an application database (the database-test rules); or the configured development
  * database (Neon `main`) when DEMO_ALLOW_DEV_DATABASE=1 opts in explicitly.
@@ -464,4 +471,219 @@ export async function addDemoMember(client: PrismaClient, email: string): Promis
   if (existing) return "existing";
   await client.companyMember.create({ data: { companyId: company.id, userId: user.id, role: "ADMIN" } });
   return "added";
+}
+
+// ---------------------------------------------------------------------------
+// Demo applications (Milestone 10, slice 8)
+// ---------------------------------------------------------------------------
+
+type DemoOutcome = "SUBMITTED" | "VIEWED" | "SHORTLISTED" | "DECLINED" | "WITHDRAWN";
+
+interface DemoCandidate {
+  /** Finds the candidate again on a later run. `.invalid` addresses can never receive or verify mail. */
+  email: string;
+  fullName: string;
+  headline: string;
+  city: string;
+  privacy: Partial<Record<"showLocation" | "showContactEmail" | "showExperience" | "showEducation" | "showVerifiedSkills", boolean>> & { visibility: ProfileVisibility };
+  availability: { status: AvailabilityStatus; workModes: WorkMode[]; employmentTypes: EmploymentType[] };
+  /** Skill slug to self-reported level. */
+  skills: Record<string, SelfReportedLevel>;
+  experience?: { title: string; companyName: string; startDate: string; description: string };
+  education?: { institution: string; degree: string; fieldOfStudy: string };
+  /** The demo job applied to, and where the application ends up. */
+  jobId: string;
+  outcome: DemoOutcome;
+}
+
+/**
+ * Demo candidates: accounts with no sign-in (no Clerk subject), so nobody can use them, with
+ * "(demo)" in every name. Their privacy settings differ, so the applicants pages show shared and
+ * not-shared sections; their applications cover every status.
+ */
+export const DEMO_CANDIDATES: readonly DemoCandidate[] = [
+  {
+    email: "demo.arta@skillprove-demo.invalid",
+    fullName: "Arta Krasniqi (demo)",
+    headline: "Frontend developer",
+    city: "Prishtinë",
+    privacy: { visibility: "VERIFIED_COMPANIES", showLocation: true, showContactEmail: true, showExperience: true, showVerifiedSkills: true },
+    availability: { status: "ACTIVELY_LOOKING", workModes: ["HYBRID", "REMOTE"], employmentTypes: ["FULL_TIME"] },
+    skills: { react: "ADVANCED", typescript: "INTERMEDIATE", javascript: "ADVANCED" },
+    experience: { title: "Frontend developer", companyName: "Demo Shop", startDate: "2022-03-01", description: "Builds the checkout screens in React. Demo data." },
+    jobId: "de400000-0000-4000-8000-000000000001",
+    outcome: "SHORTLISTED",
+  },
+  {
+    email: "demo.dren@skillprove-demo.invalid",
+    fullName: "Dren Shala (demo)",
+    headline: "Junior web developer",
+    city: "Gjilan",
+    privacy: { visibility: "PRIVATE" },
+    availability: { status: "OPEN_TO_OFFERS", workModes: ["REMOTE"], employmentTypes: ["FULL_TIME", "PART_TIME"] },
+    skills: { react: "INTERMEDIATE", javascript: "INTERMEDIATE" },
+    jobId: "de400000-0000-4000-8000-000000000001",
+    outcome: "SUBMITTED",
+  },
+  {
+    email: "demo.vesa@skillprove-demo.invalid",
+    fullName: "Vesa Morina (demo)",
+    headline: "UI developer",
+    city: "Pejë",
+    privacy: { visibility: "ALL_COMPANIES", showLocation: true, showExperience: true },
+    availability: { status: "OPEN_TO_OFFERS", workModes: ["HYBRID"], employmentTypes: ["FULL_TIME"] },
+    skills: { react: "INTERMEDIATE", typescript: "BEGINNER", javascript: "ADVANCED" },
+    jobId: "de400000-0000-4000-8000-000000000001",
+    outcome: "WITHDRAWN",
+  },
+  {
+    email: "demo.blerim@skillprove-demo.invalid",
+    fullName: "Blerim Gashi (demo)",
+    headline: "Zhvillues backend",
+    city: "Ferizaj",
+    privacy: { visibility: "VERIFIED_COMPANIES", showExperience: true, showVerifiedSkills: true },
+    availability: { status: "ACTIVELY_LOOKING", workModes: ["REMOTE"], employmentTypes: ["FULL_TIME"] },
+    skills: { javascript: "ADVANCED", sql: "ADVANCED", nodejs: "INTERMEDIATE" },
+    experience: { title: "Zhvillues backend", companyName: "Demo Logjistika", startDate: "2021-09-01", description: "Mirëmban API-të e porosive. Të dhëna demo." },
+    jobId: "de400000-0000-4000-8000-000000000002",
+    outcome: "VIEWED",
+  },
+  {
+    email: "demo.drita@skillprove-demo.invalid",
+    fullName: "Drita Berisha (demo)",
+    headline: "Analiste e të dhënave",
+    city: "Prizren",
+    privacy: { visibility: "VERIFIED_COMPANIES", showLocation: true, showEducation: true },
+    availability: { status: "ACTIVELY_LOOKING", workModes: ["ONSITE", "HYBRID"], employmentTypes: ["PART_TIME"] },
+    skills: { sql: "ADVANCED", excel: "EXPERT", "data-analysis": "INTERMEDIATE" },
+    education: { institution: "Universiteti demo", degree: "Bachelor", fieldOfStudy: "Statistikë" },
+    jobId: "de400000-0000-4000-8000-000000000003",
+    outcome: "SUBMITTED",
+  },
+  {
+    email: "demo.ilir@skillprove-demo.invalid",
+    fullName: "Ilir Hoxha (demo)",
+    headline: "Computer science student",
+    city: "Mitrovicë",
+    privacy: { visibility: "VERIFIED_COMPANIES", showLocation: true },
+    availability: { status: "ACTIVELY_LOOKING", workModes: ["REMOTE"], employmentTypes: ["INTERNSHIP"] },
+    skills: { javascript: "BEGINNER", git: "BEGINNER" },
+    jobId: "de400000-0000-4000-8000-000000000004",
+    outcome: "DECLINED",
+  },
+];
+
+/** The demo candidate's account and profile, created once; a later run leaves them as they are. */
+async function ensureDemoCandidate(client: PrismaClient, candidate: DemoCandidate, skillId: Map<string, string>): Promise<string> {
+  const existing = await client.user.findUnique({ where: { email: candidate.email }, select: { id: true, candidateProfile: { select: { id: true } } } });
+  if (existing?.candidateProfile) return existing.id;
+  return client.$transaction(async (tx) => {
+    const user = existing ?? (await tx.user.create({ data: { email: candidate.email, locale: "sq" }, select: { id: true } }));
+    const { visibility, ...shown } = candidate.privacy;
+    await tx.candidateProfile.create({
+      data: {
+        userId: user.id,
+        fullName: candidate.fullName,
+        headline: candidate.headline,
+        city: candidate.city,
+        countryCode: "XK",
+        contactEmail: candidate.email,
+        privacySettings: { create: { visibility, ...shown } },
+        availability: { create: candidate.availability },
+        experiences: candidate.experience ? { create: [{ ...candidate.experience, startDate: new Date(candidate.experience.startDate), isCurrent: true }] } : undefined,
+        education: candidate.education ? { create: [candidate.education] } : undefined,
+      },
+    });
+    for (const [slug, level] of Object.entries(candidate.skills)) {
+      await tx.userSkill.create({ data: { userId: user.id, skillId: skillId.get(slug)!, selfReportedLevel: level } });
+    }
+    return user.id;
+  });
+}
+
+/**
+ * The consent record and fit snapshot exactly as applying through the API builds them
+ * (`buildApplyPreview` in apps/api/src/lib/jobs/apply.ts): the candidate view as verified
+ * companies see it, and the fit computed from that view alone. Null if the job is not open.
+ */
+async function demoApplicationInput(client: PrismaClient, userId: string, jobId: string) {
+  const job = await getOpenJobPost(client, jobId);
+  const profile = await getProfilePreview(client, userId, "sq");
+  if (!job || !profile) return null;
+  const shown = candidateViewSchema.parse(profile.view);
+  const result = companyViewFit(toFitJob(job), shown);
+  const names = new Map(job.skills.map((s) => [s.skillId, skillName(s.skill, "sq")]));
+  const fit = companyFitSchema.parse({
+    version: result.version,
+    fit: result.fit,
+    parts: result.parts,
+    weights: result.weights,
+    logistics: result.logistics,
+    skills: result.skills.map((s) => ({ ...s, name: names.get(s.skillId) ?? s.skillId })),
+  });
+  const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonObject;
+  return {
+    fit: { version: fit.version, fit: fit.fit, breakdown: json(fit) },
+    consent: { consentedAt: new Date(), shown: json({ jobId: job.id, shown, fit }) },
+  };
+}
+
+/**
+ * Moves a demo application along allowed steps to its outcome. The company steps (viewed,
+ * shortlisted, declined) are written directly and audited as SYSTEM with source demo_seed, like
+ * `company.demo_verified`, since the demo company has no recruiter to act; the candidate is not
+ * notified, as nobody can sign in as them. Withdrawing goes through the candidate function.
+ */
+async function moveDemoApplication(client: PrismaClient, application: { id: string; companyId: string; candidateUserId: string }, outcome: DemoOutcome) {
+  if (outcome === "SUBMITTED") return;
+  if (outcome === "WITHDRAWN") {
+    await withdrawJobApplication(client, application.candidateUserId, application.id);
+    return;
+  }
+  const steps: ("VIEWED" | "SHORTLISTED" | "DECLINED")[] = outcome === "VIEWED" ? ["VIEWED"] : ["VIEWED", outcome];
+  for (const status of steps) {
+    await client.$transaction(async (tx) => {
+      const now = new Date();
+      const dates = status === "VIEWED" ? { viewedAt: now } : status === "SHORTLISTED" ? { shortlistedAt: now } : { declinedAt: now };
+      await tx.jobApplication.update({ where: { id: application.id }, data: { status, ...dates } });
+      await tx.auditLog.create({
+        data: { action: `job_application.${status.toLowerCase()}`, actorType: "SYSTEM", companyId: application.companyId, targetType: "job_application", targetId: application.id, metadata: { source: "demo_seed" } },
+      });
+    });
+  }
+}
+
+/**
+ * Applications from the demo candidates to the demo jobs, covering every status, so the applicants
+ * pages can be tried. Each stores the same consent record and fit snapshot the API stores, and the
+ * demo company members get the usual new-application notifications. Safe to repeat: a candidate
+ * who has applied to their job is left alone, and a job that is no longer open is skipped. Needs
+ * `seedDemoJobs` first.
+ */
+export async function seedDemoApplications(client: PrismaClient): Promise<{ created: number; existing: number; skipped: number }> {
+  const slugs = [...new Set(DEMO_CANDIDATES.flatMap((c) => Object.keys(c.skills)))];
+  const skills = await client.skill.findMany({ where: { slug: { in: slugs } }, select: { id: true, slug: true } });
+  const skillId = new Map(skills.map((s) => [s.slug, s.id]));
+  const missing = slugs.filter((slug) => !skillId.has(slug));
+  if (missing.length > 0) throw new Error(`Skills ${missing.join(", ")} are missing. Run pnpm db:seed first.`);
+
+  let created = 0;
+  let existing = 0;
+  let skipped = 0;
+  for (const candidate of DEMO_CANDIDATES) {
+    const userId = await ensureDemoCandidate(client, candidate, skillId);
+    if (await client.jobApplication.findUnique({ where: { jobPostId_candidateUserId: { jobPostId: candidate.jobId, candidateUserId: userId } }, select: { id: true } })) {
+      existing += 1;
+      continue;
+    }
+    const input = await demoApplicationInput(client, userId, candidate.jobId);
+    if (!input) {
+      skipped += 1;
+      continue;
+    }
+    const application = await createJobApplication(client, userId, candidate.jobId, input);
+    await moveDemoApplication(client, { id: application.id, companyId: application.companyId, candidateUserId: userId }, candidate.outcome);
+    created += 1;
+  }
+  return { created, existing, skipped };
 }
