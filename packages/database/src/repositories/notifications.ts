@@ -54,3 +54,13 @@ export async function markAllNotificationsRead(db: PrismaClient, userId: string,
   const { count } = await db.notification.updateMany({ where: { userId, readAt: null }, data: { readAt: now } });
   return count;
 }
+
+/** The user's unread shortlisted and declined notifications, newest first: "what to do next" lists them. */
+export function listUnreadApplicationUpdates(db: PrismaClient, userId: string, limit: number): Promise<NotificationRecord[]> {
+  return db.notification.findMany({
+    where: { userId, readAt: null, type: "APPLICATION_UPDATE", template: { in: ["notifications.applicationShortlisted", "notifications.applicationDeclined"] } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit,
+    select,
+  });
+}

@@ -17,6 +17,8 @@ import {
   applyPreviewSchema,
   myApplicationListSchema,
   myApplicationSchema,
+  nextStepsSchema,
+  type NextStepItem,
   notificationListSchema,
   notificationSchema,
   notificationsMarkedSchema,
@@ -315,6 +317,9 @@ export interface ApiClient {
   /** Notifies the candidate. APPLICATION_FINAL once declined or withdrawn. */
   setApplicantStatus(companyId: string, applicationId: string, status: "shortlist" | "decline"): Promise<ApplicantDetail>;
 
+  /** "What to do next" on the Home (Milestone 11a): at most six ranked items, each with the IDs its screen needs. */
+  getNextSteps(): Promise<NextStepItem[]>;
+
   // Notifications (Milestone 10): the signed-in user's own, newest first, each with its message and
   // where it leads. `unreadCount` covers all of them. Marking one read twice keeps the first time.
   listNotifications(options?: { cursor?: string; limit?: number }): Promise<NotificationList>;
@@ -531,6 +536,7 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
     applyToJob: (jobId, previewId) => send("POST", `/jobs/${segment(jobId)}/apply`, myApplicationSchema, { confirm: true, previewId }),
     listMyApplications: async () => (await get("/me/applications", myApplicationListSchema, true)).items,
     withdrawApplication: (applicationId) => send("POST", `/me/applications/${segment(applicationId)}/withdraw`, myApplicationSchema, undefined),
+    getNextSteps: async () => (await get("/me/next-steps", nextStepsSchema, true)).items,
     listNotifications: (options = {}) => get("/me/notifications", notificationListSchema, true, { cursor: options.cursor, limit: options.limit }),
     markNotificationRead: (notificationId) => send("POST", `/me/notifications/${segment(notificationId)}/read`, notificationSchema, undefined),
     markAllNotificationsRead: async () => {
