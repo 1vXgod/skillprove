@@ -71,6 +71,7 @@ export const sq: Messages = {
     aiUnavailable: "Gjenerimi me AI nuk është i disponueshëm tani.",
     profileRequired: "Krijo profilin tënd fillimisht. Edhe vlerësimet, edhe aplikimet për punë kërkojnë një profil.",
     jobNotOpen: "Kjo punë nuk është më e hapur, prandaj nuk pranon aplikime.",
+    linkLimit: "Ke tashmë 5 lidhje aktive. Revoko njërën për të krijuar një tjetër.",
     alreadyApplied: "Ke aplikuar tashmë për këtë punë.",
     applicationFinal: "Ky aplikim u refuzua ose u tërhoq, prandaj nuk mund të ndryshojë më.",
     previewChanged: "Ajo që do të shohë kompania ka ndryshuar. Shiko pamjen e re dhe konfirmo sërish.",

@@ -19,6 +19,13 @@ import {
   myApplicationSchema,
   nextStepsSchema,
   type NextStepItem,
+  passportLinkCreatedSchema,
+  passportLinkListSchema,
+  sharedPassportSchema,
+  type PassportLink,
+  type PassportLinkCreated,
+  type PassportLinkCreateInput,
+  type SharedPassport,
   notificationListSchema,
   notificationSchema,
   notificationsMarkedSchema,
@@ -320,6 +327,14 @@ export interface ApiClient {
   /** "What to do next" on the Home (Milestone 11a): at most six ranked items, each with the IDs its screen needs. */
   getNextSteps(): Promise<NextStepItem[]>;
 
+  // Share links (Milestone 11a): up to 5 active, labelled, expiring after 7, 30 (default) or 90
+  // days or never. The token comes back once, from create; LINK_LIMIT with 5 active.
+  listPassportLinks(): Promise<PassportLink[]>;
+  createPassportLink(input: PassportLinkCreateInput): Promise<PassportLinkCreated>;
+  revokePassportLink(linkId: string): Promise<void>;
+  /** Public, no session: the token travels in a header, never in the URL. 404 for any bad token; RATE_LIMITED when blocked. */
+  getSharedPassport(token: string): Promise<SharedPassport>;
+
   // Notifications (Milestone 10): the signed-in user's own, newest first, each with its message and
   // where it leads. `unreadCount` covers all of them. Marking one read twice keeps the first time.
   listNotifications(options?: { cursor?: string; limit?: number }): Promise<NotificationList>;
@@ -537,6 +552,12 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
     listMyApplications: async () => (await get("/me/applications", myApplicationListSchema, true)).items,
     withdrawApplication: (applicationId) => send("POST", `/me/applications/${segment(applicationId)}/withdraw`, myApplicationSchema, undefined),
     getNextSteps: async () => (await get("/me/next-steps", nextStepsSchema, true)).items,
+    listPassportLinks: async () => (await get("/me/passport/links", passportLinkListSchema, true)).items,
+    createPassportLink: (input) => send("POST", "/me/passport/links", passportLinkCreatedSchema, input),
+    revokePassportLink: async (linkId) => {
+      await request("DELETE", `/me/passport/links/${segment(linkId)}`, z.object({ revoked: z.literal(true) }), { authenticated: true });
+    },
+    getSharedPassport: (token) => request("GET", "/passport", sharedPassportSchema, { headers: { "X-Passport-Token": token } }),
     listNotifications: (options = {}) => get("/me/notifications", notificationListSchema, true, { cursor: options.cursor, limit: options.limit }),
     markNotificationRead: (notificationId) => send("POST", `/me/notifications/${segment(notificationId)}/read`, notificationSchema, undefined),
     markAllNotificationsRead: async () => {
@@ -581,7 +602,8 @@ export type ErrorMessageKey =
   | "errors.jobNotOpen"
   | "errors.alreadyApplied"
   | "errors.applicationFinal"
-  | "errors.previewChanged";
+  | "errors.previewChanged"
+  | "errors.linkLimit";
 
 /** The translation key for a field's validation code, or undefined for anything unrecognised. */
 export function validationMessageKey(code: string | undefined): ValidationMessageKey | undefined {
@@ -611,6 +633,7 @@ export function errorMessageKey(error: unknown): ErrorMessageKey {
   if (error.code === "ALREADY_APPLIED") return "errors.alreadyApplied";
   if (error.code === "APPLICATION_FINAL") return "errors.applicationFinal";
   if (error.code === "PREVIEW_CHANGED") return "errors.previewChanged";
+  if (error.code === "LINK_LIMIT") return "errors.linkLimit";
   if (error.code === "SERVICE_UNAVAILABLE") return "errors.aiUnavailable";
   if (error.code === "PROFILE_REQUIRED") return "errors.profileRequired";
   if (error.code === "ATTEMPTS_EXHAUSTED") return "errors.attemptsExhausted";

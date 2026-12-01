@@ -76,6 +76,8 @@ export async function anonymizeIdentity(client: PrismaClient, authSubject: strin
     await tx.userSkill.deleteMany({ where: { userId } });
     await tx.notification.deleteMany({ where: { userId } });
     await tx.userDevice.deleteMany({ where: { userId } });
+    // Share links point at the candidate's verified skills; they stop working with the account.
+    await tx.passportShareLink.deleteMany({ where: { userId } });
     // Applications hold the consent record (what the company was shown), so they go with the account.
     await tx.jobApplication.deleteMany({ where: { candidateUserId: userId } });
 

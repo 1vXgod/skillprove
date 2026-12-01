@@ -293,6 +293,7 @@ model User {
   companyFollows         CompanyFollow[]
   savedJobs              SavedJob[]
   jobApplications        JobApplication[]
+  passportShareLinks     PassportShareLink[]
   skills                 UserSkill[]
   verifiedSkillScores    VerifiedSkillScore[]
   scoreCalculations      VerifiedSkillScoreCalculation[]
@@ -1349,4 +1350,35 @@ model FileAsset {
   @@index([ownerUserId])
   @@index([ownerCompanyId])
   @@map("file_assets")
+}
+
+/// A shareable Skill Passport link (Milestone 11a). Only the SHA-256 of the token is stored; the
+/// token is shown once, when the link is created. At most 5 active links per user, label and
+/// token frozen, revoked is final: see migration 20261204100000_passport_share_links.
+model PassportShareLink {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash")
+  label        String    @db.VarChar(60)
+  expiresAt    DateTime? @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  viewCount    Int       @default(0) @map("view_count")
+  lastViewedAt DateTime? @map("last_viewed_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("passport_share_links")
+}
+
+/// Fixed-window request counters for public routes. `key` holds a keyed hash of the client
+/// address, never the address itself.
+model RateLimitBucket {
+  key         String   @db.VarChar(200)
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+  count       Int      @default(0)
+
+  @@id([key, windowStart])
+  @@map("rate_limit_buckets")
 }

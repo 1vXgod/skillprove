@@ -379,7 +379,7 @@ describe("default route protection", () => {
     },
   );
 
-  it.each(["/api/v1/health", "/api/v1/health/ready", "/api/v1/webhooks/clerk", "/api/v1/health/"])(
+  it.each(["/api/v1/health", "/api/v1/health/ready", "/api/v1/webhooks/clerk", "/api/v1/health/", "/api/v1/passport"])(
     "leaves %s public",
     (path) => {
       expect(through(path).status).toBe(200);
@@ -389,6 +389,9 @@ describe("default route protection", () => {
   it("does not make lookalike paths public", () => {
     expect(through("/api/v1/health/secret").status).toBe(401);
     expect(through("/api/v1/webhooks/clerk/other").status).toBe(401);
+    // Only the public view is public; managing links needs a session.
+    expect(through("/api/v1/passport/other").status).toBe(401);
+    expect(through("/api/v1/me/passport/links").status).toBe(401);
   });
 
   it("lets a request with a token reach the route, which verifies it", () => {

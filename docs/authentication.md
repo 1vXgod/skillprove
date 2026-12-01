@@ -112,7 +112,7 @@ References: [Clerk hosted auth guide](https://clerk.com/docs/expo/guides/account
 
 ## API protection
 
-1. **Deny by default:** `apps/api/src/proxy.ts` returns 401 for any `/api/v1` path with no bearer token, unless listed in `lib/public-routes.ts`. Only the health and webhook paths are listed.
+1. **Deny by default:** `apps/api/src/proxy.ts` returns 401 for any `/api/v1` path with no bearer token, unless listed in `lib/public-routes.ts`. Only the health and webhook paths, and the shared Skill Passport view (`/passport`, Milestone 11a), are listed. The passport view is authorised by a share token in the `X-Passport-Token` header (never in the URL), answers the same 404 to every bad token, and is rate-limited per hashed client address (30 loads a minute; after 10 failed lookups in 10 minutes, every lookup is refused until the window ends).
 2. **Verification:** `withAuth` verifies the token with Clerk's SDK and loads the local user. Every private route must use it. The proxy only checks that a token is present.
 3. **Status:** non-active users get 403.
 
