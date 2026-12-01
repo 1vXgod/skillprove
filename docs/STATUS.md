@@ -80,7 +80,7 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Assessment history | ❌ | Milestone 7 |
 | See verified skill scores | ✅ | `/me/skill-passport` and both screens, now filled by automatic scoring (Milestone 7). Levels and medals shown from confidence 50 |
 | Profile visibility and privacy settings | ✅ | `/me/profile/privacy`, `getCandidateView`. Visibility tests in `skill-passport.db.test.ts`, the privacy route test and the privacy browser test passed in CI #6 |
-| Share the Skill Passport | ❌ | No share link or public passport |
+| Share the Skill Passport | ✅ | Share links (M11a): up to 5 labelled links, hash-only tokens, expiry, revoke, view counts; the public page `/passport#token` shows verified skills with levels and medals only. Route, database and browser tests; checked on an iPhone and the web on 2026-12-01 |
 | Apply to jobs and follow applications | ✅ | Mobile (M10 slice 6): preview of exactly what the company sees, confirm, the Applied view, withdraw. API route tests; checked by hand on an iPhone (iOS, Expo Go) on 2026-12-01 |
 | Notifications | ✅ in-app | Web and mobile (M10 slice 5). Push is Milestone 11 |
 
@@ -252,6 +252,9 @@ These are rules, not features. Current gaps against them: principle 3 (the candi
 | Company: list and read job posts | ✅ | ✅ read-only, Company tab → Jobs |
 | Jobs feed ranked by fit, job detail, save, follow | ❌ (mobile first) | ✅ Jobs tab |
 | Take assessments, see results | ✅ `/take` | ✅ Skills tab → Take a test |
+| Home: "what to do next" | ✅ (above today's Home) | ✅ (above today's Home) |
+| Tabs Home, Jobs, Skills, Profile (+ Company) | — | ✅ |
+| Share links (create, list, revoke, QR) | ❌ by design (mobile only); the public page is on the web | ✅ Profile → Share |
 | Dashboard | ❌ | ❌ (home is a connection check) |
 | Notifications | ✅ | ✅ |
 
@@ -286,9 +289,9 @@ M1–M7 stay as they are. Order from 2026-12-01: 11a, then 12, then 11b once a d
 | 8 | Company onboarding: create a company, profile, owner membership, team invitations. Unverified companies can draft jobs; publishing needs verification | Loop step 1 for real companies; jobs | ✅ Done (PRs #49–#58): companies, team roles with a last-owner rule, invite links, Leave company, verification requests with a manual checklist, web screens, mobile read view. See [companies.md](companies.md) |
 | 9 | **Jobs and fit:** job posts (web editor), the candidate jobs feed and job detail (mobile first), fit `fit-v1` shown to the candidate (live), **company follow** (candidates follow companies; the feed shows their new jobs and assessments; companies see a follower count only) | Mobile-first jobs | ✅ Done (PRs #60–#67): job posts with publish and close, `fit-v1`, the candidate feed and job detail on mobile, save, follow, demo jobs. Following does not change the feed yet. See [jobs.md](jobs.md) and the [summary](#milestone-9-summary) |
 | 10 | **Applications:** one-tap apply with a dated fit snapshot, the candidate's applications, the company applicants table through `getCandidateView`, status changes, in-app notifications | Loop step 6 for applicants | ✅ Done (PRs #74–#80 and slice 8): apply with explicit consent on mobile, applicants on the web, in-app notifications, demo applications. See [jobs.md](jobs.md) and the [summary](#milestone-10-summary) |
-| 11a | **Mobile-first, part 1 (Expo Go):** the "what to do next" Home, the new tabs (Home, Jobs, Skills, Profile, Company for members), a shareable Skill Passport link and QR (verified skills only, revocable) | Candidate engagement; sharing verified skills | Next: [plan](#milestone-11a-plan-decided-2026-12-01) |
+| 11a | **Mobile-first, part 1 (Expo Go):** the "what to do next" Home, the new tabs (Home, Jobs, Skills, Profile, Company for members), a shareable Skill Passport link and QR (verified skills only, revocable) | Candidate engagement; sharing verified skills | ✅ Done (PRs #83–#89 and slice 7). See the [summary](#milestone-11a-summary) |
 | 11b | **Mobile-first, part 2 (development build):** Expo push (opt-in, at most one a day, new jobs only at fit ≥ 70), device registration, a sending job (the queue part of M16 moves here); with the other development-build items (Android sign-in in Expo Go, native Google sign-in, the shrinking tab bar) | Vision §7 push | After Milestone 12, once a development build is decided |
-| 12 | **Discovery and invitations:** discoverable candidates ranked by fit per job, **saved candidates** (private to the company; the candidate is not notified), assessment invitations (accept/decline, deadlines, optional passing score), company results for invited candidates | Loop step 2; Vision §5 | Not started |
+| 12 | **Discovery and invitations:** discoverable candidates ranked by fit per job, **saved candidates** (private to the company; the candidate is not notified), assessment invitations (accept/decline, deadlines, optional passing score), company results for invited candidates | Loop step 2; Vision §5 | Next: [plan](#milestone-12-plan-decided-2026-12-01) |
 | 13 | AI-assisted evaluation with human review, for short-answer, scenario and practical questions (makes them takeable) | Vision §6 AI evaluation | Not started |
 | 14 | Files and media (Cloudflare R2): profile photos, file submissions | Vision §4 photo, §11 file access | Not started |
 | 15 | Platform administration: users, companies (including verification for publishing jobs), moderation, AI usage, audit log viewer | Vision §3 administrators | Not started |
@@ -421,7 +424,7 @@ Mobile work between M9 and M10, each checked by hand on an iPhone (iOS 27, Expo 
 
 ## Milestone 11a plan (decided 2026-12-01)
 
-The parts of Milestone 11 that work in Expo Go: the "what to do next" Home, the new tabs and a shareable Skill Passport link. Push notifications need a development build (Expo Go has no remote push from SDK 53 on), so they move to Milestone 11b, together with the other development-build items (Android sign-in in Expo Go, native Google sign-in, the shrinking tab bar). Order after this: Milestone 12, then 11b once a development build is decided. Nothing here is built yet.
+The parts of Milestone 11 that work in Expo Go: the "what to do next" Home, the new tabs and a shareable Skill Passport link. Push notifications need a development build (Expo Go has no remote push from SDK 53 on), so they move to Milestone 11b, together with the other development-build items (Android sign-in in Expo Go, native Google sign-in, the shrinking tab bar). Order after this: Milestone 12, then 11b once a development build is decided. All seven slices are built; see the [summary](#milestone-11a-summary).
 
 ### Already decided (2026-11-28 and 2026-12-01)
 
@@ -475,6 +478,49 @@ The parts of Milestone 11 that work in Expo Go: the "what to do next" Home, the 
 5. **Public page (web):** `/passport#token`, public in the web proxy too: verified skills with levels and medals, what "verified" means, an expired-or-revoked state; noindex and no-referrer. Browser tests and screenshots (light, dark, 360 px).
 6. **Mobile sharing:** in Profile, create a link (label, expiry), shown once with a QR code, the share sheet and copy; the list of links with revoke. iPhone check.
 7. **Docs and an M11a summary:** what is public and why, `authentication.md` (the public route), `candidate-profiles.md`.
+
+### Milestone 11a summary
+
+Done on 2026-12-01, in PRs #83 to #89, plus this slice.
+
+| Slice | What | Evidence |
+|---|---|---|
+| 1 | `nextSteps` in `packages/shared` and `GET /me/next-steps`: an attempt in progress, application updates, invitations, the next profile item, jobs with fit ≥ 70, the best "raise your fit" assessment | PR #83. Unit tests for the ranking; route tests on a local database |
+| 2 | "What to do next" above today's Home on mobile and the web, a welcome for new candidates, an empty state | PR #84. Browser tests; checked on an iPhone and the web |
+| — | The header notifications bell at full size (it was squashed to a dot) | PR #85. Measured in the browser |
+| 3 | Tabs Home, Jobs, Skills (Passport and Take a test), Profile, Company for members; old `/take` and `/skill-passport` links redirect | PR #86. `tabs.ts` unit tests; checked on an iPhone, including Liquid Glass |
+| 4 | Share links, data and API: hash-only tokens, up to 5 active, expiry, revoke, view counts, the public `GET /passport` with uniform 404s, noindex and Postgres rate limits per HMAC-hashed address | PR #87. Route and database tests on a local database, including "no token is ever logged"; migration applied to the dev database on 2026-12-01 |
+| 5 | The public page `/passport#token`: verified skills with level, medal, outdated marker and month; the token only in a header; noindex and no-referrer | PR #88. Browser tests and screenshots; checked in the browser |
+| 6 | Share links on mobile: create (label, expiry), shown once with a QR code (`qrcode` 1.5.4's pure-JS core drawn with `react-native-svg`), list, revoke, view counts | PR #89. Unit tests; checked on an iPhone |
+| 7 | Docs, this summary and the Milestone 12 plan | This slice |
+
+**Not done in M11a:** push notifications and the other development-build items (Milestone 11b); managing share links on the web (mobile only, by decision). **Before production:** `RATE_LIMIT_HASH_KEY` and a stable public web address for share links (both under Milestone 16).
+
+## Milestone 12 plan (decided 2026-12-01)
+
+Discovery and invitations: closes loop step 2 (a company invites a candidate to an assessment) and step 6 for invited candidates (the company sees their result). Nothing here is built yet.
+
+### Decided 2026-12-01
+
+1. **Who can be discovered:** only candidates who switched on "discoverable" (off by default), and only by **verified** companies.
+2. **What discovery shows:** the candidate view exactly as verified companies see it today (`getCandidateView`), plus a **live fit** for a job the company picks. Nothing hidden is ever shown or used.
+3. **Who invites:** owners, admins and recruiters (the `recruit` role set).
+4. **Deadline:** required; 14 days by default, between 3 and 30 days.
+5. **Passing score:** optional, and shown to the candidate before they accept.
+6. **What the company sees of the result:** the overall score, pass or fail against the passing score, and the resulting level and medal for that assessment's skill. No per-question answers. The accept dialog says exactly what the company will see, like the apply preview.
+7. **Inviting again:** one open invitation per candidate and assessment; after a decline the company waits 30 days, after an expiry 7 days.
+8. **Saved candidates** are private to the company, and the candidate is **never told** they were saved: no notification, and no endpoint shows a candidate who saved them.
+9. **Invitation rate limit:** at most **30 assessment invitations per company per rolling 24 hours** (confirmed 2026-12-01), refused with `RATE_LIMITED`.
+
+### Slices
+
+1. **Data:** `AssessmentInvitation` (company, assessment, candidate, status, deadline, optional passing score, the consent record of what the company will see, dates) and `SavedCandidate` (company, candidate, who saved, date). Database rules: one open invitation per candidate and assessment, the 30 and 7 day waits, allowed status changes (PENDING → ACCEPTED, DECLINED or EXPIRED; ACCEPTED → COMPLETED or EXPIRED), deadline 3 to 30 days, only verified companies and their own published assessments. Database tests.
+2. **Discovery API:** discoverable candidates through `getCandidateView`, ranked by live fit for a chosen job, with filters (skills, location, availability); save and unsave. Route tests, including that hidden sections never change the ranking and that saving tells the candidate nothing.
+3. **Invitations API:** invite (role-checked, rate-limited, audited), the candidate's invitations, the accept preview (exactly what the company will see), accept and decline, expiry; in-app notifications both ways. Route tests.
+4. **Results for the company:** for one invitation only, after the candidate finishes: overall score, pass or fail, level and medal for the skill. Route tests that nothing else leaks.
+5. **Web:** discovery with the job picker and fit, saved candidates, an invite dialog (deadline, passing score), invitations per assessment with status and results. Browser tests and screenshots.
+6. **Mobile:** invitations in "what to do next" and notifications; the accept screen with the preview, the deadline and the passing score; accept leads into the usual take flow. iPhone check.
+7. **Docs, demo data and an M12 summary.**
 
 ## Milestone 10 plan (decided 2026-11-30)
 
