@@ -37,6 +37,8 @@ export const queryKeys = {
   takeable: (locale: string) => ["takeable-assessments", locale] as const,
   attempt: (id: string) => ["attempt", id] as const,
   attemptResult: (id: string, locale: string) => ["attempt-result", id, locale] as const,
+  applicants: (companyId: string, jobId: string) => ["applicants", companyId, jobId] as const,
+  applicant: (companyId: string, applicationId: string) => ["applicant", companyId, applicationId] as const,
   /** Prefix of both below, to refresh them together. */
   notifications: ["notifications"] as const,
   notificationList: ["notifications", "list"] as const,

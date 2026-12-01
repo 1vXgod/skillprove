@@ -11,8 +11,8 @@ describe("webDestination", () => {
     expect(webDestination({ kind: "companyVerification", companyId })).toEqual({ href: "/company/verification", companyId });
   });
 
-  it("opens a new application on its job, switching to the job's company", () => {
-    expect(webDestination({ kind: "applicant", companyId, jobPostId, applicationId })).toEqual({ href: `/jobs/${jobPostId}`, companyId });
+  it("opens a new application itself, switching to the job's company", () => {
+    expect(webDestination({ kind: "applicant", companyId, jobPostId, applicationId })).toEqual({ href: `/jobs/${jobPostId}/applications/${applicationId}`, companyId });
   });
 
   it("has no page for a candidate's own application or an unknown notification", () => {

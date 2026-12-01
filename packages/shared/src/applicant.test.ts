@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { intersectSharedProfile, isWithdrawn, redactFitSnapshot, type SharingSettings } from "./applicant";
+import { canDecline, canShortlist, intersectSharedProfile, isNewApplication, isWithdrawn, redactFitSnapshot, type SharingSettings } from "./applicant";
 
 const recorded = {
   fullName: "Arta Krasniqi",
@@ -87,5 +87,14 @@ describe("redactFitSnapshot", () => {
 describe("isWithdrawn", () => {
   it("is true only for withdrawn applications", () => {
     expect(["SUBMITTED", "VIEWED", "SHORTLISTED", "DECLINED", "WITHDRAWN"].filter(isWithdrawn)).toEqual(["WITHDRAWN"]);
+  });
+});
+
+describe("company actions", () => {
+  const all = ["SUBMITTED", "VIEWED", "SHORTLISTED", "DECLINED", "WITHDRAWN"];
+  it("shortlists once, declines until final, and calls only unopened applications new", () => {
+    expect(all.filter(canShortlist)).toEqual(["SUBMITTED", "VIEWED"]);
+    expect(all.filter(canDecline)).toEqual(["SUBMITTED", "VIEWED", "SHORTLISTED"]);
+    expect(all.filter(isNewApplication)).toEqual(["SUBMITTED"]);
   });
 });

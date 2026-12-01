@@ -58,6 +58,8 @@ export function useCompany() {
     canManage: can(COMPANY_ROLE_SETS.manageCompany),
     canAuthorJobs: can(COMPANY_ROLE_SETS.authorJobs),
     canPublishJobs: can(COMPANY_ROLE_SETS.publishJobs),
+    /** See applicants and change their status. */
+    canRecruit: can(COMPANY_ROLE_SETS.recruit),
     isOwner: role === "OWNER",
   };
 }

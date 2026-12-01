@@ -19,8 +19,7 @@ export function webDestination(target: NotificationTarget | null): WebDestinatio
     case "companyVerification":
       return { href: "/company/verification", companyId: target.companyId };
     case "applicant":
-      // The job's applicants table comes with M10 slice 7; until then, the job itself.
-      return { href: `/jobs/${encodeURIComponent(target.jobPostId)}`, companyId: target.companyId };
+      return { href: `/jobs/${encodeURIComponent(target.jobPostId)}/applications/${encodeURIComponent(target.applicationId)}`, companyId: target.companyId };
     case "myApplication":
       // Candidates follow their applications in the mobile app; the website has no page for them.
       return null;

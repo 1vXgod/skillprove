@@ -90,3 +90,9 @@ export function redactFitSnapshot<S extends FitSnapshotSkill, F extends { skills
 
 /** Statuses after which the company sees only the status and dates. */
 export const isWithdrawn = (status: string) => status === "WITHDRAWN";
+
+/** The company's actions, matching the database rules: declined and withdrawn are final, and shortlisting happens once. */
+export const canShortlist = (status: string) => status === "SUBMITTED" || status === "VIEWED";
+export const canDecline = (status: string) => status === "SUBMITTED" || status === "VIEWED" || status === "SHORTLISTED";
+/** Not yet opened by anyone in the company. */
+export const isNewApplication = (status: string) => status === "SUBMITTED";

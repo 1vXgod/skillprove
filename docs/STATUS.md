@@ -416,7 +416,7 @@ Mobile work between M9 and M10, each checked by hand on an iPhone (iOS 27, Expo 
 
 ## Milestone 10 plan (decided 2026-11-30)
 
-Applications, following [the 2026-11-28 plan](#plan-jobs-fit-score-and-a-mobile-first-app-decided-2026-11-28). Slices 1–6 are built (the API side, in-app notifications, and applying on mobile); the web screens for applicants are not. See [jobs.md](jobs.md).
+Applications, following [the 2026-11-28 plan](#plan-jobs-fit-score-and-a-mobile-first-app-decided-2026-11-28). Slices 1–7 are built (the API side, in-app notifications, applying on mobile and applicants on the web); slice 8 (docs, demo applications and a summary) is left. See [jobs.md](jobs.md).
 
 ### Already decided (2026-11-28)
 
