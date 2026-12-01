@@ -11,9 +11,9 @@ describe("mobileDestination", () => {
     expect(mobileDestination({ kind: "companyVerification", companyId })).toBe("/company");
   });
 
-  it("opens a new application on the company's job, and a candidate's own on the job detail", () => {
+  it("opens a new application on the company's job, and a candidate's own on their application", () => {
     expect(mobileDestination({ kind: "applicant", companyId, jobPostId, applicationId })).toEqual({ pathname: "/company/job", params: { companyId, jobId: jobPostId } });
-    expect(mobileDestination({ kind: "myApplication", jobPostId, applicationId })).toEqual({ pathname: "/jobs/detail", params: { jobId: jobPostId } });
+    expect(mobileDestination({ kind: "myApplication", jobPostId, applicationId })).toEqual({ pathname: "/jobs/application", params: { applicationId } });
   });
 
   it("has no screen for an unknown notification", () => {

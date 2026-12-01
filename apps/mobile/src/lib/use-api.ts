@@ -36,6 +36,8 @@ export const queryKeys = {
   jobFeed: (locale: string) => ["job-feed", locale] as const,
   savedJobs: (locale: string) => ["saved-jobs", locale] as const,
   jobDetail: (id: string, locale: string) => ["job-detail", id, locale] as const,
+  myApplications: ["my-applications"] as const,
+  applyPreview: (jobId: string, locale: string) => ["apply-preview", jobId, locale] as const,
   /** Prefix of both below, to refresh them together. */
   notifications: ["notifications"] as const,
   notificationList: ["notifications", "list"] as const,

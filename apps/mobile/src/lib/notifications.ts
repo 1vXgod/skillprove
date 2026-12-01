@@ -19,6 +19,7 @@ export function mobileDestination(target: NotificationTarget | null): Href | nul
       // The applicants screen comes with the website's in M10 slice 7; until then, the job.
       return { pathname: "/company/job", params: { companyId: target.companyId, jobId: target.jobPostId } };
     case "myApplication":
-      return { pathname: "/jobs/detail", params: { jobId: target.jobPostId } };
+      // The application, not the job: it stays readable once the job is closed.
+      return { pathname: "/jobs/application", params: { applicationId: target.applicationId } };
   }
 }

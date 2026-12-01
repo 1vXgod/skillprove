@@ -4,6 +4,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { ApplicationCard, useMyApplications } from "../../components/jobs/applications";
 import { JobCard } from "../../components/jobs/job-card";
 import { QueryState } from "../../components/query-state";
 import { Screen } from "../../components/shell/screen";
@@ -13,7 +14,7 @@ import { clerkPublishableKey } from "../../lib/auth-config";
 import { queryKeys, useApiClient } from "../../lib/use-api";
 import { useI18n } from "../../theme/preferences-provider";
 
-type View_ = "forYou" | "saved";
+type View_ = "forYou" | "saved" | "applied";
 
 export default function JobsTab() {
   // Without sign-in configured the gate explains it; otherwise the queries live above Screen so
@@ -29,7 +30,8 @@ export default function JobsTab() {
 }
 
 /**
- * Open jobs of verified companies, best fit first, and the jobs the user saved. Fit is fit-v1,
+ * Open jobs of verified companies, best fit first, the jobs the user saved, and their applications
+ * with each status (Milestone 10, slice 6). Fit is fit-v1,
  * computed live by the API from skills and logistics only.
  */
 function JobsScreen() {
@@ -47,7 +49,8 @@ function JobsScreen() {
     retry: false,
   });
   const saved = useQuery({ queryKey: queryKeys.savedJobs(locale), queryFn: client.listSavedJobs, enabled: isSignedIn === true && view === "saved", retry: false });
-  const current = view === "forYou" ? feed : saved;
+  const applied = useMyApplications(isSignedIn === true && view === "applied");
+  const current = view === "forYou" ? feed : view === "saved" ? saved : applied;
 
   const header = (
     <View style={styles.gap}>
@@ -62,6 +65,7 @@ function JobsScreen() {
         items={[
           { value: "forYou", label: t("jobFeed.forYou") },
           { value: "saved", label: t("jobFeed.saved") },
+          { value: "applied", label: t("jobFeed.applied") },
         ]}
       />
     </View>
@@ -94,15 +98,28 @@ function JobsScreen() {
               )}
             </View>
           )
-        ) : !saved.isSuccess ? (
-          <QueryState query={saved} skeleton={[180, 180]} header={header} />
+        ) : view === "saved" ? (
+          !saved.isSuccess ? (
+            <QueryState query={saved} skeleton={[180, 180]} header={header} />
+          ) : (
+            <View style={styles.gap}>
+              {header}
+              {saved.data.length === 0 ? (
+                <EmptyState icon="bookmark" title={t("jobFeed.savedEmpty")} description={t("jobFeed.savedEmptyDescription")} />
+              ) : (
+                saved.data.map((job) => <JobCard key={job.id} job={job} />)
+              )}
+            </View>
+          )
+        ) : !applied.isSuccess ? (
+          <QueryState query={applied} skeleton={[96, 96]} header={header} />
         ) : (
           <View style={styles.gap}>
             {header}
-            {saved.data.length === 0 ? (
-              <EmptyState icon="bookmark" title={t("jobFeed.savedEmpty")} description={t("jobFeed.savedEmptyDescription")} />
+            {applied.data.length === 0 ? (
+              <EmptyState icon="send" title={t("applications.emptyTitle")} description={t("applications.emptyBody")} />
             ) : (
-              saved.data.map((job) => <JobCard key={job.id} job={job} />)
+              applied.data.map((application) => <ApplicationCard key={application.id} application={application} />)
             )}
           </View>
         )}

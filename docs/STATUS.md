@@ -416,7 +416,7 @@ Mobile work between M9 and M10, each checked by hand on an iPhone (iOS 27, Expo 
 
 ## Milestone 10 plan (decided 2026-11-30)
 
-Applications, following [the 2026-11-28 plan](#plan-jobs-fit-score-and-a-mobile-first-app-decided-2026-11-28). Slices 1–5 are built (the API side and in-app notifications); the mobile and web screens for applying and applicants are not. See [jobs.md](jobs.md).
+Applications, following [the 2026-11-28 plan](#plan-jobs-fit-score-and-a-mobile-first-app-decided-2026-11-28). Slices 1–6 are built (the API side, in-app notifications, and applying on mobile); the web screens for applicants are not. See [jobs.md](jobs.md).
 
 ### Already decided (2026-11-28)
 
@@ -434,6 +434,7 @@ Applications, following [the 2026-11-28 plan](#plan-jobs-fit-score-and-a-mobile-
 4. **Applying again:** not after withdrawing or being declined: one application per job and candidate.
 5. **Closed and paused jobs:** no new applications; existing ones stay readable for the company and the candidate.
 6. **Who gets notified:** the candidate on shortlisted and declined (not on viewed); company members with the `recruit` roles on each new application.
+7. **Viewed is not shown to the candidate** (decided 2026-12-01): their applications read SUBMITTED until shortlisted, declined or withdrawn, and the API does not send them when a company opened it.
 
 ### Slices
 

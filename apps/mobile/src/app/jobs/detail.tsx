@@ -5,6 +5,7 @@ import type { JobDetail } from "@skillprove/validation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { StyleSheet, View } from "react-native";
+import { openApplication, useMyApplications } from "../../components/jobs/applications";
 import { FitBadge } from "../../components/jobs/job-card";
 import { QueryState } from "../../components/query-state";
 import { Screen } from "../../components/shell/screen";
@@ -17,7 +18,7 @@ import { useI18n } from "../../theme/preferences-provider";
 export default function JobDetailScreen() {
   const { jobId } = useLocalSearchParams<{ jobId: string }>();
   return (
-    <Screen showBack footer={<SaveBar jobId={jobId} />}>
+    <Screen showBack footer={<ActionBar jobId={jobId} />}>
       <SignedInGate>
         <DetailContent jobId={jobId} />
       </SignedInGate>
@@ -40,11 +41,16 @@ function usePatchDetail(jobId: string) {
 
 const isNotFound = (error: unknown) => error instanceof ApiClientError && error.status === 404;
 
-function SaveBar({ jobId }: { jobId: string }) {
+/**
+ * Apply (or, once applied, the application's status, which opens it) and Save. One application per
+ * job: after withdrawing or being declined, the status stays here instead of Apply.
+ */
+function ActionBar({ jobId }: { jobId: string }) {
   const { t, locale } = useI18n();
   const client = useApiClient();
   const queryClient = useQueryClient();
   const detail = useJobDetail(jobId);
+  const applications = useMyApplications();
   const patch = usePatchDetail(jobId);
   const toggle = useMutation({
     mutationFn: (save: boolean) => (save ? client.saveJob(jobId) : client.unsaveJob(jobId)),
@@ -55,13 +61,34 @@ function SaveBar({ jobId }: { jobId: string }) {
   });
   if (!detail.isSuccess) return null;
   const saved = detail.data.isSaved;
+  const application = applications.data?.find((a) => a.job.id === jobId) ?? null;
   return (
     <View style={styles.gapSmall}>
       {toggle.isError && <Alert tone="error" message={errorMessage(t, toggle.error)} />}
+      {application ? (
+        <Button
+          label={t("applications.applied", { status: t(`applications.status.${application.status}`) })}
+          accessibilityHint={t("applications.viewApplication")}
+          icon="check"
+          variant="secondary"
+          onPress={() => openApplication(application.id)}
+          fullWidth
+        />
+      ) : (
+        <Button
+          label={t("applications.apply")}
+          icon="send"
+          variant="glow"
+          // Until the user's applications load, Apply waits, so it never shows for a job already applied to.
+          disabled={!applications.isSuccess}
+          onPress={() => router.push({ pathname: "/jobs/apply", params: { jobId } })}
+          fullWidth
+        />
+      )}
       <Button
         label={t(saved ? "jobFeed.detail.unsave" : "jobFeed.detail.save")}
         icon="bookmark"
-        variant={saved ? "outline" : "glow"}
+        variant="outline"
         loading={toggle.isPending}
         onPress={() => toggle.mutate(!saved)}
         fullWidth

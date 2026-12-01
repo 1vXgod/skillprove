@@ -45,7 +45,7 @@ All signed in; there are no public job pages. Candidates only ever see **open** 
 | `GET /companies/:id/followers` | Members only: `{ count }`. No endpoint returns who follows |
 | `GET /jobs/:jobId/apply` | Milestone 10. Before applying: exactly what the company will see (`shown`: the profile as verified companies see it under the candidate's settings, also when it is otherwise private) and the fit it will get (from that view only), with a `previewId`. 404 unless open; `PROFILE_REQUIRED` without a profile |
 | `POST /jobs/:jobId/apply` | `{ confirm: true, previewId }`. Stores the fit snapshot and the consent record (when, and exactly what the preview showed; shared with this company for this application only). `PREVIEW_CHANGED` if what the company would see changed since the preview, `ALREADY_APPLIED` (also after withdrawing), `JOB_NOT_OPEN` |
-| `GET /me/applications` | The user's applications, newest first, with status, the fit the company got and its date |
+| `GET /me/applications` | The user's applications, newest first, with status, the fit the company got and its date. A company opening one is not shown: VIEWED reads as SUBMITTED, and there is no `viewedAt` (decided 2026-12-01) |
 | `POST /me/applications/:id/withdraw` | Final; `APPLICATION_FINAL` if already declined or withdrawn |
 
 ### How fit is computed here
@@ -83,19 +83,22 @@ Milestone 10, slice 5. Every notification type, not only applications: company i
 
 - `presentNotification` in `packages/shared` turns a stored row into the message and target. An unknown template, or a payload without the expected IDs, gives `null`, and the apps show a generic line with no link rather than a raw key.
 - **Web:** a bell in the header with the unread count (rechecked every minute and on focus), and `/notifications`. Opening one marks it read and goes to its page, switching to its company first. New applications open the job until the applicants table (slice 7); a candidate's own application has no web page, so it says to use the app.
-- **Mobile:** a bell next to Profile on every tab screen, and a Notifications screen. Invitations open Settings, verification the Company tab (on the first company), new applications the company's job, and the candidate's own applications the job detail.
+- **Mobile:** a bell next to Profile on every tab screen, and a Notifications screen. Invitations open Settings, verification the Company tab (on the first company), new applications the company's job, and the candidate's own applications their application screen.
 - Push notifications are Milestone 11.
 - Database and route tests ran against a local database. The web page has browser tests. Checked by hand on an iPhone (iOS, Expo Go) and the web on 2026-12-01; Android not verified.
 
 ## Mobile (candidates)
 
-The **Jobs** tab, after Home. Screens in `apps/mobile/src/app/(tabs)/jobs.tsx` and `apps/mobile/src/app/jobs/detail.tsx`.
+The **Jobs** tab, after Home. Screens in `apps/mobile/src/app/(tabs)/jobs.tsx` and `apps/mobile/src/app/jobs/` (`detail`, `apply`, `application`).
 
 - **For you:** open jobs, best live fit first, with the fit number and bar on each card. Pull to refresh, and "Show more jobs" for the next page. A line says fit uses only skills and work preferences.
 - **Saved:** saved jobs that are still open.
-- **Job detail:** the fit and its three parts with their weights; why (each skill's evidence, level and credit, and whether work arrangement, employment type and location match); what would raise it ("+N points", with **Take the assessment** where one exists, which opens the Tests tab with its usual confirmation before an attempt starts); then the description, salary (information only), language and date. Save is fixed at the bottom. Follow and unfollow sit with the company.
+- **Applied:** the user's applications, newest first, with status (Submitted, Shortlisted, Declined, Withdrawn) and date, also for jobs that have closed since. Each opens its application.
+- **Job detail:** the fit and its three parts with their weights; why (each skill's evidence, level and credit, and whether work arrangement, employment type and location match); what would raise it ("+N points", with **Take the assessment** where one exists, which opens the Tests tab with its usual confirmation before an attempt starts); then the description, salary (information only), language and date. **Apply** and Save are fixed at the bottom; once applied, Apply becomes the application's status, which opens it. Follow and unfollow sit with the company.
 - A closed or paused job shows that it is no longer open.
-- Checked by hand on an iPhone (iOS, Expo Go) on 2026-11-30. No automated screen tests; Android not verified.
+- **Apply** (Milestone 10, slice 6) opens a preview: every item the company will see (sections the candidate's settings keep from companies are marked "Not shared"), and the fit the company gets, with a note that it is a guide. **Apply and share** asks once more in a dialog, then sends the preview's `previewId`. If what the company would see changed in the meantime (`PREVIEW_CHANGED`), the preview reloads with a warning and nothing is sent. Without a profile it offers to create one.
+- **Application:** status and dates, when the profile was shared, the fit the company got (taken when applying), a link to the job while it is open, and **Withdraw application** with a confirmation until it is declined or withdrawn.
+- Checked by hand on an iPhone (iOS, Expo Go): the feed, saved jobs and job detail on 2026-11-30; applying, the Applied view and withdrawing on 2026-12-01. Their helpers have unit tests and the API has route tests; no automated screen tests. Android not verified.
 
 ## Demo jobs
 
@@ -106,7 +109,7 @@ Jobs can be open only for a verified company, so the seed marks **the demo compa
 ## Not built yet
 
 - **Following does not change the feed.** Candidates can follow and unfollow, and companies see a follower count, but the feed does not show followed companies' new jobs or assessments. The mobile screen says so. Not scheduled yet; it would fit the "what to do next" Home (Milestone 11).
-- **Applying** is Milestone 10.
+- **Applicants on the web** (the table per job and the application detail) are Milestone 10, slice 7.
 - **Search and filters** in the feed wait for Milestone 12; the feed ranks the 500 newest open jobs.
 - **Push notifications** for new jobs are Milestone 11.
 
