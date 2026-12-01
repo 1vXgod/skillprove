@@ -276,7 +276,7 @@ These are rules, not features. Current gaps against them: principle 3 (the candi
 
 ## Roadmap
 
-M1–M7 stay as they are. M8 onward was reordered on 2026-11-28 for job posts with a fit score and a mobile-first app (see [the plan](#plan-jobs-fit-score-and-a-mobile-first-app-decided-2026-11-28)): jobs and applications come before assessment invitations, and push notifications move earlier. Old numbers: invitations were M9, company results M10, discovery M11, AI evaluation M12, notifications M13.
+M1–M7 stay as they are. Order from 2026-12-01: 11a, then 12, then 11b once a development build is decided (Expo Go has no remote push). M8 onward was reordered on 2026-11-28 for job posts with a fit score and a mobile-first app (see [the plan](#plan-jobs-fit-score-and-a-mobile-first-app-decided-2026-11-28)): jobs and applications come before assessment invitations, and push notifications move earlier. Old numbers: invitations were M9, company results M10, discovery M11, AI evaluation M12, notifications M13.
 
 | # | Milestone | Unblocks | Status |
 |---|---|---|---|
@@ -286,7 +286,8 @@ M1–M7 stay as they are. M8 onward was reordered on 2026-11-28 for job posts wi
 | 8 | Company onboarding: create a company, profile, owner membership, team invitations. Unverified companies can draft jobs; publishing needs verification | Loop step 1 for real companies; jobs | ✅ Done (PRs #49–#58): companies, team roles with a last-owner rule, invite links, Leave company, verification requests with a manual checklist, web screens, mobile read view. See [companies.md](companies.md) |
 | 9 | **Jobs and fit:** job posts (web editor), the candidate jobs feed and job detail (mobile first), fit `fit-v1` shown to the candidate (live), **company follow** (candidates follow companies; the feed shows their new jobs and assessments; companies see a follower count only) | Mobile-first jobs | ✅ Done (PRs #60–#67): job posts with publish and close, `fit-v1`, the candidate feed and job detail on mobile, save, follow, demo jobs. Following does not change the feed yet. See [jobs.md](jobs.md) and the [summary](#milestone-9-summary) |
 | 10 | **Applications:** one-tap apply with a dated fit snapshot, the candidate's applications, the company applicants table through `getCandidateView`, status changes, in-app notifications | Loop step 6 for applicants | ✅ Done (PRs #74–#80 and slice 8): apply with explicit consent on mobile, applicants on the web, in-app notifications, demo applications. See [jobs.md](jobs.md) and the [summary](#milestone-10-summary) |
-| 11 | **Mobile-first platform:** Expo push (opt-in, at most one a day, new jobs only at fit ≥ 70), device registration, a sending job (the queue part of M16 moves here), the "what to do next" Home, the new tabs (Home, Jobs, Skills, Profile), company authoring read-only on mobile, a shareable Skill Passport link and QR (verified skills only, revocable) | Vision §7 push | Not started |
+| 11a | **Mobile-first, part 1 (Expo Go):** the "what to do next" Home, the new tabs (Home, Jobs, Skills, Profile, Company for members), a shareable Skill Passport link and QR (verified skills only, revocable) | Candidate engagement; sharing verified skills | Next: [plan](#milestone-11a-plan-decided-2026-12-01) |
+| 11b | **Mobile-first, part 2 (development build):** Expo push (opt-in, at most one a day, new jobs only at fit ≥ 70), device registration, a sending job (the queue part of M16 moves here); with the other development-build items (Android sign-in in Expo Go, native Google sign-in, the shrinking tab bar) | Vision §7 push | After Milestone 12, once a development build is decided |
 | 12 | **Discovery and invitations:** discoverable candidates ranked by fit per job, **saved candidates** (private to the company; the candidate is not notified), assessment invitations (accept/decline, deadlines, optional passing score), company results for invited candidates | Loop step 2; Vision §5 | Not started |
 | 13 | AI-assisted evaluation with human review, for short-answer, scenario and practical questions (makes them takeable) | Vision §6 AI evaluation | Not started |
 | 14 | Files and media (Cloudflare R2): profile photos, file submissions | Vision §4 photo, §11 file access | Not started |
@@ -417,6 +418,63 @@ Mobile work between M9 and M10, each checked by hand on an iPhone (iOS 27, Expo 
 | #70 | **Static tab bar:** shrink on scroll could not be made to work in Expo Go, so the bar stays full size; a known limitation in [design-system.md](design-system.md#known-limitation-the-tab-bar-does-not-shrink-on-scroll) |
 | #71 | **Company tab as a read-only hub:** company, role, verification (with the team's note), follower count, Leave company, then Assessments, Team and (owners and admins) pending Invitations as their own screens |
 | #72 | **Company tab Jobs:** the company's jobs with a status filter and a read-only job detail |
+
+## Milestone 11a plan (decided 2026-12-01)
+
+The parts of Milestone 11 that work in Expo Go: the "what to do next" Home, the new tabs and a shareable Skill Passport link. Push notifications need a development build (Expo Go has no remote push from SDK 53 on), so they move to Milestone 11b, together with the other development-build items (Android sign-in in Expo Go, native Google sign-in, the shrinking tab bar). Order after this: Milestone 12, then 11b once a development build is decided. Nothing here is built yet.
+
+### Already decided (2026-11-28 and 2026-12-01)
+
+- **Tabs:** Home, Jobs, Skills (the Skill Passport and taking assessments together), Profile, and Company for company members. At most five, as today.
+- **Home** is a "what to do next" list: finish your profile, jobs that fit, the assessment that would raise your fit most, application updates.
+- **Share link:** a long random token of which only the hash is stored; revocable and optionally expiring; **verified skills and medals only**, with no name or contact details unless decided otherwise; the page is not indexed; the public route is rate-limited and added to `public-routes.ts` on purpose; the token is never logged.
+
+### Decided 2026-12-01
+
+1. **Up to 5 active share links** per candidate, each with a label (such as "Teknika interview") and revoked on its own.
+2. **Shown once:** only the token's hash is stored, so a link and its QR code are shown once, when created; afterwards the candidate creates a new one.
+3. **Expiry:** 7, 30 or 90 days, or never; **30 days by default**.
+4. **Per skill on the page:** level, medal, an outdated marker and the month it was last verified. **No numeric score.**
+5. **No identity** on the page: no name, photo, headline or contact details.
+6. **Private profiles can share:** creating a link is an explicit act, and it shares verified skills only.
+7. **View counts:** the candidate sees how many times each link was opened and when last. No viewer data is kept.
+8. **Rate limits in Postgres** (no new service): 30 page loads a minute and 10 failed lookups per 10 minutes, each per hashed client address.
+9. **The token travels in the URL fragment**, so it never reaches a server or platform log.
+10. **Next steps on the web Home too**; share links are managed on mobile only.
+11. **Home layout:** "What to do next" on top, today's Home content below.
+12. **Link address:** the web dev server's cloudflared address, as `EXPO_PUBLIC_WEB_URL`. Quick tunnels change address on every restart, so it is read from the running cloudflared when slice 6 needs it (on 2026-12-01 both tunnels were down after a network change).
+
+### Design
+
+**Next steps.** A pure function in `packages/shared` ranks what to do next from the candidate's data; `GET /me/next-steps` returns the top items, each with the IDs its screen needs (never names or scores beyond what the candidate already sees):
+
+| Item | When | Opens |
+|---|---|---|
+| Continue an assessment | An attempt in progress | The attempt |
+| Application update | An unread shortlisted or declined notification | The application |
+| Company invitation | A pending invitation to the user's email | Invitations |
+| Finish your profile | Profile completeness below 100% (the next missing item first) | That item |
+| Jobs that fit | Up to three open jobs with live fit ≥ 70, best first | The job |
+| Raise your fit | The takeable assessment with the largest gain across those jobs | The assessment |
+
+**Tabs.** `(tabs)` becomes Home, Jobs, Skills, Profile (+ Company). Skills has two views, like Jobs: **Passport** and **Take a test**. Profile becomes a tab, so the header's Profile button goes; Settings is reached from Profile; the notifications bell stays in the header. Existing deep links (`/take?assessmentId=`, `/skill-passport`, notification targets) keep working.
+
+**Share link.**
+- Token: 32 random bytes (base64url, 256 bits). Only its SHA-256 is stored; the token is returned once, when the link is created. At most 5 active links per candidate, each labelled, expiring after 7, 30 (default) or 90 days or never.
+- The token travels in the URL **fragment** (`/passport#<token>`), so it never reaches a server or platform access log. The public page reads it in the browser and sends it to the API in a header. Our code never logs the header or the token; a test checks that nothing logged contains it.
+- `GET /api/v1/passport` (public, listed in `public-routes.ts` with a comment): verified skills with level, medal, outdated marker and the month last verified, and the link's own dates. No numeric score and no identity. Private profiles can share. Unknown, revoked and expired tokens all get the same 404. Responses carry `X-Robots-Tag: noindex, nofollow` and `Cache-Control: no-store`; the page has a `noindex` meta tag and `Referrer-Policy: no-referrer`.
+- Rate limits on the public route, kept in Postgres: 30 page loads a minute and 10 failed lookups per 10 minutes, per hashed client address (no raw address stored).
+- Candidates create, list and revoke links (`/me/passport/links`), on mobile only; each shows its view count and last view, with no viewer data. Creating and revoking are audited with IDs only. Links are deleted with the account.
+
+### Slices
+
+1. **Next steps:** the ranking function with unit tests, `GET /me/next-steps`, the api-client method, route tests.
+2. **Home, mobile and web:** "What to do next" at the top of Home, today's content below; each item opens its screen; an empty state for a new candidate. iPhone check and browser tests.
+3. **Tabs:** Home, Jobs, Skills, Profile (+ Company); the Skills screen with Passport and Take a test; Profile as a tab with Settings inside; deep links kept; `tabs.ts` tests. iPhone check, including Liquid Glass.
+4. **Share links, data and API:** `PassportShareLink` (user, token hash, label, expiry, revoked, created, view count and last view) with database rules (hash unique, at most 5 active per user), the Postgres rate-limit table, the candidate endpoints, the public endpoint with uniform 404s and noindex headers, audit, deletion policy in `database.md`. Database and route tests, including "the token is never logged".
+5. **Public page (web):** `/passport#token`, public in the web proxy too: verified skills with levels and medals, what "verified" means, an expired-or-revoked state; noindex and no-referrer. Browser tests and screenshots (light, dark, 360 px).
+6. **Mobile sharing:** in Profile, create a link (label, expiry), shown once with a QR code, the share sheet and copy; the list of links with revoke. iPhone check.
+7. **Docs and an M11a summary:** what is public and why, `authentication.md` (the public route), `candidate-profiles.md`.
 
 ## Milestone 10 plan (decided 2026-11-30)
 
