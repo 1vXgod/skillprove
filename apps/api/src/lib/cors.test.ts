@@ -36,9 +36,9 @@ describe("evaluateCors", () => {
     expect(result.headers["Access-Control-Allow-Headers"]).toContain("Authorization");
   });
 
-  it("allows the Idempotency-Key header that AI generation sends", () => {
+  it("allows the Idempotency-Key header that AI generation sends, and the share token the public passport page sends", () => {
     const allowedHeaders = evaluate(allowed[0] ?? "", "OPTIONS", "POST").headers["Access-Control-Allow-Headers"] ?? "";
-    expect(allowedHeaders.split(", ")).toEqual(["Authorization", "Content-Type", "Accept", "Idempotency-Key"]);
+    expect(allowedHeaders.split(", ")).toEqual(["Authorization", "Content-Type", "Accept", "Idempotency-Key", "X-Passport-Token"]);
   });
 
   it("rejects a preflight from a disallowed origin", () => {

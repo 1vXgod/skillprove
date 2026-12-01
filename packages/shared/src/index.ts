@@ -6,7 +6,7 @@ export const API_BASE_PATH = `/api/${API_VERSION}`;
  * must be listed, or the browser blocks the request before it is sent and the client reports a
  * network error. The api-client tests check this.
  */
-export const CORS_ALLOWED_REQUEST_HEADERS = ["Authorization", "Content-Type", "Accept", "Idempotency-Key"] as const;
+export const CORS_ALLOWED_REQUEST_HEADERS = ["Authorization", "Content-Type", "Accept", "Idempotency-Key", "X-Passport-Token"] as const;
 
 export const API_ERROR_CODES = [
   "BAD_REQUEST",
@@ -51,6 +51,7 @@ export const API_ERROR_CODES = [
   "APPLICATION_FINAL",
   /** What the company would see changed since the preview. Clients show the new preview to confirm again. */
   "PREVIEW_CHANGED",
+  "LINK_LIMIT",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
@@ -74,3 +75,4 @@ export * from "./applicant";
 export * from "./notification";
 export * from "./my-application";
 export * from "./next-steps";
+export * from "./passport-share";

@@ -74,6 +74,7 @@ export const en = {
     profileRequired: "Create your profile first. Taking assessments and applying for jobs both need one.",
     jobNotOpen: "This job is no longer open, so it takes no applications.",
     alreadyApplied: "You have already applied to this job.",
+    linkLimit: "You already have 5 active links. Revoke one to create another.",
     applicationFinal: "This application was declined or withdrawn, so it can no longer change.",
     previewChanged: "What the company would see has changed. Check the new preview and confirm again.",
     attemptsExhausted: "You have used every attempt for this assessment.",

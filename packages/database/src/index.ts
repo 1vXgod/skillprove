@@ -160,3 +160,13 @@ export {
   type JobApplicationRecord,
 } from "./repositories/job-applications";
 export { listNotifications, listUnreadApplicationUpdates, markAllNotificationsRead, markNotificationRead, type NotificationRecord } from "./repositories/notifications";
+export {
+  createPassportShareLink,
+  hitRateLimit,
+  listPassportShareLinks,
+  openSharedPassport,
+  PassportLinkError,
+  peekRateLimit,
+  revokePassportShareLink,
+  type PassportLinkRecord,
+} from "./repositories/passport-share";
