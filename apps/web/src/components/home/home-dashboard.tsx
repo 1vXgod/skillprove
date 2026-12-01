@@ -1,20 +1,23 @@
 "use client";
 
-import { availableCount, continueAttempt, passportSkillCount, profileCompleteness, recentActivity, topVerifiedSkills, type ActivityKind, type ProfileCompletenessItem } from "@skillprove/shared";
+import { availableCount, passportSkillCount, profileCompleteness, recentActivity, topVerifiedSkills, type ActivityKind } from "@skillprove/shared";
 import { formatDate, formatNumber } from "@skillprove/shared/i18n";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useI18n } from "../../lib/i18n";
+import { COMPLETENESS_LINKS } from "../../lib/next-steps";
 import { errorMessage, queryKeys, useApiClient } from "../../lib/use-api";
 import { ClipboardIcon, InboxIcon, SuccessIcon, UserIcon } from "../icons";
 import { MedalFor } from "../passport/medal";
+import { NextSteps } from "./next-steps";
 import { Alert, Badge, Button, buttonClasses, Card, CardContent, EmptyState, HeroCard, Progress, SkillRow, Skeleton, StatCard } from "../ui";
 
 /**
- * The candidate home (Milestone 7 polish, step 3): a greeting, the attempt in progress if any,
- * three real numbers, the Skill Passport, recent activity, profile completeness and a way into
- * the assessments. Each card loads, fails and retries on its own. Every value comes from the API.
+ * The candidate home (Milestone 7 polish, step 3): a greeting, "What to do next" (Milestone 11a;
+ * it also offers the attempt in progress), three real numbers, the Skill Passport, recent
+ * activity, profile completeness and a way into the assessments. Each card loads, fails and
+ * retries on its own. Every value comes from the API.
  */
 export function HomeDashboard() {
   const { t, locale } = useI18n();
@@ -26,7 +29,6 @@ export function HomeDashboard() {
   const firstName = profile.data?.fullName.trim().split(/\s+/)[0];
   const skillCount = passport.data ? passportSkillCount(passport.data) : 0;
   const completeness = profile.isSuccess && passport.isSuccess ? profileCompleteness(profile.data, skillCount) : null;
-  const open = takeable.data ? continueAttempt(takeable.data.items) : null;
   // Completeness needs both the profile and the Skill Passport; until then, show whichever is not ready.
   const completenessWait: UseQueryResult<unknown> = profile.isSuccess ? passport : profile;
 
@@ -37,22 +39,7 @@ export function HomeDashboard() {
         <p className="type-body text-muted-foreground">{t("home.subtitle")}</p>
       </header>
 
-      {open && (
-        <section aria-labelledby="home-continue" className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-secondary p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <div className="flex items-start gap-3">
-            <span aria-hidden="true" className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <ClipboardIcon size={18} />
-            </span>
-            <div>
-              <h2 id="home-continue" className="type-h4 text-foreground">{t("home.continueTitle")}</h2>
-              <p className="type-body-small text-muted-foreground">{t("home.continueBody", { title: open.title })}</p>
-            </div>
-          </div>
-          <Link href={`/take/${encodeURIComponent(open.attemptId)}`} className={buttonClasses({ variant: "glow" })}>
-            {t("home.continueAction")}
-          </Link>
-        </section>
-      )}
+      <NextSteps />
 
       <section aria-label={t("home.title")} className="grid gap-4 sm:grid-cols-3">
         <Loaded query={passport} skeleton="h-32">
@@ -186,19 +173,6 @@ export function HomeDashboard() {
     </div>
   );
 }
-
-/** Where each missing profile item is added. */
-const COMPLETENESS_LINKS: Record<ProfileCompletenessItem, string> = {
-  profile: "/profile",
-  headline: "/profile",
-  skills: "/skill-passport",
-  experience: "/profile",
-  biography: "/profile",
-  location: "/profile",
-  education: "/profile",
-  languages: "/profile",
-  preferences: "/profile",
-};
 
 function CardHeaderRow({ title, href, linkLabel }: { title: string; href?: string; linkLabel?: string }) {
   return (

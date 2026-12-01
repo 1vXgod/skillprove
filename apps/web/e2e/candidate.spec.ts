@@ -386,6 +386,7 @@ test.describe("home", () => {
     openAttemptId: null,
     ...overrides,
   });
+  const steps = (items: unknown[]) => () => okJson({ items });
 
   test("greets by first name and shows real numbers, the Skill Passport, activity, completeness and the way to assessments", async ({ page }) => {
     const openAttemptId = "99999999-9999-4999-8999-999999999999";
@@ -394,15 +395,15 @@ test.describe("home", () => {
       "GET /me/skill-passport": () => okJson(passport),
       "GET /me/assessments": () =>
         okJson({ items: [takeableItem({}), takeableItem({ assessmentId: "88888888-8888-4888-8888-888888888888", title: "Pyetje SQL", attemptsUsed: 1, openAttemptId }), takeableItem({ assessmentId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", attemptsUsed: 3 })] }),
+      "GET /me/next-steps": steps([{ kind: "continueAttempt", attemptId: openAttemptId, title: "Pyetje SQL" }, { kind: "finishProfile", item: "experience", percent: 56 }]),
     });
     await page.goto(`${HARNESS}?screen=home`);
     await hydrated(page);
 
     await expect(page.getByRole("heading", { level: 1, name: t("home.greeting", { name: "Arta" }) })).toBeVisible();
-    // The attempt in progress, with a way back into it.
-    const banner = page.locator("section", { has: page.getByRole("heading", { name: t("home.continueTitle") }) });
-    await expect(banner.getByText(t("home.continueBody", { title: "Pyetje SQL" }))).toBeVisible();
-    await expect(banner.getByRole("link", { name: t("home.continueAction") })).toHaveAttribute("href", `/take/${openAttemptId}`);
+    // The attempt in progress is the first thing to do, with a way back into it.
+    await expect(page.getByRole("link", { name: new RegExp(t("nextSteps.continueTitle")) })).toHaveAttribute("href", `/take/${openAttemptId}`);
+    await expect(page.getByText(t("nextSteps.continueBody", { title: "Pyetje SQL" }))).toBeVisible();
     // Real numbers: one verified skill, 5 of 9 profile items (56%), one assessment that can be started.
     const stats = page.getByRole("region", { name: t("home.title") });
     await expect(stats.getByText(t("home.statVerified"))).toBeVisible();
@@ -415,7 +416,7 @@ test.describe("home", () => {
     await expect(page.getByText(t("home.activity.submitted", { title: "Python bazë" }))).toBeVisible();
     await expect(page.getByText(t("home.activity.verified", { title: "Vlerësim SQL" }))).toHaveCount(0);
     // Completeness points at the next missing item.
-    await expect(page.getByRole("link", { name: t("completeness.items.experience") })).toHaveAttribute("href", "/profile");
+    await expect(page.getByRole("link", { name: t("completeness.items.experience"), exact: true })).toHaveAttribute("href", "/profile");
     await expect(page.getByText(t("home.availableOne"))).toBeVisible();
   });
 
@@ -424,14 +425,17 @@ test.describe("home", () => {
       "GET /me/profile": () => ({ status: 404, json: { success: false, error: { code: "NOT_FOUND", message: "No profile." } } }),
       "GET /me/skill-passport": () => okJson({ verified: [], inAssessment: [], selfReported: [] }),
       "GET /me/assessments": () => okJson({ items: [] }),
+      "GET /me/next-steps": steps([{ kind: "finishProfile", item: "profile", percent: 0 }]),
     });
     await page.goto(`${HARNESS}?screen=home`);
     await hydrated(page);
     await expect(page.getByRole("heading", { level: 1, name: t("home.greetingNoName") })).toBeVisible();
-    await expect(page.getByRole("heading", { name: t("home.continueTitle") })).toHaveCount(0);
+    await expect(page.getByText(t("nextSteps.welcomeTitle"))).toBeVisible();
+    await expect(page.getByText(t("nextSteps.welcomeBody"))).toBeVisible();
     await expect(page.getByText(t("home.passportEmpty"))).toBeVisible();
     await expect(page.getByText(t("home.activityEmpty"))).toBeVisible();
-    await expect(page.getByRole("link", { name: t("completeness.items.profile") })).toHaveAttribute("href", "/profile");
+    // The welcome and the completeness card both lead to the profile ("Create profile").
+    for (const link of await page.getByRole("link", { name: t("completeness.items.profile"), exact: true }).all()) await expect(link).toHaveAttribute("href", "/profile");
     await expect(page.getByText(t("home.takeEmpty"))).toBeVisible();
   });
 
@@ -441,6 +445,7 @@ test.describe("home", () => {
       "GET /me/profile": () => okJson(ownProfile()),
       "GET /me/skill-passport": () => (passportCalls++ === 0 ? { status: 503, json: { success: false, error: { code: "SERVICE_UNAVAILABLE", message: "Down." } } } : okJson(passport)),
       "GET /me/assessments": () => okJson({ items: [takeableItem({})] }),
+      "GET /me/next-steps": steps([]),
     });
     await page.goto(`${HARNESS}?screen=home`);
     await hydrated(page);
@@ -457,12 +462,98 @@ test.describe("home", () => {
       "GET /me/profile": () => okJson(ownProfile()),
       "GET /me/skill-passport": () => okJson(passport),
       "GET /me/assessments": () => okJson({ items: [takeableItem({ openAttemptId: "99999999-9999-4999-8999-999999999999", attemptsUsed: 1 })] }),
+      "GET /me/next-steps": steps(everyStep),
     });
     await page.goto(`${HARNESS}?screen=home`);
     await hydrated(page);
     await page.waitForLoadState("networkidle");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
+});
+
+const everyStep = [
+  { kind: "continueAttempt", attemptId: "99999999-9999-4999-8999-999999999999", title: "Pyetje SQL" },
+  { kind: "applicationUpdate", notificationId: "a1111111-1111-4111-8111-111111111111", applicationId: "a2222222-2222-4222-8222-222222222222", status: "SHORTLISTED" },
+  { kind: "companyInvitations", count: 2 },
+  { kind: "finishProfile", item: "experience", percent: 56 },
+  { kind: "jobFit", jobId: "a3333333-3333-4333-8333-333333333333", title: "Zhvillues/e backend", companyName: "Teknika", fit: 82 },
+  { kind: "raiseFit", assessmentId: "a4444444-4444-4444-8444-444444444444", assessmentTitle: "SQL në praktikë", skillName: "SQL", gain: 12, jobId: "a3333333-3333-4333-8333-333333333333", jobTitle: "Zhvillues/e backend" },
+];
+const homeBasics = {
+  "GET /me/profile": () => okJson(ownProfile()),
+  "GET /me/skill-passport": () => okJson(passport),
+  "GET /me/assessments": () => okJson({ items: [] }),
+};
+
+test.describe("what to do next", () => {
+  test("lists every kind of item, links those with a page here and points jobs and applications to the app", async ({ page }) => {
+    const requests = await mockApi(page, {
+      ...homeBasics,
+      "GET /me/next-steps": () => okJson({ items: everyStep }),
+      "POST /me/notifications/a1111111-1111-4111-8111-111111111111/read": () => okJson({ id: "a1111111-1111-4111-8111-111111111111", message: "applicationShortlisted", target: null, readAt: NOW, createdAt: NOW }),
+    });
+    await page.goto(`${HARNESS}?screen=home`);
+    await hydrated(page);
+    await expect(page.getByRole("heading", { name: t("nextSteps.title") })).toBeVisible();
+    await expect(page.getByRole("link", { name: new RegExp(t("nextSteps.continueTitle")) })).toHaveAttribute("href", "/take/99999999-9999-4999-8999-999999999999");
+    await expect(page.getByRole("link", { name: new RegExp(t("nextSteps.invitationsTitle", { count: 2 })) })).toHaveAttribute("href", "/company");
+    await expect(page.getByRole("link", { name: new RegExp(t("nextSteps.profileTitle", { percent: 56 })) })).toHaveAttribute("href", "/profile");
+    await expect(page.getByRole("link", { name: new RegExp(t("nextSteps.raiseTitle", { gain: 12 })) })).toHaveAttribute("href", "/take");
+    await expect(page.getByText(t("nextSteps.raiseBody", { assessment: "SQL në praktikë", skill: "SQL", job: "Zhvillues/e backend" }))).toBeVisible();
+    // Jobs and applications live in the app: no link, a note instead.
+    await expect(page.getByText(t("nextSteps.jobFitBodyWeb", { company: "Teknika", fit: 82 }))).toBeVisible();
+    await expect(page.getByRole("link").filter({ hasText: t("nextSteps.jobFitBodyWeb", { company: "Teknika", fit: 82 }) })).toHaveCount(0);
+    await expect(page.getByText(t("nextSteps.shortlistedTitle"))).toBeVisible();
+    await page.getByRole("button", { name: t("notificationCenter.markRead") }).click();
+    await expect.poll(() => requests.some((r) => r.method === "POST" && r.path === "/me/notifications/a1111111-1111-4111-8111-111111111111/read")).toBe(true);
+  });
+
+  test("says when there is nothing to do", async ({ page }) => {
+    await mockApi(page, { ...homeBasics, "GET /me/next-steps": () => okJson({ items: [] }) });
+    await page.goto(`${HARNESS}?screen=home`);
+    await hydrated(page);
+    await expect(page.getByText(t("nextSteps.emptyTitle"))).toBeVisible();
+    await expect(page.getByText(t("nextSteps.emptyBodyWeb"))).toBeVisible();
+  });
+
+  test("keeps the rest of Home working when the list cannot load", async ({ page }) => {
+    await mockApi(page, { ...homeBasics, "GET /me/next-steps": () => ({ status: 503, json: { success: false, error: { code: "SERVICE_UNAVAILABLE", message: "Down." } } }) });
+    await page.goto(`${HARNESS}?screen=home`);
+    await hydrated(page);
+    await expect(page.getByText(t("errors.loadFailed"))).toBeVisible();
+    await expect(page.getByText(t("home.passportTitle"))).toBeVisible();
+  });
+});
+
+// Screenshots for review, only when asked: SCREENSHOT_DIR=<folder> pnpm exec playwright test candidate.spec.ts -g "home screenshots"
+const SCREENSHOT_DIR = process.env.SCREENSHOT_DIR;
+test.describe("home screenshots", () => {
+  test.skip(!SCREENSHOT_DIR, "Set SCREENSHOT_DIR to take screenshots.");
+  const screens = {
+    list: { items: everyStep, profile: () => okJson(ownProfile()) },
+    welcome: { items: [{ kind: "finishProfile", item: "profile", percent: 0 }], profile: () => ({ status: 404, json: { success: false, error: { code: "NOT_FOUND", message: "No profile." } } }) },
+  } as const;
+  for (const [name, setup] of Object.entries(screens)) {
+    for (const [theme, width] of [["light", 1280], ["dark", 1280], ["light", 360]] as const) {
+      test(`${name} ${theme} ${width}`, async ({ page }) => {
+        await page.context().addCookies([
+          { name: "sp-locale", value: "sq", url: "http://localhost:3100" },
+          { name: "sp-theme", value: theme, url: "http://localhost:3100" },
+        ]);
+        await page.setViewportSize({ width, height: 900 });
+        await mockApi(page, {
+          "GET /me/profile": setup.profile,
+          "GET /me/skill-passport": () => okJson(name === "welcome" ? { verified: [], inAssessment: [], selfReported: [] } : passport),
+          "GET /me/assessments": () => okJson({ items: [] }),
+          "GET /me/next-steps": () => okJson({ items: setup.items }),
+        });
+        await page.goto(`${HARNESS}?screen=home`);
+        await hydrated(page);
+        await page.waitForLoadState("networkidle");
+        await page.screenshot({ path: `${SCREENSHOT_DIR}/home-${name}-${theme}-${width}.png`, fullPage: true });
+      });
+    }
+  }
 });
 
 test.describe("assessments to take", () => {
