@@ -37,6 +37,7 @@ export const queryKeys = {
   savedJobs: (locale: string) => ["saved-jobs", locale] as const,
   jobDetail: (id: string, locale: string) => ["job-detail", id, locale] as const,
   myApplications: ["my-applications"] as const,
+  passportLinks: ["passport-links"] as const,
   /** Prefix of `nextSteps`, to refresh it in every language. */
   nextStepsAll: ["next-steps"] as const,
   nextSteps: (locale: string) => ["next-steps", locale] as const,
