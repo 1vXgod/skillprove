@@ -214,6 +214,7 @@ function ProfileDetails({ profile }: { profile: OwnProfile }) {
         <LinkRow icon="award" label={t("nav.skillPassport")} onPress={() => router.push({ pathname: "/skills", params: { view: "passport" } })} />
         <Separator />
         <LinkRow icon="lock" label={t("nav.privacy")} onPress={() => router.push("/profile/privacy")} />
+        <LinkRow icon="share-2" label={t("shareLinks.entry")} onPress={() => router.push("/profile/share")} />
       </Card>
 
       <VerifiedSkillsSection shownToCompanies={profile.privacy.showVerifiedSkills} />
