@@ -29,9 +29,9 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | 3. Candidate takes the assessment | ✅ Milestone 7 slices 5–8, 13–14 and 17–18: published, fully objective `PUBLIC` assessments can be browsed and taken on mobile and web, with a server-side time limit. Assessments with short-answer, scenario or practical questions cannot be taken yet; their authors see a notice saying so (slice 20) |
 | 4. Evaluation | ✅ Automatic only, for multiple choice, true/false and multiple select (slices 1–2, 9–10). AI-assisted evaluation with human review is Milestone 13 |
 | 5. Verified score appears in the Skill Passport | ✅ Scoring writes verified scores through `recordVerifiedSkillScore`; the result screens and Skill Passport show them with a level and, from confidence 50, a medal. Checked on an iPhone and on the web |
-| 6. Company reviews and compares | ❌ No company access to attempts, results or candidates |
+| 6. Company reviews and compares | 🔄 For **applicants** (Milestone 10): the company sees what each applicant shared and the dated fit, and shortlists or declines, on the web. No access yet to invited candidates' attempts or results (Milestone 12), and no side-by-side comparison |
 
-**The loop does not work end to end yet.** Steps 1 and 3–5 work; steps 2 and 6 need Milestone 10 (applicants) and Milestone 12 (invitations).
+**The loop does not work end to end yet.** Steps 1 and 3–5 work, and step 6 works for applicants; step 2 and results for invited candidates need Milestone 12 (invitations).
 
 ## Status by vision section
 
@@ -50,7 +50,7 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Web: assessment results | ❌ | |
 | Web: Skill Passport | ✅ | `skill-passport/page.tsx`. Browser test "keeps verified, in-assessment and self-reported skills apart" and `skill-passport.db.test.ts` passed in CI #6. No real verified scores exist yet |
 | Web: profile management | ✅ | `profile/page.tsx`. `candidate-routes.db.test.ts`, `candidate-profile.db.test.ts` and the profile browser tests passed in CI #6. Profile tab confirmed by hand on 2026-11-25 |
-| Web: notifications | 🗄️ | `Notification` model only |
+| Web: notifications | ✅ | Bell with the unread count and `/notifications` (M10 slice 5). Browser tests; checked by hand on 2026-12-01 |
 | Web: account and security settings | 🔄 | `/account` shows email, status and company memberships. Security settings live on Clerk's hosted pages |
 | Web: platform administration | ❌ | See §3 administrators |
 | Mobile: candidate registration and sign-in | ✅ | Clerk hosted pages through the browser (`components/account-panel.tsx`). Confirmed by hand on an iPhone (iOS, Expo Go) on 2026-11-25. No automated test; Android not verified |
@@ -81,7 +81,8 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | See verified skill scores | ✅ | `/me/skill-passport` and both screens, now filled by automatic scoring (Milestone 7). Levels and medals shown from confidence 50 |
 | Profile visibility and privacy settings | ✅ | `/me/profile/privacy`, `getCandidateView`. Visibility tests in `skill-passport.db.test.ts`, the privacy route test and the privacy browser test passed in CI #6 |
 | Share the Skill Passport | ❌ | No share link or public passport |
-| Notifications | 🗄️ | |
+| Apply to jobs and follow applications | ✅ | Mobile (M10 slice 6): preview of exactly what the company sees, confirm, the Applied view, withdraw. API route tests; checked by hand on an iPhone (iOS, Expo Go) on 2026-12-01 |
+| Notifications | ✅ in-app | Web and mobile (M10 slice 5). Push is Milestone 11 |
 
 **Companies**
 
@@ -96,9 +97,10 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Send assessment invitations | ❌ | |
 | Track progress, review completed assessments, AI evaluation reports | ❌ | |
 | Compare candidates | ❌ | |
+| Review applicants | ✅ | Web (M10 slice 7): applicants per job, what each shared, the dated fit, shortlist and decline. Browser tests (API mocked); checked by hand on 2026-12-01 |
 | Assessment history | ✅ | Version history and restore (`/assessments/[id]/versions`), tested in `assessment-generation.db.test.ts` and route tests (CI #6) |
 | Save candidates | ❌ | |
-| Notifications | 🗄️ | |
+| Notifications | ✅ in-app | New applications (owners, admins, recruiters), invitations, verification decisions |
 
 **Platform administrators**
 
@@ -164,8 +166,8 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Feature | Status | Evidence / notes |
 |---|---|---|
 | Assessment invitations | ❌ | No table. Needs a new model |
-| Candidate and company notification events | 🗄️ | `Notification` model only |
-| In-app notifications | 🗄️ | |
+| Candidate and company notification events | ✅ | Invitations, verification decisions, new applications, shortlisted and declined; IDs only in payloads |
+| In-app notifications | ✅ | Web and mobile, with the unread count (M10 slice 5) |
 | Mobile push (Expo) | 🗄️ | `UserDevice` model only |
 | Email notifications | ❌ | No email provider |
 
@@ -245,11 +247,13 @@ These are rules, not features. Current gaps against them: principle 3 (the candi
 | Company: list and read assessments | ✅ | ✅ read-only, Company tab → Assessments |
 | Company: create, edit, AI-generate, publish assessments | ✅ | ❌ by design (web only) |
 | Company: write, publish and close job posts | ✅ | ❌ by design (web only) |
+| Company: applicants, shortlist and decline | ✅ | ❌ by design (web only) |
+| Apply, Applied view, withdraw | ❌ by design (mobile first) | ✅ Jobs tab |
 | Company: list and read job posts | ✅ | ✅ read-only, Company tab → Jobs |
 | Jobs feed ranked by fit, job detail, save, follow | ❌ (mobile first) | ✅ Jobs tab |
 | Take assessments, see results | ✅ `/take` | ✅ Tests tab |
 | Dashboard | ❌ | ❌ (home is a connection check) |
-| Notifications | ❌ | ❌ |
+| Notifications | ✅ | ✅ |
 
 ✅ in this table means the screen exists. It does not mean it has been verified (see the status tables).
 
@@ -281,7 +285,7 @@ M1–M7 stay as they are. M8 onward was reordered on 2026-11-28 for job posts wi
 | — | **Before M9:** expand the skill catalogue (35 skills: more technology, design, marketing, languages and soft skills in `skill-taxonomy-data.ts`), so jobs can state their requirements | Jobs and fit | ✅ 119 skills in 16 categories (2026-11-29); search ignores Albanian marks |
 | 8 | Company onboarding: create a company, profile, owner membership, team invitations. Unverified companies can draft jobs; publishing needs verification | Loop step 1 for real companies; jobs | ✅ Done (PRs #49–#58): companies, team roles with a last-owner rule, invite links, Leave company, verification requests with a manual checklist, web screens, mobile read view. See [companies.md](companies.md) |
 | 9 | **Jobs and fit:** job posts (web editor), the candidate jobs feed and job detail (mobile first), fit `fit-v1` shown to the candidate (live), **company follow** (candidates follow companies; the feed shows their new jobs and assessments; companies see a follower count only) | Mobile-first jobs | ✅ Done (PRs #60–#67): job posts with publish and close, `fit-v1`, the candidate feed and job detail on mobile, save, follow, demo jobs. Following does not change the feed yet. See [jobs.md](jobs.md) and the [summary](#milestone-9-summary) |
-| 10 | **Applications:** one-tap apply with a dated fit snapshot, the candidate's applications, the company applicants table through `getCandidateView`, status changes, in-app notifications | Loop step 6 for applicants | Planned: [plan](#milestone-10-plan-decided-2026-11-30) |
+| 10 | **Applications:** one-tap apply with a dated fit snapshot, the candidate's applications, the company applicants table through `getCandidateView`, status changes, in-app notifications | Loop step 6 for applicants | ✅ Done (PRs #74–#80 and slice 8): apply with explicit consent on mobile, applicants on the web, in-app notifications, demo applications. See [jobs.md](jobs.md) and the [summary](#milestone-10-summary) |
 | 11 | **Mobile-first platform:** Expo push (opt-in, at most one a day, new jobs only at fit ≥ 70), device registration, a sending job (the queue part of M16 moves here), the "what to do next" Home, the new tabs (Home, Jobs, Skills, Profile), company authoring read-only on mobile, a shareable Skill Passport link and QR (verified skills only, revocable) | Vision §7 push | Not started |
 | 12 | **Discovery and invitations:** discoverable candidates ranked by fit per job, **saved candidates** (private to the company; the candidate is not notified), assessment invitations (accept/decline, deadlines, optional passing score), company results for invited candidates | Loop step 2; Vision §5 | Not started |
 | 13 | AI-assisted evaluation with human review, for short-answer, scenario and practical questions (makes them takeable) | Vision §6 AI evaluation | Not started |
@@ -412,11 +416,11 @@ Mobile work between M9 and M10, each checked by hand on an iPhone (iOS 27, Expo 
 | #69 | **Liquid Glass tab bar** on iOS 26 and later (iOS's own tab bar, SF Symbols, system font; Android and older iOS keep the app's tab bar), at most **five tabs** (Home, Jobs, Tests, Passport, Company for members) decided once from `/me`, **Profile** moved to a pushed screen opened from a glass **Profile button** in every tab's header, the `LiquidGlass` wrapper with solid fallbacks for "Reduce Transparency" and "Increase Contrast", and the app theme passed to iOS (`Appearance.setColorScheme`) |
 | #70 | **Static tab bar:** shrink on scroll could not be made to work in Expo Go, so the bar stays full size; a known limitation in [design-system.md](design-system.md#known-limitation-the-tab-bar-does-not-shrink-on-scroll) |
 | #71 | **Company tab as a read-only hub:** company, role, verification (with the team's note), follower count, Leave company, then Assessments, Team and (owners and admins) pending Invitations as their own screens |
-| open | **Company tab Jobs** (`company-tab-jobs`): the company's jobs with a status filter and a read-only job detail |
+| #72 | **Company tab Jobs:** the company's jobs with a status filter and a read-only job detail |
 
 ## Milestone 10 plan (decided 2026-11-30)
 
-Applications, following [the 2026-11-28 plan](#plan-jobs-fit-score-and-a-mobile-first-app-decided-2026-11-28). Slices 1–7 are built (the API side, in-app notifications, applying on mobile and applicants on the web); slice 8 (docs, demo applications and a summary) is left. See [jobs.md](jobs.md).
+Applications, following [the 2026-11-28 plan](#plan-jobs-fit-score-and-a-mobile-first-app-decided-2026-11-28). All eight slices are built; see the [summary](#milestone-10-summary) and [jobs.md](jobs.md).
 
 ### Already decided (2026-11-28)
 
@@ -446,6 +450,25 @@ Applications, following [the 2026-11-28 plan](#plan-jobs-fit-score-and-a-mobile-
 6. **Mobile:** apply from job detail with the preview, "Applied" in the Jobs tab with statuses, withdraw.
 7. **Web:** applicants table per job (status filter, snapshot date and fit, the advisory note), application detail with the snapshot breakdown, status actions.
 8. **Docs, demo applications and an M10 summary.**
+
+### Milestone 10 summary
+
+Done on 2026-12-01, in PRs #74 to #80, plus this slice. Details in [jobs.md](jobs.md).
+
+| Slice | What | Evidence |
+|---|---|---|
+| 1 | `JobApplication` with the fit snapshot and consent record; one per job and candidate, open jobs of verified companies only, allowed transitions and a frozen snapshot enforced in the database; `APPLICATION_UPDATE` notifications | PR #74. Database tests in CI |
+| 2 | Company-view fit in `packages/shared`, from what `getCandidateView` shows only | PR #75. Unit tests that hidden skills and location never change it; a database test through the real view |
+| 3 | Candidate API: preview (exactly what the company sees and its fit), apply with an explicit confirmation of that preview (`PREVIEW_CHANGED` otherwise), withdraw, my applications | PR #76. Route tests |
+| 4 | Company API: applicants per job and one application, never more than the consent record minus what was hidden since; viewed on first open; shortlist and decline, audited and notified | PR #77. Rule tests for every settings combination; route tests |
+| 5 | In-app notifications on web and mobile: list, mark read, unread count, each opening its screen | PR #78. Route and database tests on a local database; browser tests; checked on an iPhone and the web |
+| 6 | Mobile: apply from job detail with the preview and a confirmation, the Applied view, withdraw. Candidates are not told when a company opens their application (decided 2026-12-01) | PR #79. Helper unit tests, route tests; checked on an iPhone (iOS, Expo Go) |
+| 7 | Web: applicants table with a status filter and the advisory note, application detail with the dated fit and everything shared, shortlist and decline | PR #80. Browser tests (API mocked); checked by hand on the web |
+| 8 | Demo applications: six demo candidates with no sign-in apply to the demo jobs through the same consent and fit code as the API, one per status; docs and this summary | This slice. Unit tests; database test in CI (the local PGlite server cannot run it, see below) |
+
+Also in M10: sign-in on Android in Expo Go is parked as a known limitation ([authentication.md](authentication.md#known-limitation-sign-in-on-android-in-expo-go)); the web header fits a 360 px phone with the bell.
+
+**Not done in M10:** push notifications (Milestone 11); comparing applicants side by side and notes on applicants (not scheduled); results for invited candidates (Milestone 12). A **privacy impact note** for fit is still required before launch (Milestone 16). The local `prisma dev` server (PGlite) drops the connection on some profile queries, so several database tests, including the demo-applications test, only run in CI's PostgreSQL.
 
 ## Milestone 7 plan
 

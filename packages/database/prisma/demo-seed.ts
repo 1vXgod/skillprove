@@ -1,12 +1,13 @@
 import { existsSync } from "node:fs";
 import { createPrismaClient } from "../src/index";
-import { addDemoMember, assertDemoBranch, checkDemoDatabaseUrl, parseProductionHosts, seedDemoData, seedDemoJobs } from "../src/seed/demo";
+import { addDemoMember, assertDemoBranch, checkDemoDatabaseUrl, parseProductionHosts, seedDemoApplications, seedDemoData, seedDemoJobs } from "../src/seed/demo";
 import { loadProtectedUrls } from "../src/test-database-guard";
 
 /*
  * Development-only demo data. Targets DEMO_DATABASE_URL, or, with DEMO_ALLOW_DEV_DATABASE=1, the
  * configured development database (DIRECT_URL, else DATABASE_URL). Production is always refused:
  * NODE_ENV=production or a host in PRODUCTION_DATABASE_HOSTS. Only the host is ever printed.
+ * It also adds demo candidates (no sign-in) and their applications to the demo jobs.
  * With DEMO_MEMBER_EMAIL, that existing user also becomes an ADMIN of the demo company.
  * See docs/database.md.
  */
@@ -37,6 +38,8 @@ try {
   const jobs = await seedDemoJobs(client);
   if (jobs.companyVerified) console.log("Marked the demo company VERIFIED (audit log: company.demo_verified, SYSTEM).");
   console.log(`Jobs: ${jobs.created} open jobs created, ${jobs.existing} already there.`);
+  const applications = await seedDemoApplications(client);
+  console.log(`Applications from demo candidates: ${applications.created} created, ${applications.existing} already there, ${applications.skipped} skipped (job no longer open).`);
   const memberEmail = process.env.DEMO_MEMBER_EMAIL;
   if (memberEmail) {
     const membership = await addDemoMember(client, memberEmail);

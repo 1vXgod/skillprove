@@ -3,7 +3,7 @@ import { jobPublishIssues, VERIFIED_LEVEL_MIN_CONFIDENCE } from "@skillprove/sha
 import { jobPostInputSchema, rubricCriterionSchema } from "@skillprove/validation";
 import { describe, expect, it } from "vitest";
 import { UnsafeTestDatabaseError } from "../test-database-guard";
-import { checkDemoDatabaseUrl, CRITERION_TEXT, DEMO_ASSESSMENTS, DEMO_JOBS, demoQuestionContent, parseProductionHosts } from "./demo";
+import { checkDemoDatabaseUrl, CRITERION_TEXT, DEMO_ASSESSMENTS, DEMO_CANDIDATES, DEMO_JOBS, demoQuestionContent, parseProductionHosts } from "./demo";
 
 const dev = "postgresql://user:hunter2@ep-dev-1.eu.aws.neon.tech/neondb";
 const devPooled = "postgresql://user:hunter2@ep-dev-1-pooler.eu.aws.neon.tech/neondb";
@@ -129,5 +129,30 @@ describe("demo jobs", () => {
     expect(DEMO_JOBS.every((j) => Object.values(j.skills).some((s) => !s.isRequired))).toBe(true);
     expect(DEMO_JOBS.some((j) => j.salary === null) && DEMO_JOBS.some((j) => j.salary !== null)).toBe(true);
     expect(new Set(DEMO_JOBS.map((j) => j.id)).size).toBe(DEMO_JOBS.length);
+  });
+});
+
+describe("demo candidates", () => {
+  it("are marked as demo, can never receive mail, and apply to demo jobs", () => {
+    const jobIds = new Set(DEMO_JOBS.map((j) => j.id));
+    for (const candidate of DEMO_CANDIDATES) {
+      expect(candidate.fullName).toMatch(/\(demo\)$/);
+      expect(candidate.email).toMatch(/@skillprove-demo\.invalid$/);
+      expect(jobIds.has(candidate.jobId)).toBe(true);
+    }
+    expect(new Set(DEMO_CANDIDATES.map((c) => c.email)).size).toBe(DEMO_CANDIDATES.length);
+  });
+
+  it("cover every status, with private and shared profiles", () => {
+    expect(new Set(DEMO_CANDIDATES.map((c) => c.outcome))).toEqual(new Set(["SUBMITTED", "VIEWED", "SHORTLISTED", "DECLINED", "WITHDRAWN"]));
+    expect(DEMO_CANDIDATES.some((c) => c.privacy.visibility === "PRIVATE")).toBe(true);
+    expect(DEMO_CANDIDATES.some((c) => c.privacy.showVerifiedSkills)).toBe(true);
+  });
+
+  it("each share a skill with the job they apply to, so the fit is not zero", () => {
+    for (const candidate of DEMO_CANDIDATES) {
+      const job = DEMO_JOBS.find((j) => j.id === candidate.jobId)!;
+      expect(Object.keys(candidate.skills).some((slug) => slug in job.skills)).toBe(true);
+    }
   });
 });
