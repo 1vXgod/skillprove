@@ -5,22 +5,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Screen } from "../../components/shell/screen";
-import { SignedInGate } from "../../components/shell/signed-in-gate";
 import { Alert, AppText, Badge, Button, Card, Chip, EmptyState, Modal, type Tone } from "../../components/ui";
 import { QueryState } from "../../components/query-state";
 import { takeableState, type TakeableState } from "@skillprove/shared";
 import { errorMessage, queryKeys, useApiClient } from "../../lib/use-api";
 import { useI18n, useTheme } from "../../theme/preferences-provider";
 
-export default function TakeAssessmentsScreen() {
-  return (
-    <Screen tab>
-      <SignedInGate>
-        <TakeableList />
-      </SignedInGate>
-    </Screen>
-  );
+/** The "Take a test" view of the Skills tab (Milestone 11a): what the Tests tab showed before. */
+export function TakeView() {
+  return <TakeableList />;
 }
 
 const openAttempt = (attemptId: string) => router.push({ pathname: "/take/attempt", params: { attemptId } });
@@ -53,7 +46,7 @@ function TakeableList() {
     }
   }
 
-  // A job's "Raise your fit" opens this tab with ?assessmentId=: the same confirmation as pressing
+  // A job's "Raise your fit" opens this view with ?assessmentId=: the same confirmation as pressing
   // Start here, never a silent start. The parameter is cleared once used.
   const { assessmentId } = useLocalSearchParams<{ assessmentId?: string }>();
   useEffect(() => {

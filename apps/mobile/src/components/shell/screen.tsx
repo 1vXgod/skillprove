@@ -8,7 +8,6 @@ import { usePreferences } from "../../theme/preferences-provider";
 import { AppText, IconButton, Logo } from "../ui";
 import { clerkPublishableKey } from "../../lib/auth-config";
 import { NotificationsButton } from "./notifications-button";
-import { ProfileButton } from "./profile-button";
 
 function AppHeader({ showBack, settings, profile }: { showBack: boolean; settings: boolean; profile: boolean }) {
   const { t, locale, setLocale, colors } = usePreferences();
@@ -35,7 +34,6 @@ function AppHeader({ showBack, settings, profile }: { showBack: boolean; setting
           </AppText>
         </Pressable>
         {profile && clerkPublishableKey !== null && <NotificationsButton />}
-        {profile && <ProfileButton />}
         {settings && <IconButton label={t("nav.account")} icon="settings" onPress={() => router.push("/settings")} />}
       </View>
     </View>
@@ -46,7 +44,7 @@ function AppHeader({ showBack, settings, profile }: { showBack: boolean; setting
  * Every screen's frame: safe areas, the app header, keyboard avoidance and a scrolling body
  * capped at a readable width on tablets. Tab screens show the logo; pushed screens a back button.
  *
- * - `tab`: a tab's own screen. Adds the Notifications and Profile buttons to the header.
+ * - `tab`: a tab's own screen. Adds the Notifications button to the header (Profile is a tab).
  * - `settings`: adds the gear that opens Settings (on Profile).
  * - `footer`: stays fixed below the scrolling body, above the keyboard, such as a save bar.
  * - `refresh`: adds pull to refresh.

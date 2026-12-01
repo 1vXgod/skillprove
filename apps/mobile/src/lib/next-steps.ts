@@ -30,8 +30,8 @@ export function nextStepRoute(step: NextStepItem): Href {
     case "jobFit":
       return { pathname: "/jobs/detail", params: { jobId: step.jobId } };
     case "raiseFit":
-      // The Tests tab opens the assessment with its usual confirmation before an attempt starts.
-      return { pathname: "/take", params: { assessmentId: step.assessmentId } };
+      // The Skills tab's tests open the assessment with its usual confirmation before an attempt starts.
+      return { pathname: "/skills", params: { view: "take", assessmentId: step.assessmentId } };
   }
 }
 

@@ -251,7 +251,7 @@ These are rules, not features. Current gaps against them: principle 3 (the candi
 | Apply, Applied view, withdraw | ❌ by design (mobile first) | ✅ Jobs tab |
 | Company: list and read job posts | ✅ | ✅ read-only, Company tab → Jobs |
 | Jobs feed ranked by fit, job detail, save, follow | ❌ (mobile first) | ✅ Jobs tab |
-| Take assessments, see results | ✅ `/take` | ✅ Tests tab |
+| Take assessments, see results | ✅ `/take` | ✅ Skills tab → Take a test |
 | Dashboard | ❌ | ❌ (home is a connection check) |
 | Notifications | ✅ | ✅ |
 

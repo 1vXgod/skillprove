@@ -299,7 +299,7 @@ function RaiseSection({ job }: { job: JobDetail }) {
                   icon="edit-3"
                   size="sm"
                   variant="outline"
-                  onPress={() => router.push({ pathname: "/take", params: { assessmentId: item.assessment?.assessmentId ?? "" } })}
+                  onPress={() => router.push({ pathname: "/skills", params: { view: "take", assessmentId: item.assessment?.assessmentId ?? "" } })}
                 />
               </>
             ) : (
