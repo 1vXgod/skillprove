@@ -27,7 +27,7 @@ export default function AttemptScreen() {
   );
 }
 
-const backToList = () => router.replace("/take");
+const backToList = () => router.replace({ pathname: "/skills", params: { view: "take" } });
 
 function AttemptContent() {
   const client = useApiClient();

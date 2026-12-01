@@ -121,6 +121,13 @@ export const en = {
     accountTab: "Account",
     companySettings: "Company settings",
     createCompany: "Create a company",
+    /** The phone tab with the Skill Passport and the assessments to take. */
+    skills: "Skills",
+  },
+  skills: {
+    views: "Skills",
+    passport: "Passport",
+    take: "Take a test",
   },
   auth: {
     signIn: "Sign in",

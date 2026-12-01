@@ -118,6 +118,12 @@ export const sq: Messages = {
     accountTab: "Llogaria",
     companySettings: "Cilësimet e kompanisë",
     createCompany: "Krijo një kompani",
+    skills: "Aftësitë",
+  },
+  skills: {
+    views: "Aftësitë",
+    passport: "Pasaporta",
+    take: "Bëj një test",
   },
   auth: {
     signIn: "Kyçu",

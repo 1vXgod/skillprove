@@ -62,7 +62,7 @@ function Home() {
             <HeroCard
               title={t("home.takeTitle")}
               body={count === 0 ? t("home.takeEmpty") : count === 1 ? t("home.availableOne") : t("home.availableMany", { count: formatNumber(locale, count) })}
-              action={<Button label={t("home.takeAction")} variant="glow" onPress={() => router.push("/take")} />}
+              action={<Button label={t("home.takeAction")} variant="glow" onPress={() => router.push({ pathname: "/skills", params: { view: "take" } })} />}
             />
           );
         })()
@@ -81,7 +81,7 @@ function Home() {
 
       <Card style={styles.listCard}>
         <View style={styles.cardPad}>
-          <CardHeader title={t("home.passportTitle")} action={<Button label={t("home.viewAll")} variant="link" onPress={() => router.push("/skill-passport")} />} />
+          <CardHeader title={t("home.passportTitle")} action={<Button label={t("home.viewAll")} variant="link" onPress={() => router.push({ pathname: "/skills", params: { view: "passport" } })} />} />
         </View>
         {!passport.isSuccess ? (
           <View style={styles.cardPad}>
@@ -89,7 +89,7 @@ function Home() {
           </View>
         ) : topVerifiedSkills(passport.data).length === 0 ? (
           <View style={styles.cardPad}>
-            <EmptyState icon="award" title={t("home.passportEmpty")} action={<Button label={t("home.takeAction")} size="sm" onPress={() => router.push("/take")} />} />
+            <EmptyState icon="award" title={t("home.passportEmpty")} action={<Button label={t("home.takeAction")} size="sm" onPress={() => router.push({ pathname: "/skills", params: { view: "take" } })} />} />
           </View>
         ) : (
           topVerifiedSkills(passport.data).map((s) => (
@@ -100,7 +100,7 @@ function Home() {
               detail={`${t("passport.scoreOutOf", { score: formatNumber(locale, s.score, { maximumFractionDigits: 1 }) })} · ${s.level ? t(`passport.levels.${s.level}`) : t("passport.moreAssessmentsNeeded")}`}
               medal={<MedalFor medal={s.medal} outdated={s.outdated} />}
               badge={<Badge tone="success" label={t("passport.verified")} />}
-              onPress={() => router.push("/skill-passport")}
+              onPress={() => router.push({ pathname: "/skills", params: { view: "passport" } })}
             />
           ))
         )}

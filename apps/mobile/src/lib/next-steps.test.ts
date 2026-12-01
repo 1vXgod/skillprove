@@ -10,7 +10,7 @@ describe("nextStepRoute", () => {
     expect(nextStepRoute({ kind: "companyInvitations", count: 2 })).toBe("/settings");
     expect(nextStepRoute({ kind: "finishProfile", item: "experience", percent: 40 })).toEqual(COMPLETENESS_ROUTES.experience);
     expect(nextStepRoute({ kind: "jobFit", jobId: id(4), title: "Dev", companyName: "Teknika", fit: 81 })).toEqual({ pathname: "/jobs/detail", params: { jobId: id(4) } });
-    expect(nextStepRoute({ kind: "raiseFit", assessmentId: id(5), assessmentTitle: "SQL", skillName: "SQL", gain: 12, jobId: id(4), jobTitle: "Dev" })).toEqual({ pathname: "/take", params: { assessmentId: id(5) } });
+    expect(nextStepRoute({ kind: "raiseFit", assessmentId: id(5), assessmentTitle: "SQL", skillName: "SQL", gain: 12, jobId: id(4), jobTitle: "Dev" })).toEqual({ pathname: "/skills", params: { view: "take", assessmentId: id(5) } });
   });
 });
 

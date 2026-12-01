@@ -44,8 +44,8 @@ export function ResultView({ attemptId, title }: { attemptId: string; title: str
   );
   const actions = (
     <View style={styles.gap}>
-      <Button label={t("take.openPassport")} icon="award" onPress={() => router.push("/skill-passport")} fullWidth />
-      <Button label={t("take.backToList")} variant="outline" onPress={() => router.replace("/take")} fullWidth />
+      <Button label={t("take.openPassport")} icon="award" onPress={() => router.push({ pathname: "/skills", params: { view: "passport" } })} fullWidth />
+      <Button label={t("take.backToList")} variant="outline" onPress={() => router.replace({ pathname: "/skills", params: { view: "take" } })} fullWidth />
     </View>
   );
 

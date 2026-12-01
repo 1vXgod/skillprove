@@ -88,7 +88,7 @@ function JobsScreen() {
                   icon="briefcase"
                   title={t("jobFeed.empty")}
                   description={t("jobFeed.emptyDescription")}
-                  action={<Button label={t("jobFeed.emptyAction")} size="sm" variant="outline" onPress={() => router.push("/skill-passport")} />}
+                  action={<Button label={t("jobFeed.emptyAction")} size="sm" variant="outline" onPress={() => router.push({ pathname: "/skills", params: { view: "passport" } })} />}
                 />
               ) : (
                 feed.data.pages.flatMap((page) => page.items).map((job) => <JobCard key={job.id} job={job} />)

@@ -28,7 +28,7 @@ export function VerifiedSkillsSection({ shownToCompanies }: { shownToCompanies: 
         <AppText variant="h4" accessibilityRole="header" style={styles.flex}>
           {t("passport.verifiedTitle")}
         </AppText>
-        <Button label={t("home.viewAll")} variant="link" onPress={() => router.push("/skill-passport")} />
+        <Button label={t("home.viewAll")} variant="link" onPress={() => router.push({ pathname: "/skills", params: { view: "passport" } })} />
       </View>
       {!shownToCompanies && (
         <Pressable
@@ -45,7 +45,7 @@ export function VerifiedSkillsSection({ shownToCompanies }: { shownToCompanies: 
       {!passport.isSuccess ? (
         <QueryState query={passport} skeleton={[48, 48]} />
       ) : passport.data.verified.length === 0 ? (
-        <EmptyState icon="award" title={t("profile.verifiedEmpty")} action={<Button label={t("profile.verifiedTake")} variant="glow" size="sm" onPress={() => router.push("/take")} />} />
+        <EmptyState icon="award" title={t("profile.verifiedEmpty")} action={<Button label={t("profile.verifiedTake")} variant="glow" size="sm" onPress={() => router.push({ pathname: "/skills", params: { view: "take" } })} />} />
       ) : (
         [...passport.data.verified]
           .sort((a, b) => b.score - a.score || a.skill.name.localeCompare(b.skill.name))

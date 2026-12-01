@@ -4,8 +4,6 @@ import type { SkillPassport, VerifiedSkillWithEvidence } from "@skillprove/valid
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
-import { Screen } from "../../components/shell/screen";
-import { SignedInGate } from "../../components/shell/signed-in-gate";
 import { Alert, AppText, Badge, Button, Card, CardHeader, EmptyState, Progress, Separator, StatCard } from "../../components/ui";
 import { MedalFor } from "../../components/medal-for";
 import { QueryState } from "../../components/query-state";
@@ -14,14 +12,9 @@ import { useI18n, useTheme } from "../../theme/preferences-provider";
 import { radius, spacing } from "@skillprove/shared/design";
 import { Feather } from "@expo/vector-icons";
 
-export default function SkillPassportScreen() {
-  return (
-    <Screen tab>
-      <SignedInGate>
-        <PassportContent />
-      </SignedInGate>
-    </Screen>
-  );
+/** The "Passport" view of the Skills tab (Milestone 11a): what the Passport tab showed before. */
+export function PassportView() {
+  return <PassportContent />;
 }
 
 function PassportContent() {

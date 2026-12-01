@@ -36,7 +36,7 @@ Web and mobile share one set of design tokens and one set of translations. Compo
 ## Showcase
 
 - **Web:** `/design-system`. On in development. In a production build it returns 404 unless the server runs with `SKILLPROVE_DESIGN_SYSTEM=enabled`, which only the browser tests set. It is also excluded from search engines.
-- **Mobile:** the header's Profile button → Settings (gear) → Design system, in development builds only. A production build redirects it home.
+- **Mobile:** the Profile tab → Settings (gear) → Design system, in development builds only. A production build redirects it home.
 
 ## Components
 
@@ -55,13 +55,12 @@ Since iOS 26, iOS draws its bars and controls in "Liquid Glass". The mobile app 
 | Where | iOS 26 and later | Android and older iOS |
 |---|---|---|
 | Tab bar | iOS's own tab bar (`expo-router/native-tabs`): glass, system font, SF Symbols | The app's tab bar (`expo-router/js-tabs`), same tabs |
-| Profile button in the header | `LiquidGlass`, interactive | Solid circle |
 | Content: cards, forms, lists | Solid, never glass | Solid |
 
 - **`LiquidGlass`** (`apps/mobile/src/components/ui/liquid-glass.tsx`) wraps `expo-glass-effect`, in the app's theme. It offers regular glass only: on the iPhone, clear glass mixed with the text behind it and tinted glass made text hard to read. Never fade it, or anything around it, with `opacity` below 1 (Apple's advice; at low opacity the glass stops rendering); animate `glassEffectStyle` instead. It is not `Card variant="glass"`, which is a translucent card drawn from tokens.
 - **When it is glass:** `glassMode` (`apps/mobile/src/lib/glass.ts`, unit-tested for every combination) gives glass only on iOS with Liquid Glass and its API (`isLiquidGlassAvailable`, `isGlassEffectAPIAvailable`), with "Reduce Transparency" and "Increase Contrast" both off. With "Reduce Transparency" it is the solid card surface; with "Increase Contrast", that surface with a `mutedForeground` border. Both settings are followed while the app runs. iOS makes its own tab bar solid with "Reduce Transparency".
 - **Theme:** the app's light, dark or system choice is passed to iOS with `Appearance.setColorScheme`, so the tab bar, glass, keyboard and alerts follow the app, not the phone. Android is left as it was.
-- **Tabs:** at most five (iOS turns a sixth into "More"): Home, Jobs, Tests, Passport, and Company for members. The list is decided once from `/me` at launch, because native tabs rebuild when a tab is shown or hidden; after that it changes only when the user joins or leaves a company. Profile is a pushed screen, opened from the header.
+- **Tabs:** at most five (iOS turns a sixth into "More"): Home, Jobs, Skills, Profile, and Company for members (Milestone 11a). Skills holds the Skill Passport and the assessments to take as two views; the old `/skill-passport` and `/take` addresses redirect there. Settings opens from Profile's gear. The list is decided once from `/me` at launch, because native tabs rebuild when a tab is shown or hidden; after that it changes only when the user joins or leaves a company.
 - **Contrast:** glass has no fixed background, so `tokens.test.ts` cannot check text on it. The solid fallbacks use tested token pairs; text on glass is checked by eye on an iPhone.
 - Checked by hand on an iPhone (iOS 27, Expo Go). Android not verified.
 

@@ -19,7 +19,7 @@ import { controlHeights, radius, spacing } from "@skillprove/shared/design";
 /** Pushed from the header's Profile button on every tab; Settings opens from its gear. */
 export default function ProfileScreen() {
   return (
-    <Screen showBack settings>
+    <Screen tab settings>
       <SignedInGate>
         <ProfileContent />
       </SignedInGate>
@@ -211,7 +211,7 @@ function ProfileDetails({ profile }: { profile: OwnProfile }) {
       <ProfileStats profile={profile} />
 
       <Card style={styles.links}>
-        <LinkRow icon="award" label={t("nav.skillPassport")} onPress={() => router.push("/skill-passport")} />
+        <LinkRow icon="award" label={t("nav.skillPassport")} onPress={() => router.push({ pathname: "/skills", params: { view: "passport" } })} />
         <Separator />
         <LinkRow icon="lock" label={t("nav.privacy")} onPress={() => router.push("/profile/privacy")} />
       </Card>
