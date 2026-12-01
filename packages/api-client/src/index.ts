@@ -42,6 +42,7 @@ import {
   type JobFeedItem,
   type JobPost,
   type JobPostInput,
+  type JobPostList,
   type JobPostUpdate,
   type InvitationCreateInput,
   type Invitation,
@@ -276,7 +277,8 @@ export interface ApiClient {
   listPendingVerifications(): Promise<VerificationRequestAdmin[]>;
   // Job posts (Milestone 9). Owners, admins and recruiters create and edit; owners and admins
   // publish and close. Publishing needs a verified company (COMPANY_UNVERIFIED otherwise).
-  listCompanyJobs(companyId: string, query?: { status?: JobPost["status"] }): Promise<JobPost[]>;
+  /** Each with its applicant counts (`applicants.total`, `applicants.new`). */
+  listCompanyJobs(companyId: string, query?: { status?: JobPost["status"] }): Promise<JobPostList["items"]>;
   getCompanyJob(companyId: string, jobId: string): Promise<JobPost>;
   createJob(companyId: string, input: JobPostInput): Promise<JobPost>;
   /** CONFLICT if someone saved first; JOB_CLOSED once closed. */

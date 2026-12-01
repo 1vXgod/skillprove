@@ -229,6 +229,197 @@ test.describe("job screens", () => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// Applicants (Milestone 10, slice 7)
+// ---------------------------------------------------------------------------
+
+const APP = "50000000-0000-4000-8000-000000000001";
+const appId = (n: number) => `50000000-0000-4000-8000-00000000000${n}`;
+const applicant = (extra: object = {}) => ({
+  id: APP,
+  jobId: JOB,
+  status: "VIEWED",
+  name: "Arta Krasniqi",
+  fit: 72,
+  fitVersion: "fit-v1",
+  createdAt: NOW,
+  viewedAt: LATER,
+  shortlistedAt: null,
+  declinedAt: null,
+  withdrawnAt: null,
+  ...extra,
+});
+const applicants = [
+  applicant({ id: appId(2), status: "SUBMITTED", name: "Blerim Gashi", fit: 81, viewedAt: null }),
+  applicant(),
+  applicant({ id: appId(3), status: "SHORTLISTED", name: "Drita Berisha", fit: 64, shortlistedAt: LATER }),
+  applicant({ id: appId(4), status: "WITHDRAWN", name: null, fit: null, fitVersion: null, withdrawnAt: LATER }),
+  applicant({ id: appId(5), status: "DECLINED", name: "Ilir Hoxha", fit: 37, declinedAt: LATER }),
+];
+const sharedProfile = {
+  id: "60000000-0000-4000-8000-000000000001",
+  fullName: "Arta Krasniqi",
+  headline: "Zhvilluese backend",
+  biography: "Ndërtoj API të qëndrueshme për logjistikë.",
+  interests: ["API", "Të dhëna"],
+  location: null,
+  contact: { email: "arta@example.com", phoneNumber: null, linkedinUrl: "https://linkedin.com/in/arta", githubUrl: null, websiteUrl: null },
+  availability: { status: "ACTIVELY_LOOKING", employmentTypes: ["FULL_TIME"], workModes: ["HYBRID", "REMOTE"], availableFrom: null },
+  languages: [
+    { languageCode: "sq", proficiency: "NATIVE" },
+    { languageCode: "en", proficiency: "C1" },
+  ],
+  experiences: [
+    {
+      id: "61000000-0000-4000-8000-000000000001",
+      title: "Zhvilluese",
+      companyName: "Dyqani Online",
+      employmentType: "FULL_TIME",
+      location: "Prishtinë",
+      description: "Mirëmbajta e API-së së porosive.",
+      startDate: "2022-01-01",
+      endDate: null,
+      isCurrent: true,
+    },
+  ],
+  education: null,
+  certificates: [],
+  portfolio: [{ id: "62000000-0000-4000-8000-000000000001", title: "Aplikacioni i dyqanit", description: null, technologies: ["Node.js", "SQL"], projectUrl: "https://shop.example", repositoryUrl: null, completedOn: "2024-06-01" }],
+  selfReportedSkills: [{ skill: { id: SQL, slug: "sql", name: "SQL" }, level: "ADVANCED", yearsOfExperience: 3 }],
+  verifiedSkills: null,
+};
+const detail = (extra: object = {}) => ({
+  ...applicant(),
+  shared: { consentedAt: NOW, profile: sharedProfile },
+  fitSnapshot: {
+    version: "fit-v1",
+    fit: 72,
+    parts: { required: 0.8, optional: null, logistics: 0.5 },
+    weights: { required: 70, optional: 0, logistics: 30 },
+    takenAt: NOW,
+    logistics: { workMode: 1, employmentType: 1, location: null },
+    skills: [
+      { skillId: SQL, name: "SQL", isRequired: true, minimumLevel: "INTERMEDIATE", evidence: "self_reported", candidateLevel: "ADVANCED", credit: 0.8 },
+      { skillId: REACT, name: "React", isRequired: true, minimumLevel: "BEGINNER", evidence: null, candidateLevel: null, credit: null },
+    ],
+  },
+  ...extra,
+});
+const openJob = job({ status: "OPEN", skills: required, publishedAt: NOW, applicants: { total: 5, new: 1 } });
+const applicantsApi = (role: string, extra: Record<string, Handler> = {}) =>
+  jobsApi(role, "VERIFIED", {
+    [`GET /companies/${COMPANY}/jobs`]: () => okJson({ items: [openJob] }),
+    [`GET /companies/${COMPANY}/jobs/${JOB}`]: () => okJson(openJob),
+    [`GET /companies/${COMPANY}/jobs/${JOB}/applications`]: () => okJson({ items: applicants }),
+    [`GET /companies/${COMPANY}/applications/${APP}`]: () => okJson(detail()),
+    ...extra,
+  });
+const openLink = (page: Page, name: string) => page.getByRole("link", { name: t("applicants.open", { name }) });
+
+test.describe("applicants", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.context().addCookies([{ name: "sp-locale", value: "sq", url: "http://localhost:3100" }]);
+  });
+
+  test("lists applicants with their dated fit, says fit is a guide, and filters by status", async ({ page }) => {
+    await mockApi(page, applicantsApi("RECRUITER"));
+    await page.goto(`${HARNESS}?screen=applicants`);
+    await expect(page.getByText(t("applicants.advisory"))).toBeVisible();
+    await expect(page.getByText(t("applicants.count", { total: 5, new: 1 }))).toBeVisible();
+    for (const name of ["Blerim Gashi", "Arta Krasniqi", "Drita Berisha", "Ilir Hoxha"]) await expect(openLink(page, name)).toBeVisible();
+    // A withdrawn applicant shows only status and dates.
+    await expect(openLink(page, t("applicants.withdrawnName"))).toBeVisible();
+    await expect(openLink(page, "Arta Krasniqi")).toHaveAttribute("href", `/jobs/${JOB}/applications/${APP}`);
+
+    await page.getByText(t("applicants.status.SHORTLISTED"), { exact: true }).first().click();
+    await expect(openLink(page, "Drita Berisha")).toBeVisible();
+    await expect(openLink(page, "Blerim Gashi")).toHaveCount(0);
+  });
+
+  test("says when nobody has applied yet", async ({ page }) => {
+    await mockApi(page, applicantsApi("OWNER", { [`GET /companies/${COMPANY}/jobs/${JOB}/applications`]: () => okJson({ items: [] }) }));
+    await page.goto(`${HARNESS}?screen=applicants`);
+    await expect(page.getByText(t("applicants.empty"))).toBeVisible();
+  });
+
+  for (const role of ["VIEWER", "REVIEWER"]) {
+    test(`keeps applicants from a ${role.toLowerCase()}, without asking the API`, async ({ page }) => {
+      const requests = await mockApi(page, applicantsApi(role));
+      await page.goto(`${HARNESS}?screen=applicants`);
+      await expect(page.getByText(t("applicants.noPermission"))).toBeVisible();
+      await page.goto(`${HARNESS}?screen=application`);
+      await expect(page.getByText(t("applicants.noPermission"))).toBeVisible();
+      await page.goto(`${HARNESS}?screen=edit`);
+      await expect(page.getByRole("link", { name: t("applicants.tabApplicants") })).toHaveCount(0);
+      expect(requests.filter((r) => r.path.includes("/applications"))).toEqual([]);
+    });
+  }
+
+  test("shows what was shared and the dated fit, marks what is not shared, and shortlists", async ({ page }) => {
+    const requests = await mockApi(page, applicantsApi("RECRUITER", { [`POST /companies/${COMPANY}/applications/${APP}/shortlist`]: () => okJson(detail({ status: "SHORTLISTED", shortlistedAt: LATER })) }));
+    await page.goto(`${HARNESS}?screen=application`);
+    await expect(page.getByRole("heading", { name: "Arta Krasniqi" })).toBeVisible();
+    await expect(page.getByText(t("applicants.sharedOn", { date: "29 nëntor 2026" }))).toBeVisible();
+    await expect(page.getByText("Zhvilluese · Dyqani Online")).toBeVisible();
+    await expect(page.getByRole("link", { name: "arta@example.com" })).toHaveAttribute("href", "mailto:arta@example.com");
+    await expect(page.getByRole("link", { name: "https://shop.example" })).toHaveAttribute("rel", "noopener noreferrer nofollow");
+    // Location, education and verified skills are not shared; the React evidence and the location match were hidden since.
+    await expect(page.getByText(t("applications.notShared"))).toHaveCount(3);
+    await expect(page.getByText(t("applicants.hiddenSince"))).toHaveCount(2);
+    await expect(page.getByText(t("applicants.fitTaken", { date: "29 nëntor 2026", version: "fit-v1" }))).toBeVisible();
+
+    await page.getByRole("button", { name: t("applicants.shortlist") }).click();
+    await expect(page.getByText(t("applicants.shortlisted"))).toBeVisible();
+    expect(requests.filter((r) => r.method === "POST").map((r) => r.path)).toEqual([`/companies/${COMPANY}/applications/${APP}/shortlist`]);
+    await expect(page.getByRole("button", { name: t("applicants.shortlist") })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: t("applicants.decline") })).toBeVisible();
+  });
+
+  test("asks before declining, and then offers no more actions", async ({ page }) => {
+    const requests = await mockApi(page, applicantsApi("OWNER", { [`POST /companies/${COMPANY}/applications/${APP}/decline`]: () => okJson(detail({ status: "DECLINED", declinedAt: LATER })) }));
+    await page.goto(`${HARNESS}?screen=application`);
+    await page.getByRole("button", { name: t("applicants.decline") }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText(t("applicants.declineBody"));
+    await dialog.getByRole("button", { name: t("common.cancel") }).click();
+    await expect(dialog).toBeHidden();
+    expect(requests.some((r) => r.method === "POST")).toBe(false);
+
+    await page.getByRole("button", { name: t("applicants.decline") }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: t("applicants.decline") }).click();
+    await expect(page.getByText(t("applicants.declined"))).toBeVisible();
+    await expect(page.getByText(t("applicants.final"))).toBeVisible();
+    await expect(page.getByRole("button", { name: t("applicants.shortlist") })).toHaveCount(0);
+  });
+
+  test("shows a withdrawn application as status and dates only", async ({ page }) => {
+    const withdrawn = { ...applicant({ status: "WITHDRAWN", name: null, fit: null, fitVersion: null, withdrawnAt: LATER }), shared: null, fitSnapshot: null };
+    await mockApi(page, applicantsApi("ADMIN", { [`GET /companies/${COMPANY}/applications/${APP}`]: () => okJson(withdrawn) }));
+    await page.goto(`${HARNESS}?screen=application`);
+    await expect(page.getByText(t("applicants.withdrawn", { date: "29 nëntor 2026" }))).toBeVisible();
+    await expect(page.getByText(t("applicants.sharedTitle"))).toHaveCount(0);
+    await expect(page.getByRole("button", { name: t("applicants.decline") })).toHaveCount(0);
+  });
+
+  test("links each job to its applicants, and the job page to its applicants tab", async ({ page }) => {
+    await mockApi(page, applicantsApi("RECRUITER"));
+    await page.goto(`${HARNESS}?screen=list`);
+    await expect(page.getByRole("link", { name: t("applicants.count", { total: 5, new: 1 }) })).toHaveAttribute("href", `/jobs/${JOB}/applications`);
+    await page.goto(`${HARNESS}?screen=edit`);
+    await expect(page.getByRole("link", { name: t("applicants.tabApplicants") })).toHaveAttribute("href", `/jobs/${JOB}/applications`);
+  });
+
+  test("fits a 360 px phone", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await mockApi(page, applicantsApi("RECRUITER"));
+    for (const screen of ["applicants", "application"]) {
+      await page.goto(`${HARNESS}?screen=${screen}`);
+      await page.waitForLoadState("networkidle");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    }
+  });
+});
+
 // Screenshots for review, only when asked: SCREENSHOT_DIR=<folder> pnpm test:e2e jobs
 const SCREENSHOT_DIR = process.env.SCREENSHOT_DIR;
 test.describe("job screenshots", () => {
@@ -238,6 +429,8 @@ test.describe("job screenshots", () => {
     new: { screen: "new", status: "UNVERIFIED", job: job() },
     draft: { screen: "edit", status: "UNVERIFIED", job: job() },
     open: { screen: "edit", status: "VERIFIED", job: job({ status: "OPEN", skills: [...required, { skillId: REACT, name: "React", isRequired: false, minimumLevel: "BEGINNER" }], publishedAt: NOW }) },
+    applicants: { screen: "applicants", status: "VERIFIED", job: openJob },
+    application: { screen: "application", status: "VERIFIED", job: openJob },
   } as const;
   for (const [name, setup] of Object.entries(screens)) {
     for (const [theme, width] of [["light", 1280], ["dark", 1280], ["light", 360]] as const) {
@@ -247,7 +440,11 @@ test.describe("job screenshots", () => {
           { name: "sp-theme", value: theme, url: "http://localhost:3100" },
         ]);
         await page.setViewportSize({ width, height: 900 });
-        await mockApi(page, jobsApi("OWNER", setup.status, { [`GET /companies/${COMPANY}/jobs/${JOB}`]: () => okJson(setup.job) }));
+        await mockApi(page, {
+          ...jobsApi("OWNER", setup.status, { [`GET /companies/${COMPANY}/jobs/${JOB}`]: () => okJson(setup.job) }),
+          [`GET /companies/${COMPANY}/jobs/${JOB}/applications`]: () => okJson({ items: applicants }),
+          [`GET /companies/${COMPANY}/applications/${APP}`]: () => okJson(detail()),
+        });
         await page.goto(`${HARNESS}?screen=${setup.screen}`);
         await page.waitForLoadState("networkidle");
         if (name === "new") {

@@ -71,6 +71,22 @@ All signed in; there are no public job pages. Candidates only ever see **open** 
   - Saves send `expectedUpdatedAt`; a conflict shows a message instead of overwriting.
 - Browser tests: `apps/web/e2e/jobs.spec.ts`, with the API mocked.
 
+## Applicants on the web (companies)
+
+Milestone 10, slice 7. Owners, admins and recruiters only; viewers and reviewers get no Applicants tab, and the pages say they cannot see applicants (the API refuses them anyway). Components in `apps/web/src/components/applicants/`.
+
+- **Job list:** each published job shows "N applicants · M new" ("new" = nobody in the company has opened it yet), linking to its applicants.
+- **Tabs:** `/jobs/:id` (the job) and `/jobs/:id/applications` (its applicants) are separate pages under tab-style links.
+- **Applicants** (`/jobs/:id/applications`): newest first, with a status filter (all, new, viewed, shortlisted, declined, withdrawn). Each row has the name, the fit snapshot (number, bar and its date), the status and the applied date; unopened ones are marked. A note says fit is a guide: no one is turned down or hidden because of it. A withdrawn applicant shows as "Withdrawn applicant" with no name or fit. On phones the rows stack.
+- **Application** (`/jobs/:id/applications/:applicationId`): opening it marks it viewed (the API does this, audited, without telling the candidate), and the list's counts refresh.
+  - Name, status and every date (applied, first opened, shortlisted, declined, withdrew).
+  - **Shortlist** (submitted or viewed) and **Decline** (submitted, viewed or shortlisted; asks first, because it is final). Both notify the candidate. `canShortlist` and `canDecline` in `packages/shared` match the database rules.
+  - **Fit when they applied:** the number, its date and version, the guide note, the three parts with weights, each skill's evidence, level and credit, and the logistics matches. Details from sections the candidate has hidden since read "Hidden by the candidate since applying".
+  - **What the candidate shared:** the date it was shared, then every recorded section: headline, bio, interests, availability, location, contact (email and phone as links), experience with descriptions, education, certificates, portfolio with links, languages, self-reported and verified skills. Sections not shared say so. Only http(s) addresses become links, opened with `noopener noreferrer nofollow`.
+  - **Withdrawn:** only the status and dates, with a note that the profile is no longer shared.
+- New-application notifications open the application itself.
+- Browser tests in `apps/web/e2e/jobs.spec.ts` (list and filter, empty, viewer and reviewer refused, detail, shortlist, decline with confirmation, withdrawn, links, 360 px), with the API mocked.
+
 ## In-app notifications
 
 Milestone 10, slice 5. Every notification type, not only applications: company invitations, verification decisions, new applications (to owners, admins and recruiters), and shortlisted or declined (to the candidate). They are written in the same transaction as what they report, with a translation key and IDs only.
@@ -82,7 +98,7 @@ Milestone 10, slice 5. Every notification type, not only applications: company i
 | `POST /me/notifications/read-all` | Marks all the user's unread ones read |
 
 - `presentNotification` in `packages/shared` turns a stored row into the message and target. An unknown template, or a payload without the expected IDs, gives `null`, and the apps show a generic line with no link rather than a raw key.
-- **Web:** a bell in the header with the unread count (rechecked every minute and on focus), and `/notifications`. Opening one marks it read and goes to its page, switching to its company first. New applications open the job until the applicants table (slice 7); a candidate's own application has no web page, so it says to use the app.
+- **Web:** a bell in the header with the unread count (rechecked every minute and on focus), and `/notifications`. Opening one marks it read and goes to its page, switching to its company first. New applications open the application; a candidate's own application has no web page, so it says to use the app.
 - **Mobile:** a bell next to Profile on every tab screen, and a Notifications screen. Invitations open Settings, verification the Company tab (on the first company), new applications the company's job, and the candidate's own applications their application screen.
 - Push notifications are Milestone 11.
 - Database and route tests ran against a local database. The web page has browser tests. Checked by hand on an iPhone (iOS, Expo Go) and the web on 2026-12-01; Android not verified.
@@ -109,7 +125,6 @@ Jobs can be open only for a verified company, so the seed marks **the demo compa
 ## Not built yet
 
 - **Following does not change the feed.** Candidates can follow and unfollow, and companies see a follower count, but the feed does not show followed companies' new jobs or assessments. The mobile screen says so. Not scheduled yet; it would fit the "what to do next" Home (Milestone 11).
-- **Applicants on the web** (the table per job and the application detail) are Milestone 10, slice 7.
 - **Search and filters** in the feed wait for Milestone 12; the feed ranks the 500 newest open jobs.
 - **Push notifications** for new jobs are Milestone 11.
 

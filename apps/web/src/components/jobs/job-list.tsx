@@ -2,7 +2,7 @@
 
 import { JOB_POST_STATUSES, type JobPostStatus } from "@skillprove/shared";
 import { formatDate } from "@skillprove/shared/i18n";
-import type { JobPost } from "@skillprove/validation";
+import type { JobPostList } from "@skillprove/validation";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
@@ -10,7 +10,7 @@ import { useCompany } from "../../lib/company";
 import { useI18n } from "../../lib/i18n";
 import { errorMessage, queryKeys, useApiClient } from "../../lib/use-api";
 import { LoadError } from "../assessments/assessment-list";
-import { BriefcaseIcon, ChevronRightIcon, ClockIcon, MapPinIcon, PlusIcon } from "../icons";
+import { BriefcaseIcon, ChevronRightIcon, ClockIcon, MapPinIcon, PlusIcon, UsersIcon } from "../icons";
 import { Alert, buttonClasses, Card, CardContent, Chip, ChipGroup, EmptyState, IconTile, Select, Skeleton } from "../ui";
 import { JOB_STATUS_TILE, JobStatusBadge, useJobLocation, VerificationNotice } from "./shared";
 
@@ -83,7 +83,7 @@ export function JobList() {
         <ul className="flex flex-col gap-3">
           {shown.map((job) => (
             <li key={job.id}>
-              <JobCard job={job} canAuthor={company.canAuthorJobs} />
+              <JobCard job={job} canAuthor={company.canAuthorJobs} canRecruit={company.canRecruit} />
             </li>
           ))}
         </ul>
@@ -92,7 +92,7 @@ export function JobList() {
   );
 }
 
-function JobCard({ job, canAuthor }: { job: JobPost; canAuthor: boolean }) {
+function JobCard({ job, canAuthor, canRecruit }: { job: JobPostList["items"][number]; canAuthor: boolean; canRecruit: boolean }) {
   const { t, locale } = useI18n();
   const location = useJobLocation();
   const tile = JOB_STATUS_TILE[job.status];
@@ -130,6 +130,13 @@ function JobCard({ job, canAuthor }: { job: JobPost; canAuthor: boolean }) {
               <Chip>{t(`employmentType.${job.employmentType}`)}</Chip>
               <Chip>{t("jobs.list.requiredSkills", { count: job.skills.filter((s) => s.isRequired).length })}</Chip>
             </ul>
+            {/* Owners, admins and recruiters see applicants; drafts never have any. */}
+            {canRecruit && job.status !== "DRAFT" && (
+              <Link href={`/jobs/${job.id}/applications`} className="inline-flex items-center gap-1 self-start type-label text-accent underline-offset-4 hover:underline">
+                <UsersIcon size={16} />
+                {job.applicants.total === 0 ? t("applicants.countNone") : t("applicants.count", { total: job.applicants.total, new: job.applicants.new })}
+              </Link>
+            )}
             {job.status === "PAUSED" && <Alert tone="info">{t("jobs.notice.paused")}</Alert>}
           </div>
         </div>
