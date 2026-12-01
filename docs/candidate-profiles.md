@@ -91,6 +91,15 @@ Privacy is a visibility level plus these detail toggles. There is no per-company
 
 `isDiscoverable` is stored but has no effect yet; it is for company search, a later milestone. There is no listing or search endpoint.
 
+## Shared Skill Passport (Milestone 11a)
+
+A candidate can share their verified skills through a link (slice 4 API, slice 6 on mobile). The public web page is `/passport#<token>` (slice 5):
+
+- **No sign-in and no identity:** verified skills that reach a level, each with level, medal, an outdated marker and the month last verified; never a score, a name or contact details. The footer says the link was shared and that SkillProve does not show who it belongs to.
+- **The token is the URL fragment,** so browsers never send it to a server. The page sends it only in the `X-Passport-Token` header to `GET /api/v1/passport`. A comment in `components/passport/shared-passport.tsx` warns that the fragment is a secret and must never reach analytics, error reporting or logs.
+- **Not indexed, no referrer:** the page sets `noindex, nofollow` and `no-referrer` as meta tags, and `next.config.ts` sends `X-Robots-Tag` and `Referrer-Policy` for `/passport`.
+- **States:** a missing, unknown, revoked or expired link gets one message ("This link does not work"); too many attempts says so; a link to a candidate with no levelled skills says there are none yet.
+
 ## Not implemented
 
 - **Uploads.** No file storage is connected, so there is no profile photo, certificate document or portfolio file upload. Initials are shown instead of a photo. Responses say only whether a document exists (`hasDocument`) and never include a file URL.
