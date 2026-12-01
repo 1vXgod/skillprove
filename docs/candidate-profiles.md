@@ -48,6 +48,8 @@ Endpoints that return skill names accept `?locale=sq|en`. Without it they use th
 5. **Jobs that fit:** among the top three of the jobs feed, those with live fit 70 or more.
 6. **Raise your fit:** the takeable assessment with the largest gain across those top three jobs, also when they are below 70; not when it is already the attempt in progress.
 
+**On Home** (slice 2), the list sits above today's Home content, on mobile and on the web. Each item opens its screen; opening an application update marks its notification read. A new candidate (no profile yet) sees a welcome with "Create profile" instead, and an empty list says there is nothing to do. The separate "continue your assessment" banner is gone, since the list offers it first. On the web, candidates have no job or application pages, so jobs that fit say to apply in the app, and an application update has "Mark as read".
+
 Limits per profile: 50 experiences, 30 education entries, 50 certificates, 50 portfolio items, 20 languages, 100 self-reported skills, and 15 interests or technologies. The database enforces the list sizes too.
 
 ## Skill Passport

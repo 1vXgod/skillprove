@@ -38,6 +38,9 @@ export const queryKeys = {
   attempt: (id: string) => ["attempt", id] as const,
   attemptResult: (id: string, locale: string) => ["attempt-result", id, locale] as const,
   applicants: (companyId: string, jobId: string) => ["applicants", companyId, jobId] as const,
+  /** Prefix of `nextSteps`, to refresh it in every language. */
+  nextStepsAll: ["next-steps"] as const,
+  nextSteps: (locale: string) => ["next-steps", locale] as const,
   applicant: (companyId: string, applicationId: string) => ["applicant", companyId, applicationId] as const,
   /** Prefix of both below, to refresh them together. */
   notifications: ["notifications"] as const,

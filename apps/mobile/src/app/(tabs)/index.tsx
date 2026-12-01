@@ -1,15 +1,17 @@
 import { Feather } from "@expo/vector-icons";
-import { availableCount, continueAttempt, passportSkillCount, profileCompleteness, recentActivity, topVerifiedSkills, type ActivityKind, type ProfileCompletenessItem } from "@skillprove/shared";
+import { availableCount, passportSkillCount, profileCompleteness, recentActivity, topVerifiedSkills, type ActivityKind } from "@skillprove/shared";
 import { radius, spacing } from "@skillprove/shared/design";
 import { formatDate, formatNumber } from "@skillprove/shared/i18n";
 import { useQuery } from "@tanstack/react-query";
-import { router, type Href } from "expo-router";
+import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { MedalFor } from "../../components/medal-for";
+import { NextStepsCard } from "../../components/next-steps-card";
 import { QueryState } from "../../components/query-state";
 import { Screen } from "../../components/shell/screen";
 import { SignedInGate } from "../../components/shell/signed-in-gate";
 import { AppText, Badge, Button, Card, CardHeader, EmptyState, HeroCard, Progress, SkillRow, StatCard } from "../../components/ui";
+import { COMPLETENESS_ROUTES } from "../../lib/next-steps";
 import { queryKeys, useApiClient } from "../../lib/use-api";
 import { usePreferences } from "../../theme/preferences-provider";
 
@@ -23,23 +25,10 @@ export default function HomeScreen() {
   );
 }
 
-/** Where each missing profile item is added on the phone. */
-const COMPLETENESS_ROUTES: Record<ProfileCompletenessItem, Href> = {
-  profile: "/profile/edit",
-  headline: "/profile/edit",
-  biography: "/profile/edit",
-  location: "/profile/edit",
-  skills: "/profile/skill",
-  experience: { pathname: "/profile/item", params: { section: "experiences" } },
-  education: { pathname: "/profile/item", params: { section: "education" } },
-  languages: { pathname: "/profile/item", params: { section: "languages" } },
-  preferences: "/profile/availability",
-};
-
 /**
- * The candidate home on the phone, matching the web home: greeting, a hero card (the attempt in
- * progress, or the way into the assessments), real numbers, the Skill Passport, completeness and
- * recent activity. Same shared rules as the web, so both show the same thing.
+ * The candidate home on the phone, matching the web home: greeting, "What to do next" (Milestone
+ * 11a; it also offers the attempt in progress), the way into the assessments, real numbers, the
+ * Skill Passport, completeness and recent activity. Same shared rules as the web.
  */
 function Home() {
   const { t, locale, colors } = usePreferences();
@@ -61,20 +50,13 @@ function Home() {
         <AppText tone="mutedForeground">{t("home.subtitle")}</AppText>
       </View>
 
+      <NextStepsCard />
+
       {!takeable.isSuccess ? (
         <QueryState query={takeable} skeleton={[150]} />
       ) : (
         (() => {
-          const open = continueAttempt(takeable.data.items);
-          if (open) {
-            return (
-              <HeroCard
-                title={t("home.continueTitle")}
-                body={t("home.continueBody", { title: open.title })}
-                action={<Button label={t("home.continueAction")} variant="glow" onPress={() => router.push({ pathname: "/take/attempt", params: { attemptId: open.attemptId } })} />}
-              />
-            );
-          }
+          // An attempt in progress is offered by "What to do next" above.
           const count = availableCount(takeable.data.items);
           return (
             <HeroCard
