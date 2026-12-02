@@ -42,7 +42,7 @@ export function attemptDeadline(
  * Candidates are shown the deadline itself, `expires_at` minus the grace period.
  */
 const GRACE_MS = SUBMISSION_GRACE_SECONDS * 1000;
-const toCutoff = (deadline: Date) => new Date(deadline.getTime() + GRACE_MS);
+export const toCutoff = (deadline: Date) => new Date(deadline.getTime() + GRACE_MS);
 const toDeadline = (cutoff: Date | null) => (cutoff ? new Date(cutoff.getTime() - GRACE_MS) : null);
 
 /** Marks the candidate's attempts past their cutoff as expired. Done on read, since there is no background job. */
@@ -61,7 +61,8 @@ export async function listTakeableAssessments(db: PrismaClient, userId: string, 
     orderBy: [{ publishedAt: "desc" }, { id: "asc" }],
     include: {
       skills: { orderBy: { weight: "desc" }, include: { skill: { include: skillWithNames(locale) } } },
-      attempts: { where: { candidateUserId: userId }, select: { id: true, status: true } },
+      // Invited attempts are separate: they never use up or show as a public attempt.
+      attempts: { where: { candidateUserId: userId, invitationId: null }, select: { id: true, status: true } },
       _count: { select: { questions: true } },
     },
   });
@@ -86,6 +87,7 @@ export async function listTakeableAssessments(db: PrismaClient, userId: string, 
  * Starts an attempt, or returns the one already in progress so a double tap or a retry never
  * uses up a second attempt. Requires a candidate profile. Every attempt, including expired and
  * abandoned ones, counts toward `maxAttempts`, so nobody can look at the questions and retake.
+ * Attempts taken through a company invitation do not count; each invitation allows one of its own.
  */
 export async function startAttempt(db: PrismaClient, userId: string, assessmentId: string): Promise<{ attemptId: string; created: boolean }> {
   await expireOverdueAttempts(db, userId);
@@ -93,19 +95,20 @@ export async function startAttempt(db: PrismaClient, userId: string, assessmentI
     where: { ...takeableVersion, assessmentId },
     include: {
       rubrics: { where: { publishedAt: { not: null } }, orderBy: { version: "desc" }, take: 1, select: { id: true } },
-      attempts: { where: { candidateUserId: userId }, orderBy: { attemptNumber: "desc" }, select: { id: true, status: true, attemptNumber: true } },
+      attempts: { where: { candidateUserId: userId }, orderBy: { attemptNumber: "desc" }, select: { id: true, status: true, attemptNumber: true, invitationId: true } },
     },
   });
   const rubric = version?.rubrics[0];
   if (!version || !rubric) throw new AttemptDataError("not_found");
+  const publicAttempts = version.attempts.filter((a) => a.invitationId === null);
 
   // Verified scores belong on a candidate's profile, so one must exist before an attempt starts.
   const profile = await db.candidateProfile.findUnique({ where: { userId }, select: { id: true } });
   if (!profile) throw new AttemptDataError("profile_required");
 
-  const open = version.attempts.find((a) => a.status === "IN_PROGRESS");
+  const open = publicAttempts.find((a) => a.status === "IN_PROGRESS");
   if (open) return { attemptId: open.id, created: false };
-  if (version.attempts.length >= version.maxAttempts) throw new AttemptDataError("attempts_exhausted");
+  if (publicAttempts.length >= version.maxAttempts) throw new AttemptDataError("attempts_exhausted");
 
   const startedAt = new Date();
   try {
@@ -125,7 +128,7 @@ export async function startAttempt(db: PrismaClient, userId: string, assessmentI
     // Two requests raced for the same attempt number: return whichever attempt won.
     if (!isUniqueViolation(error)) throw error;
     const winner = await db.assessmentAttempt.findFirst({
-      where: { assessmentVersionId: version.id, candidateUserId: userId, status: "IN_PROGRESS" },
+      where: { assessmentVersionId: version.id, candidateUserId: userId, status: "IN_PROGRESS", invitationId: null },
       select: { id: true },
     });
     if (!winner) throw error;

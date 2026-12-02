@@ -1,3 +1,4 @@
+import { freezeInvitationResult } from "./assessment-invitations";
 import {
   AUTO_FORMULA_VERSION,
   calculateVerifiedSkillScore,
@@ -175,6 +176,9 @@ async function scoreInTransaction(tx: Prisma.TransactionClient, attemptId: strin
   for (const skill of score.skills) {
     if (declared.has(skill.skillId)) await recalculateVerifiedScore(tx, userId, skill.skillId);
   }
+  // An invited attempt freezes its result on the invitation, after the verified scores above, so
+  // the company keeps exactly this outcome whatever later attempts do.
+  await freezeInvitationResult(tx, attemptId, score.percent);
 
   return { evaluationId: evaluation.id, created: true, status: "COMPLETED" };
 }
