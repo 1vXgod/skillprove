@@ -170,3 +170,23 @@ export {
   revokePassportShareLink,
   type PassportLinkRecord,
 } from "./repositories/passport-share";
+export {
+  acceptAssessmentInvitation,
+  createAssessmentInvitation,
+  declineAssessmentInvitation,
+  expireInvitations,
+  getCandidateInvitation,
+  INVITATION_DEADLINE_DEFAULT_DAYS,
+  INVITATION_DEADLINE_MAX_DAYS,
+  INVITATION_DEADLINE_MIN_DAYS,
+  InvitationError,
+  listCandidateInvitations,
+  listCompanyInvitations,
+  listSavedCandidates,
+  saveCandidate,
+  startInvitedAttempt,
+  unsaveCandidate,
+  type FrozenSkillResult,
+  type InvitationErrorReason,
+  type AssessmentInvitationRecord,
+} from "./repositories/assessment-invitations";

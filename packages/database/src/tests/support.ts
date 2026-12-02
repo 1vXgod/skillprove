@@ -230,6 +230,8 @@ export async function createObjectiveAssessment(
     difficulty?: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
     /** Stores the first question without its estimated minutes, as hand-edited or outdated data would be. */
     withUnreadableQuestion?: boolean;
+    /** Further skills the version covers, with no questions or rubric criteria of their own. */
+    extraSkillIds?: string[];
   },
 ) {
   const assessment = await db.assessment.create({
@@ -252,7 +254,7 @@ export async function createObjectiveAssessment(
       durationMinutes: options.durationMinutes === undefined ? 20 : options.durationMinutes,
       attemptTtlHours: options.attemptTtlHours ?? null,
       questions: { create: questions },
-      skills: { create: { skillId: options.skillId, weight: 100 } },
+      skills: { create: [{ skillId: options.skillId, weight: 100 }, ...(options.extraSkillIds ?? []).map((skillId) => ({ skillId, weight: 50 }))] },
     },
   });
   const rubric = await db.assessmentRubricVersion.create({

@@ -281,30 +281,34 @@ model User {
   createdAt           DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  candidateProfile       CandidateProfile?
-  platformAdmin          PlatformAdmin?                  @relation("PlatformAdminUser")
-  platformAdminGrants    PlatformAdmin[]                 @relation("PlatformAdminGrantedBy")
-  companyMemberships     CompanyMember[]
-  invitationsSent        CompanyInvitation[]             @relation("InvitationSender")
-  invitationsAccepted    CompanyInvitation[]             @relation("InvitationAcceptor")
-  verificationsRequested CompanyVerificationRequest[]    @relation("VerificationSubmitter")
-  verificationsReviewed  CompanyVerificationRequest[]    @relation("VerificationReviewer")
-  jobPostsCreated        JobPost[]                       @relation("JobPostCreator")
-  companyFollows         CompanyFollow[]
-  savedJobs              SavedJob[]
-  jobApplications        JobApplication[]
-  passportShareLinks     PassportShareLink[]
-  skills                 UserSkill[]
-  verifiedSkillScores    VerifiedSkillScore[]
-  scoreCalculations      VerifiedSkillScoreCalculation[]
-  assessmentsCreated     Assessment[]
-  attempts               AssessmentAttempt[]
-  evaluationsPerformed   Evaluation[]
-  evaluationReviews      EvaluationReview[]
-  aiJobsRequested        AIJob[]
-  notifications          Notification[]
-  devices                UserDevice[]
-  filesOwned             FileAsset[]
+  candidateProfile            CandidateProfile?
+  platformAdmin               PlatformAdmin?                  @relation("PlatformAdminUser")
+  platformAdminGrants         PlatformAdmin[]                 @relation("PlatformAdminGrantedBy")
+  companyMemberships          CompanyMember[]
+  invitationsSent             CompanyInvitation[]             @relation("InvitationSender")
+  invitationsAccepted         CompanyInvitation[]             @relation("InvitationAcceptor")
+  verificationsRequested      CompanyVerificationRequest[]    @relation("VerificationSubmitter")
+  verificationsReviewed       CompanyVerificationRequest[]    @relation("VerificationReviewer")
+  jobPostsCreated             JobPost[]                       @relation("JobPostCreator")
+  companyFollows              CompanyFollow[]
+  savedJobs                   SavedJob[]
+  jobApplications             JobApplication[]
+  passportShareLinks          PassportShareLink[]
+  assessmentInvitations       AssessmentInvitation[]          @relation("InvitedCandidate")
+  invitationsSentToCandidates AssessmentInvitation[]          @relation("InvitationInviter")
+  savedByCompanies            SavedCandidate[]                @relation("SavedCandidate")
+  candidatesSaved             SavedCandidate[]                @relation("CandidateSaver")
+  skills                      UserSkill[]
+  verifiedSkillScores         VerifiedSkillScore[]
+  scoreCalculations           VerifiedSkillScoreCalculation[]
+  assessmentsCreated          Assessment[]
+  attempts                    AssessmentAttempt[]
+  evaluationsPerformed        Evaluation[]
+  evaluationReviews           EvaluationReview[]
+  aiJobsRequested             AIJob[]
+  notifications               Notification[]
+  devices                     UserDevice[]
+  filesOwned                  FileAsset[]
 
   @@index([status])
   @@map("users")
@@ -342,16 +346,18 @@ model Company {
   createdAt          DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  logoFile             FileAsset?                   @relation("CompanyLogo", fields: [logoFileId], references: [id], onDelete: SetNull)
-  members              CompanyMember[]
-  invitations          CompanyInvitation[]
-  assessments          Assessment[]
-  aiJobs               AIJob[]
-  files                FileAsset[]                  @relation("CompanyFiles")
-  verificationRequests CompanyVerificationRequest[]
-  jobPosts             JobPost[]
-  followers            CompanyFollow[]
-  jobApplications      JobApplication[]
+  logoFile              FileAsset?                   @relation("CompanyLogo", fields: [logoFileId], references: [id], onDelete: SetNull)
+  members               CompanyMember[]
+  invitations           CompanyInvitation[]
+  assessments           Assessment[]
+  aiJobs                AIJob[]
+  files                 FileAsset[]                  @relation("CompanyFiles")
+  verificationRequests  CompanyVerificationRequest[]
+  jobPosts              JobPost[]
+  followers             CompanyFollow[]
+  jobApplications       JobApplication[]
+  assessmentInvitations AssessmentInvitation[]
+  savedCandidates       SavedCandidate[]
 
   @@index([verificationStatus])
   @@map("companies")
@@ -906,10 +912,11 @@ model Assessment {
   createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  ownerCompany Company?            @relation(fields: [ownerCompanyId], references: [id], onDelete: Restrict)
-  createdBy    User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  ownerCompany Company?               @relation(fields: [ownerCompanyId], references: [id], onDelete: Restrict)
+  createdBy    User?                  @relation(fields: [createdById], references: [id], onDelete: SetNull)
   versions     AssessmentVersion[]
   aiJobs       AIJob[]
+  invitations  AssessmentInvitation[]
 
   @@index([ownerCompanyId])
   @@index([ownerType, visibility])
@@ -941,12 +948,13 @@ model AssessmentVersion {
   createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  assessment Assessment                @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
-  aiJob      AIJob?                    @relation(fields: [aiJobId], references: [id], onDelete: SetNull)
-  questions  AssessmentQuestion[]
-  skills     AssessmentSkill[]
-  rubrics    AssessmentRubricVersion[]
-  attempts   AssessmentAttempt[]
+  assessment  Assessment                @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  aiJob       AIJob?                    @relation(fields: [aiJobId], references: [id], onDelete: SetNull)
+  questions   AssessmentQuestion[]
+  skills      AssessmentSkill[]
+  rubrics     AssessmentRubricVersion[]
+  attempts    AssessmentAttempt[]
+  invitations AssessmentInvitation[]
 
   @@unique([assessmentId, version])
   @@index([status])
@@ -1040,10 +1048,13 @@ model AssessmentAttempt {
   startedAt           DateTime      @default(now()) @map("started_at") @db.Timestamptz(3)
   expiresAt           DateTime?     @map("expires_at") @db.Timestamptz(3)
   submittedAt         DateTime?     @map("submitted_at") @db.Timestamptz(3)
+  /// Set when the attempt was started for an assessment invitation (Milestone 12): one attempt per invitation.
+  invitationId        String?       @unique @map("invitation_id") @db.Uuid
   createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   assessmentVersion AssessmentVersion       @relation(fields: [assessmentVersionId], references: [id], onDelete: Restrict)
+  invitation        AssessmentInvitation?   @relation(fields: [invitationId], references: [id], onDelete: SetNull)
   /// Composite key: the rubric must belong to the same assessment version.
   rubricVersion     AssessmentRubricVersion @relation(fields: [rubricVersionId, assessmentVersionId], references: [id, assessmentVersionId], onDelete: Restrict)
   candidate         User                    @relation(fields: [candidateUserId], references: [id], onDelete: Restrict)
@@ -1381,4 +1392,69 @@ model RateLimitBucket {
 
   @@id([key, windowStart])
   @@map("rate_limit_buckets")
+}
+
+enum AssessmentInvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  COMPLETED
+}
+
+/// A company invites a discoverable candidate to one of its published assessments (Milestone 12).
+/// The deadline (3 to 30 days) and optional passing score are set once. When the invited attempt is
+/// scored, its result is frozen here; the company reads only these frozen values. Expiry is lazy:
+/// reads, accepting and starting expire a passed deadline. See migration
+/// 20261205100000_assessment_invitations.
+model AssessmentInvitation {
+  id                  String                     @id @default(uuid()) @db.Uuid
+  companyId           String                     @map("company_id") @db.Uuid
+  assessmentId        String                     @map("assessment_id") @db.Uuid
+  assessmentVersionId String                     @map("assessment_version_id") @db.Uuid
+  candidateUserId     String                     @map("candidate_user_id") @db.Uuid
+  invitedById         String?                    @map("invited_by_id") @db.Uuid
+  status              AssessmentInvitationStatus @default(PENDING)
+  deadline            DateTime                   @db.Timestamptz(3)
+  passingScore        Int?                       @map("passing_score")
+  /// Exactly what the candidate was told the company will see, recorded when they accept.
+  consentShown        Json?                      @map("consent_shown")
+  resultScore         Decimal?                   @map("result_score") @db.Decimal(5, 2)
+  resultPassed        Boolean?                   @map("result_passed")
+  /// Per skill of the assessment: the level and medal right after the invited attempt was scored.
+  resultSkills        Json?                      @map("result_skills")
+  createdAt           DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  acceptedAt          DateTime?                  @map("accepted_at") @db.Timestamptz(3)
+  declinedAt          DateTime?                  @map("declined_at") @db.Timestamptz(3)
+  expiredAt           DateTime?                  @map("expired_at") @db.Timestamptz(3)
+  completedAt         DateTime?                  @map("completed_at") @db.Timestamptz(3)
+
+  company           Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  assessment        Assessment         @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  assessmentVersion AssessmentVersion  @relation(fields: [assessmentVersionId], references: [id], onDelete: Restrict)
+  candidate         User               @relation("InvitedCandidate", fields: [candidateUserId], references: [id], onDelete: Cascade)
+  invitedBy         User?              @relation("InvitationInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  attempt           AssessmentAttempt?
+
+  @@index([candidateUserId, status])
+  @@index([companyId, assessmentId, status])
+  @@index([companyId, createdAt])
+  @@map("assessment_invitations")
+}
+
+/// A candidate a company saved from discovery (Milestone 12). Private to the company: the
+/// candidate is never told, and no endpoint shows a candidate who saved them.
+model SavedCandidate {
+  companyId       String   @map("company_id") @db.Uuid
+  candidateUserId String   @map("candidate_user_id") @db.Uuid
+  savedById       String?  @map("saved_by_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  candidate User    @relation("SavedCandidate", fields: [candidateUserId], references: [id], onDelete: Cascade)
+  savedBy   User?   @relation("CandidateSaver", fields: [savedById], references: [id], onDelete: SetNull)
+
+  @@id([companyId, candidateUserId])
+  @@index([candidateUserId])
+  @@map("saved_candidates")
 }
