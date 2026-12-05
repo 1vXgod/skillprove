@@ -269,3 +269,8 @@ export function countFollowers(db: PrismaClient, companyId: string): Promise<num
 export async function isFollowing(db: PrismaClient, userId: string, companyId: string): Promise<boolean> {
   return (await db.companyFollow.count({ where: { userId, companyId } })) > 0;
 }
+
+/** One of the company's own jobs that is not closed, with what fit needs; null otherwise. */
+export function getCompanyJobForFit(db: PrismaClient, companyId: string, jobId: string): Promise<JobPostRecord | null> {
+  return db.jobPost.findFirst({ where: { id: jobId, companyId, status: { not: "CLOSED" } }, include: jobInclude });
+}

@@ -140,7 +140,7 @@ Jobs can be open only for a verified company, so the seed marks **the demo compa
 
 | Code | Status | When |
 |---|---|---|
-| `COMPANY_UNVERIFIED` | 403 | Publishing before the company is verified |
+| `COMPANY_UNVERIFIED` | 403 | Publishing before the company is verified; discovery and saved candidates for an unverified company |
 | `JOB_REQUIRED_SKILL` | 409 | Publishing, or editing a published job, without a required skill |
 | `JOB_LOCATION_REQUIRED` | 409 | Publishing, or editing a published job, without remote or a city and country |
 | `JOB_CLOSED` | 409 | Editing, publishing or closing a closed job |

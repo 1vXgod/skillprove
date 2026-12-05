@@ -6,11 +6,9 @@ import {
   getCandidateInvitation,
   InvitationError,
   listCandidateInvitations,
-  listSavedCandidates,
-  saveCandidate,
   startInvitedAttempt,
-  unsaveCandidate,
 } from "../repositories/assessment-invitations";
+import { DiscoveryError, listSavedDiscoveredCandidates, saveDiscoveredCandidate, unsaveDiscoveredCandidate } from "../repositories/candidate-discovery";
 import { scoreAttempt } from "../repositories/attempt-scoring";
 import { startAttempt, submitAttempt } from "../repositories/attempts";
 import { anonymizeIdentity } from "../repositories/identity";
@@ -46,8 +44,8 @@ describe.skipIf(hasNoTestDatabase)("assessment invitations", () => {
   async function discoverable() {
     const user = await createCandidate(db);
     const profile = await db.candidateProfile.findUniqueOrThrow({ where: { userId: user.id }, select: { id: true } });
-    await db.candidatePrivacySettings.update({ where: { profileId: profile.id }, data: { isDiscoverable: true } });
-    return user;
+    await db.candidatePrivacySettings.update({ where: { profileId: profile.id }, data: { isDiscoverable: true, visibility: "VERIFIED_COMPANIES" } });
+    return Object.assign(user, { profileId: profile.id });
   }
 
   const reason = (promise: Promise<unknown>) => promise.then(() => "ok", (e: unknown) => (e instanceof InvitationError ? e.reason : String(e)));
@@ -265,26 +263,30 @@ describe.skipIf(hasNoTestDatabase)("assessment invitations", () => {
     const t = await team();
     const candidate = await discoverable();
     const notificationsBefore = await db.notification.count({ where: { userId: candidate.id } });
-    await saveCandidate(db, t.recruiter.id, t.company.id, candidate.id);
-    await saveCandidate(db, t.recruiter.id, t.company.id, candidate.id);
-    expect((await listSavedCandidates(db, t.owner.id, t.company.id)).map((s) => s.candidateUserId)).toEqual([candidate.id]);
+    await saveDiscoveredCandidate(db, t.recruiter.id, t.company.id, candidate.profileId);
+    await saveDiscoveredCandidate(db, t.recruiter.id, t.company.id, candidate.profileId);
+    const saved = await listSavedDiscoveredCandidates(db, t.owner.id, t.company.id, undefined, "en");
+    expect(saved.items.map((s) => s.candidateUserId)).toEqual([candidate.id]);
     expect(await db.notification.count({ where: { userId: candidate.id } })).toBe(notificationsBefore);
-    expect(await reason(saveCandidate(db, t.viewer.id, t.company.id, candidate.id))).toBe("forbidden");
+    const why = (p: Promise<unknown>) => p.then(() => "ok", (e: unknown) => (e instanceof DiscoveryError ? e.reason : String(e)));
+    expect(await why(saveDiscoveredCandidate(db, t.viewer.id, t.company.id, candidate.profileId))).toBe("forbidden");
     const unverified = await team({ verified: false });
-    expect(await reason(saveCandidate(db, unverified.owner.id, unverified.company.id, candidate.id))).toBe("company");
-    await unsaveCandidate(db, t.recruiter.id, t.company.id, candidate.id);
-    expect(await listSavedCandidates(db, t.owner.id, t.company.id)).toEqual([]);
+    expect(await why(saveDiscoveredCandidate(db, unverified.owner.id, unverified.company.id, candidate.profileId))).toBe("unverified");
+    // The database refuses an unverified company too.
+    await expect(db.savedCandidate.create({ data: { companyId: unverified.company.id, candidateUserId: candidate.id } })).rejects.toThrow(/saved_candidate_company/);
+    await unsaveDiscoveredCandidate(db, t.recruiter.id, t.company.id, candidate.profileId);
+    expect((await listSavedDiscoveredCandidates(db, t.owner.id, t.company.id, undefined, "en")).items).toEqual([]);
   });
 
   it("deletes the candidate's invitations and saved entries with the account, keeping their attempts", async () => {
     const t = await team();
     const subject = `user_${crypto.randomUUID().replaceAll("-", "")}`;
     const candidate = await db.user.create({ data: { authSubject: subject, email: `${subject}@test.invalid` } });
-    await db.candidateProfile.create({ data: { userId: candidate.id, fullName: "Test", privacySettings: { create: { isDiscoverable: true } } } });
+    const profile = await db.candidateProfile.create({ data: { userId: candidate.id, fullName: "Test", privacySettings: { create: { isDiscoverable: true, visibility: "VERIFIED_COMPANIES" } } }, select: { id: true } });
     const invitation = await createAssessmentInvitation(db, t.owner.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: candidate.id });
     await acceptAssessmentInvitation(db, candidate.id, invitation.id, consent);
     const { attemptId } = await startInvitedAttempt(db, candidate.id, invitation.id);
-    await saveCandidate(db, t.owner.id, t.company.id, candidate.id);
+    await saveDiscoveredCandidate(db, t.owner.id, t.company.id, profile.id);
 
     expect(await anonymizeIdentity(db, subject)).not.toBeNull();
     expect(await db.assessmentInvitation.count({ where: { candidateUserId: candidate.id } })).toBe(0);

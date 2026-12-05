@@ -300,33 +300,4 @@ export async function freezeInvitationResult(tx: Prisma.TransactionClient, attem
   });
 }
 
-// ---------------------------------------------------------------------------
-// Saved candidates: private to the company; the candidate is never told.
-// ---------------------------------------------------------------------------
-
-export async function saveCandidate(db: PrismaClient, actorUserId: string, companyId: string, candidateUserId: string, now = new Date()) {
-  await requireRecruiter(db, actorUserId, companyId);
-  try {
-    await db.savedCandidate.upsert({
-      where: { companyId_candidateUserId: { companyId, candidateUserId } },
-      create: { companyId, candidateUserId, savedById: actorUserId, createdAt: now },
-      update: {},
-    });
-  } catch (error) {
-    if (error instanceof Error && error.message.includes("saved_candidate_company")) throw new InvitationError("company");
-    throw error;
-  }
-}
-
-export async function unsaveCandidate(db: PrismaClient, actorUserId: string, companyId: string, candidateUserId: string) {
-  await requireRecruiter(db, actorUserId, companyId);
-  await db.savedCandidate.deleteMany({ where: { companyId, candidateUserId } });
-}
-
-/** The company's saved candidates, newest first: IDs only; their profiles are read through getCandidateView. */
-export async function listSavedCandidates(db: PrismaClient, actorUserId: string, companyId: string) {
-  await requireRecruiter(db, actorUserId, companyId);
-  return db.savedCandidate.findMany({ where: { companyId }, orderBy: { createdAt: "desc" }, select: { candidateUserId: true, createdAt: true } });
-}
-
 export { OPEN as OPEN_INVITATION_STATUSES };

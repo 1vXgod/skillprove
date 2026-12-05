@@ -117,6 +117,21 @@ function fromJobDataError(error: unknown): ApiError | null {
   }
 }
 
+/** Expected discovery failures, recognised by shape for the same reason. */
+function fromDiscoveryError(error: unknown): ApiError | null {
+  if (!(error instanceof Error) || error.name !== "DiscoveryError" || !("reason" in error)) return null;
+  switch (error.reason) {
+    case "not_found":
+      return notFound();
+    case "forbidden":
+      return new ApiError("FORBIDDEN", "You cannot do this.", 403);
+    case "unverified":
+      return new ApiError("COMPANY_UNVERIFIED", "Your company is not verified yet.", 403);
+    default:
+      return null;
+  }
+}
+
 /** Expected job application failures, recognised by shape for the same reason. */
 function fromJobApplicationError(error: unknown): ApiError | null {
   if (!(error instanceof Error) || error.name !== "JobApplicationError" || !("reason" in error)) return null;
@@ -232,7 +247,7 @@ export function withErrorHandling<Args extends unknown[]>(
     try {
       return await handler(...args);
     } catch (error) {
-      const expected = error instanceof ApiError ? error : (fromCandidateDataError(error) ?? fromAssessmentDataError(error) ?? fromAttemptDataError(error) ?? fromCompanyDataError(error) ?? fromJobDataError(error) ?? fromJobApplicationError(error));
+      const expected = error instanceof ApiError ? error : (fromCandidateDataError(error) ?? fromAssessmentDataError(error) ?? fromAttemptDataError(error) ?? fromCompanyDataError(error) ?? fromJobDataError(error) ?? fromJobApplicationError(error) ?? fromDiscoveryError(error));
       if (expected) return fail(expected.code, expected.message, expected.status, expected.fields);
       console.error("Unhandled API error", JSON.stringify(describeError(error)));
       return fail("INTERNAL_ERROR", "Something went wrong.", 500);
