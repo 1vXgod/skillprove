@@ -54,3 +54,4 @@ export * from "./application";
 export * from "./notification";
 export * from "./next-steps";
 export * from "./passport-share";
+export * from "./discovery";

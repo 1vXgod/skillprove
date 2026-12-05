@@ -76,3 +76,4 @@ export * from "./notification";
 export * from "./my-application";
 export * from "./next-steps";
 export * from "./passport-share";
+export * from "./discovery";

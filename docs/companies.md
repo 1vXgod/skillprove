@@ -82,6 +82,18 @@ pnpm db:verify-company decide <company-slug> REJECTED "The NUI does not match th
 
 It refuses to run without `VERIFY_ALLOW_DEV_DATABASE=1`, with `NODE_ENV=production`, or against a host in `PRODUCTION_DATABASE_HOSTS`. Decisions made with it are audited as `SYSTEM`.
 
+## Discovery and saved candidates (Milestone 12)
+
+Owners, admins and recruiters of a **verified** company can browse candidates who switched on "discoverable" and whose visibility reaches verified companies (verified companies, all companies or public). Other roles get 403; an unverified company gets `COMPANY_UNVERIFIED`.
+
+- **What the company sees** is exactly what `getCandidateView` shows verified companies. A list item is a summary of it (name, headline, location if shown, availability, self-reported skills, verified skills if shown), never contact details; one candidate's page is the full view.
+- **Filters** read only what the candidate shows: `skillIds` (up to 10, all must match; a verified skill counts only if verified skills are shown), `verifiedOnly`, `city` and `countryCode` (only candidates who show their location), `workModes`, `employmentTypes` and `availabilityStatuses` (any of the listed values). Lists are comma-separated in the query.
+- **Ranking:** with `jobId` (one of the company's own jobs that is not closed; otherwise 404), each candidate gets a live fit from the company's view alone (`companyViewFit`, the same as the application snapshot), and the list is ordered by fit, then most recently updated profile, then ID. A hidden location or hidden verified skills count exactly as if never entered. Without `jobId`, the list is ordered by most recently updated profile and has no fit. Fit is advisory: nobody is hidden below a cutoff.
+- **Known limit:** one search ranks at most **1,000** matching candidates (the most recently updated). When more match, the response says `truncated: true`, and narrower filters find the rest. Enough for the first market; a fit index would replace it.
+- **Rate limit (confirmed 2026-12-03):** at most **60 discovery reads per company per minute** (the list, one candidate and the saved list together), in the existing `rate_limit_buckets` table, keyed by company. Over it: `RATE_LIMITED` (429). One company reaching it never affects another. Saving and unsaving are not counted.
+- **Saved candidates** are private to the company. Saving twice is harmless; saving someone the company cannot discover is 404. Save and unsave are audited (`saved_candidate.saved`, `saved_candidate.removed`; IDs only). The saved list shows only candidates who are still discoverable.
+- **The candidate is never told** they were viewed or saved: no notification, and no candidate-facing endpoint shows either.
+
 ## Development note
 
 After `prisma generate` or a new migration, restart the API and web dev servers. A running `next dev` keeps the Prisma client it loaded at startup, so new fields fail with `PrismaClientValidationError: Unknown field` until the restart, even though the database and code are up to date.
@@ -106,3 +118,7 @@ All under `/api/v1`, all signed in.
 | `POST /companies/:id/verification` | owners |
 | `GET /admin/verification-requests` | platform administrators |
 | `POST /admin/companies/:id/verification` | platform administrators |
+| `GET /companies/:id/discovery` (filters, `jobId`, `page`, `pageSize`) | owners, admins and recruiters of a verified company |
+| `GET /companies/:id/discovery/:profileId` (`jobId`) | owners, admins and recruiters of a verified company |
+| `GET /companies/:id/saved-candidates` (`jobId`) | owners, admins and recruiters of a verified company |
+| `PUT` / `DELETE /companies/:id/saved-candidates/:profileId` | owners, admins and recruiters of a verified company |

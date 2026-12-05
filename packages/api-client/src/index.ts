@@ -1,6 +1,12 @@
-import { API_BASE_PATH, type ApiErrorCode, type ProfileSection } from "@skillprove/shared";
+import { API_BASE_PATH, type ApiErrorCode, type AvailabilityStatus, type EmploymentType, type ProfileSection, type WorkMode } from "@skillprove/shared";
 import {
   apiFailureSchema,
+  discoveredCandidateDetailSchema,
+  discoveryListSchema,
+  savedCandidateListSchema,
+  type DiscoveredCandidateDetail,
+  type DiscoveryList,
+  type SavedCandidateList,
   aiJobSchema,
   companyMemberListSchema,
   companyMemberSchema,
@@ -324,6 +330,15 @@ export interface ApiClient {
   /** Notifies the candidate. APPLICATION_FINAL once declined or withdrawn. */
   setApplicantStatus(companyId: string, applicationId: string, status: "shortlist" | "decline"): Promise<ApplicantDetail>;
 
+  // Discovery (Milestone 12): owners, admins and recruiters of a verified company (COMPANY_UNVERIFIED
+  // otherwise). Candidates as verified companies see them, ranked by live fit for `jobId` if given.
+  // Reads are limited per company (RATE_LIMITED). Saving is private; the candidate is never told.
+  discoverCandidates(companyId: string, query?: DiscoveryFilters): Promise<DiscoveryList>;
+  getDiscoveredCandidate(companyId: string, profileId: string, jobId?: string): Promise<DiscoveredCandidateDetail>;
+  listSavedCandidates(companyId: string, jobId?: string): Promise<SavedCandidateList["items"]>;
+  saveCandidate(companyId: string, profileId: string): Promise<void>;
+  unsaveCandidate(companyId: string, profileId: string): Promise<void>;
+
   /** "What to do next" on the Home (Milestone 11a): at most six ranked items, each with the IDs its screen needs. */
   getNextSteps(): Promise<NextStepItem[]>;
 
@@ -566,6 +581,29 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
     listApplicants: async (id, jobId) => (await get(`${company(id)}/jobs/${segment(jobId)}/applications`, applicantListSchema, true)).items,
     getApplicant: (id, applicationId) => get(`${company(id)}/applications/${segment(applicationId)}`, applicantDetailSchema, true),
     setApplicantStatus: (id, applicationId, status) => send("POST", `${company(id)}/applications/${segment(applicationId)}/${status}`, applicantDetailSchema, undefined),
+    discoverCandidates: (id, query = {}) => {
+      const join = (value?: readonly string[]) => (value?.length ? value.join(",") : undefined);
+      return get(`${company(id)}/discovery`, discoveryListSchema, true, {
+        jobId: query.jobId,
+        skillIds: join(query.skillIds),
+        verifiedOnly: query.verifiedOnly === undefined ? undefined : String(query.verifiedOnly),
+        city: query.city,
+        countryCode: query.countryCode,
+        workModes: join(query.workModes),
+        employmentTypes: join(query.employmentTypes),
+        availabilityStatuses: join(query.availabilityStatuses),
+        page: query.page,
+        pageSize: query.pageSize,
+      });
+    },
+    getDiscoveredCandidate: (id, profileId, jobId) => get(`${company(id)}/discovery/${segment(profileId)}`, discoveredCandidateDetailSchema, true, { jobId }),
+    listSavedCandidates: async (id, jobId) => (await get(`${company(id)}/saved-candidates`, savedCandidateListSchema, true, { jobId })).items,
+    saveCandidate: async (id, profileId) => {
+      await request("PUT", `${company(id)}/saved-candidates/${segment(profileId)}`, z.object({ saved: z.literal(true) }), { authenticated: true });
+    },
+    unsaveCandidate: async (id, profileId) => {
+      await request("DELETE", `${company(id)}/saved-candidates/${segment(profileId)}`, z.object({ saved: z.literal(false) }), { authenticated: true });
+    },
     followCompany: async (id) => {
       await send("POST", `${company(id)}/follow`, z.object({ following: z.literal(true) }), undefined);
     },
@@ -573,6 +611,20 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
       await request("DELETE", `${company(id)}/follow`, z.object({ following: z.literal(false) }), { authenticated: true });
     },
   };
+}
+
+/** Discovery filters as the client takes them; lists are sent comma-separated. */
+export interface DiscoveryFilters {
+  jobId?: string;
+  skillIds?: readonly string[];
+  verifiedOnly?: boolean;
+  city?: string;
+  countryCode?: string;
+  workModes?: readonly WorkMode[];
+  employmentTypes?: readonly EmploymentType[];
+  availabilityStatuses?: readonly AvailabilityStatus[];
+  page?: number;
+  pageSize?: number;
 }
 
 const VALIDATION_KEYS = VALIDATION_MESSAGES;
