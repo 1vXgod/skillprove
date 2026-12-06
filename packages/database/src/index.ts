@@ -173,6 +173,7 @@ export {
 } from "./repositories/passport-share";
 export {
   acceptAssessmentInvitation,
+  cancelAssessmentInvitation,
   createAssessmentInvitation,
   declineAssessmentInvitation,
   expireInvitations,
@@ -183,12 +184,15 @@ export {
   InvitationError,
   listCandidateInvitations,
   listCompanyInvitations,
+  loadInvitationDetails,
   startInvitedAttempt,
   type FrozenSkillResult,
+  type InvitationScope,
   type InvitationErrorReason,
   type AssessmentInvitationRecord,
 } from "./repositories/assessment-invitations";
 export {
+  discoverableCandidateUserId,
   discoverCandidates,
   requireDiscoveryAccess,
   DISCOVERY_RANKED_MAX,

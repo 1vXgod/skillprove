@@ -6,7 +6,10 @@ export const apiErrorSchema = z.object({
   message: z.string(),
   /** For BAD_REQUEST: a validation message key per field, such as { endDate: "endBeforeStart" }. */
   fields: z.record(z.string(), z.string()).optional(),
+  /** Extra facts for some codes, such as INVITATION_WAIT's `waitUntil`. */
+  details: z.object({ waitUntil: z.iso.datetime({ offset: true }).optional() }).optional(),
 });
+export type ApiErrorDetails = NonNullable<z.infer<typeof apiErrorSchema>["details"]>;
 
 export const apiFailureSchema = z.object({
   success: z.literal(false),
@@ -55,3 +58,4 @@ export * from "./notification";
 export * from "./next-steps";
 export * from "./passport-share";
 export * from "./discovery";
+export * from "./assessment-invitation";

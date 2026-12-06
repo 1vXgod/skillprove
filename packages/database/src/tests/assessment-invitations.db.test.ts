@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   acceptAssessmentInvitation,
+  cancelAssessmentInvitation,
+  expireInvitations,
   createAssessmentInvitation,
   declineAssessmentInvitation,
   getCandidateInvitation,
@@ -135,7 +137,7 @@ describe.skipIf(hasNoTestDatabase)("assessment invitations", () => {
     const candidate = await discoverable();
     const now = new Date();
     const invitation = await createAssessmentInvitation(db, t.owner.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: candidate.id, deadlineDays: 3 }, now);
-    expect(await reason(startInvitedAttempt(db, candidate.id, invitation.id, now))).toBe("final");
+    expect(await reason(startInvitedAttempt(db, candidate.id, invitation.id, now))).toBe("not_accepted");
     expect(await reason(acceptAssessmentInvitation(db, (await discoverable()).id, invitation.id, consent, now))).toBe("not_found");
 
     const accepted = await acceptAssessmentInvitation(db, candidate.id, invitation.id, consent, now);
@@ -276,6 +278,114 @@ describe.skipIf(hasNoTestDatabase)("assessment invitations", () => {
     await expect(db.savedCandidate.create({ data: { companyId: unverified.company.id, candidateUserId: candidate.id } })).rejects.toThrow(/saved_candidate_company/);
     await unsaveDiscoveredCandidate(db, t.recruiter.id, t.company.id, candidate.profileId);
     expect((await listSavedDiscoveredCandidates(db, t.owner.id, t.company.id, undefined, "en")).items).toEqual([]);
+  });
+
+  it("refuses a discoverable but private candidate, however the company got their ID", async () => {
+    const t = await team();
+    const candidate = await discoverable();
+    await db.candidatePrivacySettings.update({ where: { profileId: candidate.profileId }, data: { visibility: "PRIVATE" } });
+    expect(await reason(createAssessmentInvitation(db, t.owner.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: candidate.id }))).toBe("candidate");
+    await expect(
+      db.assessmentInvitation.create({ data: { companyId: t.company.id, assessmentId: t.assessmentId, assessmentVersionId: t.versionId, candidateUserId: candidate.id, deadline: new Date(Date.now() + 14 * DAY) } }),
+    ).rejects.toThrow(/invitation_candidate/);
+    // Visible to verified companies, all companies or everyone: allowed.
+    for (const visibility of ["VERIFIED_COMPANIES", "ALL_COMPANIES", "PUBLIC"] as const) {
+      const other = await discoverable();
+      await db.candidatePrivacySettings.update({ where: { profileId: other.profileId }, data: { visibility } });
+      expect((await createAssessmentInvitation(db, t.owner.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: other.id })).status).toBe("PENDING");
+    }
+  });
+
+  it("lets the company cancel only a pending invitation: final, dated, no wait after it, and the candidate is told", async () => {
+    const t = await team();
+    const candidate = await discoverable();
+    const invitation = await createAssessmentInvitation(db, t.recruiter.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: candidate.id });
+    expect(await reason(cancelAssessmentInvitation(db, t.viewer.id, t.company.id, invitation.id))).toBe("forbidden");
+    const other = await team();
+    expect(await reason(cancelAssessmentInvitation(db, other.owner.id, other.company.id, invitation.id))).toBe("not_found");
+    expect(await reason(cancelAssessmentInvitation(db, other.owner.id, t.company.id, invitation.id))).toBe("forbidden");
+
+    const cancelled = await cancelAssessmentInvitation(db, t.recruiter.id, t.company.id, invitation.id);
+    expect(cancelled.status).toBe("CANCELLED");
+    expect(cancelled.cancelledAt).not.toBeNull();
+    expect(await db.notification.count({ where: { userId: candidate.id, template: "notifications.assessmentInvitationCancelled" } })).toBe(1);
+    expect(await reason(acceptAssessmentInvitation(db, candidate.id, invitation.id, consent))).toBe("final");
+    expect(await reason(startInvitedAttempt(db, candidate.id, invitation.id))).toBe("final");
+    expect(await reason(cancelAssessmentInvitation(db, t.recruiter.id, t.company.id, invitation.id))).toBe("final");
+    await expect(db.assessmentInvitation.update({ where: { id: invitation.id }, data: { status: "PENDING" } })).rejects.toThrow(/invitation_final/);
+    // No wait after a cancel.
+    expect((await createAssessmentInvitation(db, t.recruiter.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: candidate.id })).status).toBe("PENDING");
+
+    // Once accepted, it cannot be cancelled, by the repository or the database.
+    const accepter = await discoverable();
+    const accepted = await createAssessmentInvitation(db, t.recruiter.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: accepter.id });
+    await acceptAssessmentInvitation(db, accepter.id, accepted.id, consent);
+    expect(await reason(cancelAssessmentInvitation(db, t.recruiter.id, t.company.id, accepted.id))).toBe("final");
+    await expect(db.assessmentInvitation.update({ where: { id: accepted.id }, data: { status: "CANCELLED", cancelledAt: new Date() } })).rejects.toThrow(/invitation_transition/);
+    // A cancel date only with the cancelled status, and the status only with its date.
+    const third = await discoverable();
+    const pending = await createAssessmentInvitation(db, t.recruiter.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: third.id });
+    await expect(db.assessmentInvitation.update({ where: { id: pending.id }, data: { cancelledAt: new Date() } })).rejects.toThrow(/invitation_frozen/);
+    await expect(db.assessmentInvitation.update({ where: { id: pending.id }, data: { status: "CANCELLED" } })).rejects.toThrow(/status_dates/);
+  });
+
+  it("notifies both ways: the candidate on a new invitation, the company's recruiting roles on accept, decline and expiry (once)", async () => {
+    const t = await team();
+    const recruiting = [t.owner.id, t.recruiter.id];
+    const count = (userId: string, template: string) => db.notification.count({ where: { userId, template: `notifications.${template}` } });
+    const accepter = await discoverable();
+    const decliner = await discoverable();
+    const late = await discoverable();
+    const a = await createAssessmentInvitation(db, t.owner.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: accepter.id });
+    const d = await createAssessmentInvitation(db, t.owner.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: decliner.id });
+    const now = new Date();
+    await createAssessmentInvitation(db, t.owner.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: late.id, deadlineDays: 3 }, now);
+    for (const c of [accepter, decliner, late]) expect(await count(c.id, "assessmentInvitationReceived")).toBe(1);
+
+    await acceptAssessmentInvitation(db, accepter.id, a.id, consent);
+    await declineAssessmentInvitation(db, decliner.id, d.id);
+    const later = new Date(now.getTime() + 4 * DAY);
+    // Expiring twice, even at the same time, notifies once.
+    const [first, second] = await Promise.all([expireInvitations(db, { companyId: t.company.id }, later), expireInvitations(db, { companyId: t.company.id }, later)]);
+    expect(first + second).toBeGreaterThanOrEqual(1);
+    expect(await expireInvitations(db, { companyId: t.company.id }, later)).toBe(0);
+    for (const userId of recruiting) {
+      expect(await count(userId, "assessmentInvitationAccepted")).toBe(1);
+      expect(await count(userId, "assessmentInvitationDeclined")).toBe(1);
+      expect(await count(userId, "assessmentInvitationExpired")).toBe(1);
+    }
+    // Viewers are not told; candidates are never told about an expiry.
+    expect(await db.notification.count({ where: { userId: t.viewer.id } })).toBe(0);
+    expect(await count(late.id, "assessmentInvitationExpired")).toBe(0);
+    const payloads = await db.notification.findMany({ where: { userId: t.owner.id, type: "ASSESSMENT_INVITATION" }, select: { payload: true } });
+    for (const { payload } of payloads) expect(Object.keys(payload as object).sort()).toEqual(["companyId", "invitationId"]);
+  });
+
+  it("keeps a lazy expiry, and its notification, when the action that found it is refused", async () => {
+    const t = await team();
+    const now = new Date();
+    const later = new Date(now.getTime() + 4 * DAY);
+    const cases = [
+      (id: string, userId: string) => acceptAssessmentInvitation(db, userId, id, consent, later),
+      (id: string, userId: string) => declineAssessmentInvitation(db, userId, id, later),
+      (id: string, userId: string) => startInvitedAttempt(db, userId, id, later),
+      (id: string) => cancelAssessmentInvitation(db, t.owner.id, t.company.id, id, later),
+    ];
+    for (const act of cases) {
+      const candidate = await discoverable();
+      const invitation = await createAssessmentInvitation(db, t.owner.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: candidate.id, deadlineDays: 3 }, now);
+      expect(await reason(act(invitation.id, candidate.id))).toBe("expired");
+      expect(await db.assessmentInvitation.findUniqueOrThrow({ where: { id: invitation.id } })).toMatchObject({ status: "EXPIRED", expiredAt: later });
+      const told = await db.notification.findMany({ where: { userId: t.owner.id, template: "notifications.assessmentInvitationExpired" } });
+      expect(told.filter((n) => (n.payload as { invitationId: string }).invitationId === invitation.id)).toHaveLength(1);
+    }
+    // Inviting again right after an expiry: refused with the wait, and the expiry stays.
+    const candidate = await discoverable();
+    const first = await createAssessmentInvitation(db, t.owner.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: candidate.id, deadlineDays: 3 }, now);
+    const refused = await createAssessmentInvitation(db, t.owner.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: candidate.id }, later).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(InvitationError);
+    expect(refused).toMatchObject({ reason: "wait", waitUntil: new Date(later.getTime() + 7 * DAY) });
+    expect((await db.assessmentInvitation.findUniqueOrThrow({ where: { id: first.id } })).status).toBe("EXPIRED");
   });
 
   it("deletes the candidate's invitations and saved entries with the account, keeping their attempts", async () => {

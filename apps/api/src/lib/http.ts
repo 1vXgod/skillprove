@@ -1,13 +1,13 @@
 import type { ApiErrorCode } from "@skillprove/shared";
-import type { ApiFailure } from "@skillprove/validation";
+import type { ApiErrorDetails, ApiFailure } from "@skillprove/validation";
 import { NextResponse } from "next/server";
 
 export function ok<T>(data: T, status = 200) {
   return NextResponse.json({ success: true as const, data }, { status });
 }
 
-export function fail(code: ApiErrorCode, message: string, status: number, fields?: Record<string, string>) {
-  const body: ApiFailure = { success: false, error: { code, message, ...(fields ? { fields } : {}) } };
+export function fail(code: ApiErrorCode, message: string, status: number, fields?: Record<string, string>, details?: ApiErrorDetails) {
+  const body: ApiFailure = { success: false, error: { code, message, ...(fields ? { fields } : {}), ...(details ? { details } : {}) } };
   return NextResponse.json(body, { status });
 }
 
@@ -19,6 +19,8 @@ export class ApiError extends Error {
     readonly status: number,
     /** Validation message keys per field, for BAD_REQUEST. */
     readonly fields?: Record<string, string>,
+    /** Extra facts for some codes, such as INVITATION_WAIT's `waitUntil`. */
+    readonly details?: ApiErrorDetails,
   ) {
     super(message);
     this.name = "ApiError";
@@ -112,6 +114,42 @@ function fromJobDataError(error: unknown): ApiError | null {
       return badRequest(field ? { [field]: "invalidChoice" } : undefined);
     case "limit":
       return badRequest(field ? { [field]: "tooMany" } : undefined);
+    default:
+      return null;
+  }
+}
+
+/** Expected assessment invitation failures, recognised by shape for the same reason. */
+function fromInvitationError(error: unknown): ApiError | null {
+  if (!(error instanceof Error) || error.name !== "InvitationError" || !("reason" in error)) return null;
+  switch (error.reason) {
+    case "not_found":
+    case "assessment":
+    case "candidate":
+      // One answer for every candidate or assessment this company may not use, so nothing is revealed.
+      return notFound();
+    case "forbidden":
+      return new ApiError("FORBIDDEN", "You cannot do this.", 403);
+    case "company":
+      return new ApiError("COMPANY_UNVERIFIED", "Your company is not verified yet.", 403);
+    case "deadline":
+      return badRequest({ deadlineDays: "invalidChoice" });
+    case "duplicate":
+      return new ApiError("INVITATION_OPEN", "This candidate already has an open invitation to this assessment.", 409);
+    case "wait": {
+      const waitUntil = "waitUntil" in error && error.waitUntil instanceof Date ? error.waitUntil.toISOString() : undefined;
+      return new ApiError("INVITATION_WAIT", "Too soon to invite this candidate to this assessment again.", 409, undefined, waitUntil ? { waitUntil } : undefined);
+    }
+    case "limit":
+      return new ApiError("RATE_LIMITED", "Your company has sent the most invitations allowed in 24 hours.", 429);
+    case "expired":
+      return new ApiError("INVITATION_EXPIRED", "This invitation's deadline has passed.", 409);
+    case "not_accepted":
+      return new ApiError("INVITATION_NOT_ACCEPTED", "Accept the invitation first.", 409);
+    case "final":
+      return new ApiError("INVITATION_FINAL", "This invitation can no longer change.", 409);
+    case "profile_required":
+      return new ApiError("PROFILE_REQUIRED", "Create your profile first.", 409);
     default:
       return null;
   }
@@ -247,8 +285,8 @@ export function withErrorHandling<Args extends unknown[]>(
     try {
       return await handler(...args);
     } catch (error) {
-      const expected = error instanceof ApiError ? error : (fromCandidateDataError(error) ?? fromAssessmentDataError(error) ?? fromAttemptDataError(error) ?? fromCompanyDataError(error) ?? fromJobDataError(error) ?? fromJobApplicationError(error) ?? fromDiscoveryError(error));
-      if (expected) return fail(expected.code, expected.message, expected.status, expected.fields);
+      const expected = error instanceof ApiError ? error : (fromCandidateDataError(error) ?? fromAssessmentDataError(error) ?? fromAttemptDataError(error) ?? fromCompanyDataError(error) ?? fromJobDataError(error) ?? fromJobApplicationError(error) ?? fromDiscoveryError(error) ?? fromInvitationError(error));
+      if (expected) return fail(expected.code, expected.message, expected.status, expected.fields, expected.details);
       console.error("Unhandled API error", JSON.stringify(describeError(error)));
       return fail("INTERNAL_ERROR", "Something went wrong.", 500);
     }

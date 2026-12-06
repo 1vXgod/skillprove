@@ -23,5 +23,11 @@ export function webDestination(target: NotificationTarget | null): WebDestinatio
     case "myApplication":
       // Candidates follow their applications in the mobile app; the website has no page for them.
       return null;
+    case "myAssessmentInvitation":
+      // Candidates answer invitations in the mobile app (M12 slice 6); the website has no page for them.
+      return null;
+    case "companyAssessmentInvitation":
+      // The company's invitations page comes in M12 slice 5. Until then, no link.
+      return null;
   }
 }

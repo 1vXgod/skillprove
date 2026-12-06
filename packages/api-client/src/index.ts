@@ -1,6 +1,17 @@
 import { API_BASE_PATH, type ApiErrorCode, type AvailabilityStatus, type EmploymentType, type ProfileSection, type WorkMode } from "@skillprove/shared";
 import {
   apiFailureSchema,
+  companyAssessmentInvitationListSchema,
+  companyAssessmentInvitationSchema,
+  invitedAttemptSchema,
+  myAssessmentInvitationDetailSchema,
+  myAssessmentInvitationListSchema,
+  myAssessmentInvitationSchema,
+  type ApiErrorDetails,
+  type CompanyAssessmentInvitation,
+  type CreateAssessmentInvitation,
+  type MyAssessmentInvitation,
+  type MyAssessmentInvitationDetail,
   discoveredCandidateDetailSchema,
   discoveryListSchema,
   savedCandidateListSchema,
@@ -154,6 +165,8 @@ export class ApiClientError extends Error {
     readonly status?: number,
     /** Validation message keys per field, when the API rejected the input. */
     readonly fields?: Record<string, string>,
+    /** Extra facts for some codes: INVITATION_WAIT carries `waitUntil`, when inviting again is possible. */
+    readonly details?: ApiErrorDetails,
   ) {
     super(message);
     this.name = "ApiClientError";
@@ -339,6 +352,21 @@ export interface ApiClient {
   saveCandidate(companyId: string, profileId: string): Promise<void>;
   unsaveCandidate(companyId: string, profileId: string): Promise<void>;
 
+  // Assessment invitations (Milestone 12). Companies (owners, admins, recruiters of a verified company)
+  // invite by profile ID: INVITATION_OPEN, INVITATION_WAIT, RATE_LIMITED (30 per 24 hours), 404 for
+  // anyone they may not invite. Candidates accept with the preview they confirmed (PREVIEW_CHANGED).
+  inviteCandidate(companyId: string, input: CreateAssessmentInvitation): Promise<CompanyAssessmentInvitation>;
+  listCompanyAssessmentInvitations(companyId: string, query?: { assessmentId?: string; status?: CompanyAssessmentInvitation["status"] }): Promise<CompanyAssessmentInvitation[]>;
+  /** Pending only; INVITATION_FINAL otherwise. The candidate is notified. */
+  cancelAssessmentInvitation(companyId: string, invitationId: string): Promise<CompanyAssessmentInvitation>;
+  listMyAssessmentInvitations(): Promise<MyAssessmentInvitation[]>;
+  /** With the accept preview while pending. */
+  getMyAssessmentInvitation(invitationId: string): Promise<MyAssessmentInvitationDetail>;
+  acceptAssessmentInvitation(invitationId: string, previewId: string): Promise<MyAssessmentInvitation>;
+  declineAssessmentInvitation(invitationId: string): Promise<MyAssessmentInvitation>;
+  /** The invitation's one attempt; continue with the usual take flow. */
+  startInvitedAttempt(invitationId: string): Promise<{ attemptId: string; created: boolean }>;
+
   /** "What to do next" on the Home (Milestone 11a): at most six ranked items, each with the IDs its screen needs. */
   getNextSteps(): Promise<NextStepItem[]>;
 
@@ -414,8 +442,8 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
 
     const failure = apiFailureSchema.safeParse(body);
     if (failure.success) {
-      const { code, message, fields } = failure.data.error;
-      throw new ApiClientError(code, message, response.status, fields);
+      const { code, message, fields, details } = failure.data.error;
+      throw new ApiClientError(code, message, response.status, fields, details);
     }
 
     const success = apiSuccessSchema(schema).safeParse(body);
@@ -581,6 +609,14 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
     listApplicants: async (id, jobId) => (await get(`${company(id)}/jobs/${segment(jobId)}/applications`, applicantListSchema, true)).items,
     getApplicant: (id, applicationId) => get(`${company(id)}/applications/${segment(applicationId)}`, applicantDetailSchema, true),
     setApplicantStatus: (id, applicationId, status) => send("POST", `${company(id)}/applications/${segment(applicationId)}/${status}`, applicantDetailSchema, undefined),
+    inviteCandidate: (id, input) => send("POST", `${company(id)}/assessment-invitations`, companyAssessmentInvitationSchema, input),
+    listCompanyAssessmentInvitations: async (id, query = {}) => (await get(`${company(id)}/assessment-invitations`, companyAssessmentInvitationListSchema, true, query)).items,
+    cancelAssessmentInvitation: (id, invitationId) => send("POST", `${company(id)}/assessment-invitations/${segment(invitationId)}/cancel`, companyAssessmentInvitationSchema, undefined),
+    listMyAssessmentInvitations: async () => (await get("/me/assessment-invitations", myAssessmentInvitationListSchema, true)).items,
+    getMyAssessmentInvitation: (invitationId) => get(`/me/assessment-invitations/${segment(invitationId)}`, myAssessmentInvitationDetailSchema, true),
+    acceptAssessmentInvitation: (invitationId, previewId) => send("POST", `/me/assessment-invitations/${segment(invitationId)}/accept`, myAssessmentInvitationSchema, { confirm: true, previewId }),
+    declineAssessmentInvitation: (invitationId) => send("POST", `/me/assessment-invitations/${segment(invitationId)}/decline`, myAssessmentInvitationSchema, undefined),
+    startInvitedAttempt: (invitationId) => send("POST", `/me/assessment-invitations/${segment(invitationId)}/start`, invitedAttemptSchema, undefined),
     discoverCandidates: (id, query = {}) => {
       const join = (value?: readonly string[]) => (value?.length ? value.join(",") : undefined);
       return get(`${company(id)}/discovery`, discoveryListSchema, true, {
@@ -655,7 +691,12 @@ export type ErrorMessageKey =
   | "errors.alreadyApplied"
   | "errors.applicationFinal"
   | "errors.previewChanged"
-  | "errors.linkLimit";
+  | "errors.linkLimit"
+  | "errors.invitationOpen"
+  | "errors.invitationWait"
+  | "errors.invitationExpired"
+  | "errors.invitationNotAccepted"
+  | "errors.invitationFinal";
 
 /** The translation key for a field's validation code, or undefined for anything unrecognised. */
 export function validationMessageKey(code: string | undefined): ValidationMessageKey | undefined {
@@ -686,6 +727,11 @@ export function errorMessageKey(error: unknown): ErrorMessageKey {
   if (error.code === "APPLICATION_FINAL") return "errors.applicationFinal";
   if (error.code === "PREVIEW_CHANGED") return "errors.previewChanged";
   if (error.code === "LINK_LIMIT") return "errors.linkLimit";
+  if (error.code === "INVITATION_OPEN") return "errors.invitationOpen";
+  if (error.code === "INVITATION_WAIT") return "errors.invitationWait";
+  if (error.code === "INVITATION_EXPIRED") return "errors.invitationExpired";
+  if (error.code === "INVITATION_NOT_ACCEPTED") return "errors.invitationNotAccepted";
+  if (error.code === "INVITATION_FINAL") return "errors.invitationFinal";
   if (error.code === "SERVICE_UNAVAILABLE") return "errors.aiUnavailable";
   if (error.code === "PROFILE_REQUIRED") return "errors.profileRequired";
   if (error.code === "ATTEMPTS_EXHAUSTED") return "errors.attemptsExhausted";

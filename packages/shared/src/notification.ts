@@ -15,6 +15,11 @@ export const NOTIFICATION_MESSAGES = [
   "applicationReceived",
   "applicationShortlisted",
   "applicationDeclined",
+  "assessmentInvitationReceived",
+  "assessmentInvitationCancelled",
+  "assessmentInvitationAccepted",
+  "assessmentInvitationDeclined",
+  "assessmentInvitationExpired",
 ] as const;
 export type NotificationMessage = (typeof NOTIFICATION_MESSAGES)[number];
 
@@ -27,7 +32,11 @@ export type NotificationTarget =
   /** An application to one of the company's jobs (owners, admins, recruiters). */
   | { kind: "applicant"; companyId: string; jobPostId: string; applicationId: string }
   /** One of the candidate's own applications. */
-  | { kind: "myApplication"; jobPostId: string; applicationId: string };
+  | { kind: "myApplication"; jobPostId: string; applicationId: string }
+  /** One of the candidate's own assessment invitations. */
+  | { kind: "myAssessmentInvitation"; invitationId: string }
+  /** An assessment invitation the company sent (owners, admins, recruiters). */
+  | { kind: "companyAssessmentInvitation"; companyId: string; invitationId: string };
 export type NotificationTargetKind = NotificationTarget["kind"];
 
 export interface PresentedNotification {
@@ -73,6 +82,17 @@ function targetOf(message: NotificationMessage, payload: unknown): NotificationT
     case "applicationDeclined": {
       const found = ids(payload, ["jobPostId", "applicationId"]);
       return found && { kind: "myApplication", ...found };
+    }
+    case "assessmentInvitationReceived":
+    case "assessmentInvitationCancelled": {
+      const found = ids(payload, ["invitationId"]);
+      return found && { kind: "myAssessmentInvitation", ...found };
+    }
+    case "assessmentInvitationAccepted":
+    case "assessmentInvitationDeclined":
+    case "assessmentInvitationExpired": {
+      const found = ids(payload, ["companyId", "invitationId"]);
+      return found && { kind: "companyAssessmentInvitation", ...found };
     }
   }
 }

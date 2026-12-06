@@ -216,7 +216,7 @@ export async function listSavedDiscoveredCandidates(db: PrismaClient, actorUserI
 }
 
 /** The candidate user behind a discoverable profile, or null. */
-async function discoverableUser(db: PrismaClient, profileId: string) {
+export async function discoverableCandidateUserId(db: PrismaClient, profileId: string) {
   const profile = await db.candidateProfile.findFirst({ where: { id: profileId, ...discoverable }, select: { userId: true } });
   return profile?.userId ?? null;
 }
@@ -228,7 +228,7 @@ const auditSaved = (db: PrismaClient, actorId: string, companyId: string, action
 /** Saves a discoverable candidate for the company. Idempotent; private to the company; nobody is notified. */
 export async function saveDiscoveredCandidate(db: PrismaClient, actorUserId: string, companyId: string, profileId: string, now = new Date()) {
   await requireDiscoveryAccess(db, actorUserId, companyId);
-  const candidateUserId = await discoverableUser(db, profileId);
+  const candidateUserId = await discoverableCandidateUserId(db, profileId);
   if (!candidateUserId) throw new DiscoveryError("not_found");
   const created = await db.savedCandidate.createMany({ data: [{ companyId, candidateUserId, savedById: actorUserId, createdAt: now }], skipDuplicates: true });
   if (created.count > 0) await auditSaved(db, actorUserId, companyId, "saved_candidate.saved", candidateUserId);

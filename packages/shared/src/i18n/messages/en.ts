@@ -77,6 +77,11 @@ export const en = {
     linkLimit: "You already have 5 active links. Revoke one to create another.",
     applicationFinal: "This application was declined or withdrawn, so it can no longer change.",
     previewChanged: "What the company would see has changed. Check the new preview and confirm again.",
+    invitationOpen: "This candidate already has an open invitation to this assessment.",
+    invitationWait: "You invited this candidate to this assessment recently. You can invite them again later.",
+    invitationExpired: "This invitation's deadline has passed.",
+    invitationNotAccepted: "Accept the invitation before you start.",
+    invitationFinal: "This invitation was declined, cancelled or already used, so it can no longer change.",
     attemptsExhausted: "You have used every attempt for this assessment.",
     attemptExpired: "Time ran out before this attempt was submitted.",
     retriesExhausted: "No retries left. Start a new generation.",
@@ -1115,6 +1120,11 @@ export const en = {
     applicationReceived: "Someone applied to one of your company's jobs.",
     applicationShortlisted: "You were shortlisted for a job you applied to.",
     applicationDeclined: "A company declined your application.",
+    assessmentInvitationReceived: "A company invited you to take an assessment.",
+    assessmentInvitationCancelled: "A company cancelled its invitation to an assessment.",
+    assessmentInvitationAccepted: "A candidate accepted your company's assessment invitation.",
+    assessmentInvitationDeclined: "A candidate declined your company's assessment invitation.",
+    assessmentInvitationExpired: "An assessment invitation from your company expired.",
     /** For a notification this version does not know yet. */
     generic: "You have a new notification.",
   },
@@ -1253,6 +1263,10 @@ export const en = {
     emptyBody: "Browse jobs, or take an assessment to add verified skills.",
     emptyBodyWeb: "Take an assessment to add verified skills.",
     emptyAction: "Browse jobs",
+  },
+  assessmentInvitations: {
+    /** Part of the accept preview and stored with the consent record (the retake rule). */
+    retakeNotice: "Taking this assessment can replace your earlier verified result for the same skills on your Skill Passport.",
   },
   sharedPassport: {
     title: "Skill Passport",
