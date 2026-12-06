@@ -1125,6 +1125,7 @@ export const en = {
     assessmentInvitationAccepted: "A candidate accepted your company's assessment invitation.",
     assessmentInvitationDeclined: "A candidate declined your company's assessment invitation.",
     assessmentInvitationExpired: "An assessment invitation from your company expired.",
+    assessmentInvitationCompleted: "A candidate finished an assessment your company invited them to. The result is ready.",
     /** For a notification this version does not know yet. */
     generic: "You have a new notification.",
   },

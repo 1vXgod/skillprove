@@ -1,6 +1,7 @@
 import { API_BASE_PATH, type ApiErrorCode, type AvailabilityStatus, type EmploymentType, type ProfileSection, type WorkMode } from "@skillprove/shared";
 import {
   apiFailureSchema,
+  companyAssessmentInvitationDetailSchema,
   companyAssessmentInvitationListSchema,
   companyAssessmentInvitationSchema,
   invitedAttemptSchema,
@@ -9,6 +10,7 @@ import {
   myAssessmentInvitationSchema,
   type ApiErrorDetails,
   type CompanyAssessmentInvitation,
+  type CompanyAssessmentInvitationDetail,
   type CreateAssessmentInvitation,
   type MyAssessmentInvitation,
   type MyAssessmentInvitationDetail,
@@ -357,6 +359,8 @@ export interface ApiClient {
   // anyone they may not invite. Candidates accept with the preview they confirmed (PREVIEW_CHANGED).
   inviteCandidate(companyId: string, input: CreateAssessmentInvitation): Promise<CompanyAssessmentInvitation>;
   listCompanyAssessmentInvitations(companyId: string, query?: { assessmentId?: string; status?: CompanyAssessmentInvitation["status"] }): Promise<CompanyAssessmentInvitation[]>;
+  /** One invitation; once completed, the result as the candidate consented to show it. Reading a result is audited. */
+  getCompanyAssessmentInvitation(companyId: string, invitationId: string): Promise<CompanyAssessmentInvitationDetail>;
   /** Pending only; INVITATION_FINAL otherwise. The candidate is notified. */
   cancelAssessmentInvitation(companyId: string, invitationId: string): Promise<CompanyAssessmentInvitation>;
   listMyAssessmentInvitations(): Promise<MyAssessmentInvitation[]>;
@@ -611,6 +615,7 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn, locale, tim
     setApplicantStatus: (id, applicationId, status) => send("POST", `${company(id)}/applications/${segment(applicationId)}/${status}`, applicantDetailSchema, undefined),
     inviteCandidate: (id, input) => send("POST", `${company(id)}/assessment-invitations`, companyAssessmentInvitationSchema, input),
     listCompanyAssessmentInvitations: async (id, query = {}) => (await get(`${company(id)}/assessment-invitations`, companyAssessmentInvitationListSchema, true, query)).items,
+    getCompanyAssessmentInvitation: (id, invitationId) => get(`${company(id)}/assessment-invitations/${segment(invitationId)}`, companyAssessmentInvitationDetailSchema, true),
     cancelAssessmentInvitation: (id, invitationId) => send("POST", `${company(id)}/assessment-invitations/${segment(invitationId)}/cancel`, companyAssessmentInvitationSchema, undefined),
     listMyAssessmentInvitations: async () => (await get("/me/assessment-invitations", myAssessmentInvitationListSchema, true)).items,
     getMyAssessmentInvitation: (invitationId) => get(`/me/assessment-invitations/${segment(invitationId)}`, myAssessmentInvitationDetailSchema, true),

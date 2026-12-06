@@ -173,11 +173,13 @@ export {
 } from "./repositories/passport-share";
 export {
   acceptAssessmentInvitation,
+  auditInvitationResultRead,
   cancelAssessmentInvitation,
   createAssessmentInvitation,
   declineAssessmentInvitation,
   expireInvitations,
   getCandidateInvitation,
+  getCompanyInvitation,
   INVITATION_DEADLINE_DEFAULT_DAYS,
   INVITATION_DEADLINE_MAX_DAYS,
   INVITATION_DEADLINE_MIN_DAYS,

@@ -1,9 +1,10 @@
 import { createSign, generateKeyPairSync, randomUUID } from "node:crypto";
 import { encodeQuestion } from "@skillprove/assessment-engine";
-import { createPrismaClient, type PrismaClient } from "@skillprove/database";
+import { auditInvitationResultRead, createPrismaClient, scoreAttempt, type PrismaClient } from "@skillprove/database";
 import {
   applicantDetailSchema,
   applyPreviewSchema,
+  companyAssessmentInvitationDetailSchema,
   companyAssessmentInvitationListSchema,
   companyAssessmentInvitationSchema,
   myAssessmentInvitationDetailSchema,
@@ -13,6 +14,9 @@ import {
 } from "@skillprove/validation";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { resetClerkForTests } from "../../../lib/auth/clerk";
+import { GET as companyOneRoute } from "./companies/[companyId]/assessment-invitations/[invitationId]/route";
+import { POST as startPublicRoute } from "./me/assessments/[assessmentId]/attempts/route";
+import { POST as submitRoute } from "./me/attempts/[attemptId]/submit/route";
 import { POST as cancelRoute } from "./companies/[companyId]/assessment-invitations/[invitationId]/cancel/route";
 import { GET as companyListRoute, POST as inviteRoute } from "./companies/[companyId]/assessment-invitations/route";
 import { GET as applicationRoute } from "./companies/[companyId]/applications/[applicationId]/route";
@@ -40,8 +44,14 @@ const isLocal = (() => {
   return true;
 })();
 
-const holder = vi.hoisted(() => ({ db: null as PrismaClient | null }));
+const holder = vi.hoisted(() => ({ db: null as PrismaClient | null, background: [] as (() => Promise<void>)[] }));
 vi.mock("../../../lib/db", () => ({ getDb: () => holder.db }));
+// Scoring after submit is collected and run explicitly, so the test controls when it happens.
+vi.mock("../../../lib/background", () => ({
+  runInBackground: (task: () => Promise<void>) => {
+    holder.background.push(task);
+  },
+}));
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const ISSUER = "https://test-instance.clerk.accounts.dev";
@@ -96,10 +106,10 @@ describe.skipIf(!isLocal)("assessment invitation API routes", () => {
   }
 
   /** A published, invite-only objective assessment owned by the company, covering one skill. */
-  async function companyAssessment(companyId: string) {
+  async function companyAssessment(companyId: string, visibility: "INVITE_ONLY" | "PUBLIC" = "INVITE_ONLY") {
     const category = await db().skillCategory.create({ data: { slug: `category-${randomUUID()}` } });
     const skill = await db().skill.create({ data: { slug: `skill-${randomUUID()}`, categoryId: category.id, translations: { create: { locale: "en", name: "Test skill" } } } });
-    const assessment = await db().assessment.create({ data: { ownerType: "COMPANY", ownerCompanyId: companyId, visibility: "INVITE_ONLY" } });
+    const assessment = await db().assessment.create({ data: { ownerType: "COMPANY", ownerCompanyId: companyId, visibility } });
     const version = await db().assessmentVersion.create({
       data: {
         assessmentId: assessment.id,
@@ -137,7 +147,7 @@ describe.skipIf(!isLocal)("assessment invitation API routes", () => {
   }
 
   /** A company (verified unless asked) with one member of each role and one assessment of its own. */
-  async function team(options: { verified?: boolean } = {}) {
+  async function team(options: { verified?: boolean; visibility?: "INVITE_ONLY" | "PUBLIC" } = {}) {
     const company = await db().company.create({
       data: { name: "Teknika", slug: `teknika-${randomUUID()}`, ...(options.verified === false ? {} : { verificationStatus: "VERIFIED" as const, verifiedAt: new Date() }) },
     });
@@ -147,7 +157,7 @@ describe.skipIf(!isLocal)("assessment invitation API routes", () => {
       return signedIn;
     };
     const roles = { owner: await member("OWNER"), admin: await member("ADMIN"), recruiter: await member("RECRUITER"), reviewer: await member("REVIEWER"), viewer: await member("VIEWER") };
-    return { companyId: company.id, ...roles, ...(await companyAssessment(company.id)) };
+    return { companyId: company.id, ...roles, ...(await companyAssessment(company.id, options.visibility)) };
   }
 
   type CandidateOptions = { discoverable?: boolean; visibility?: "PRIVATE" | "VERIFIED_COMPANIES" | "ALL_COMPANIES" | "PUBLIC"; suspended?: boolean };
@@ -413,4 +423,116 @@ describe.skipIf(!isLocal)("assessment invitation API routes", () => {
     const listed = (await call(myNotificationsRoute, { token: c.token })).body.data as { items: { message: string; target: unknown }[] };
     expect(listed.items).toEqual([expect.objectContaining({ message: "assessmentInvitationReceived", target: { kind: "myAssessmentInvitation", invitationId: created.id } })]);
   });
+
+  /** Invites, accepts the preview, starts, answers and scores: the invitation ends COMPLETED. */
+  async function completedInvitation(t: Awaited<ReturnType<typeof team>>, c: Awaited<ReturnType<typeof candidate>>, body: Record<string, unknown>, answer: string) {
+    const created = invitationOf(await invite(t.owner.token, t.companyId, { assessmentId: t.assessmentId, profileId: c.profileId, ...body }));
+    const params = { invitationId: created.id };
+    const detail = myAssessmentInvitationDetailSchema.parse((await call(myOneRoute, { token: c.token, params })).body.data);
+    expect((await call(acceptRoute, { token: c.token, method: "POST", params, body: { confirm: true, previewId: detail.preview!.previewId } })).status).toBe(200);
+    const { attemptId } = (await call(startRoute, { token: c.token, method: "POST", params })).body.data as { attemptId: string };
+    const [question] = await db().assessmentQuestion.findMany({ where: { assessmentVersionId: t.versionId }, select: { id: true } });
+    expect((await call(submitRoute, { token: c.token, method: "POST", params: { attemptId }, body: { answers: { [question!.id]: answer } } })).status).toBe(200);
+    for (const task of holder.background.splice(0)) await task();
+    return { id: created.id, attemptId };
+  }
+
+  it("shows the company the frozen result only once completed, through the consent, and notifies recruiting roles once", async () => {
+    const t = await team();
+    const c = await candidate();
+    const created = invitationOf(await invite(t.owner.token, t.companyId, { assessmentId: t.assessmentId, profileId: c.profileId, passingScore: 60 }));
+    const params = { companyId: t.companyId, invitationId: created.id };
+    const detail = async () => companyAssessmentInvitationDetailSchema.parse((await call(companyOneRoute, { token: t.recruiter.token, params })).body.data);
+    // Before completion there is no result, and reading it is not audited.
+    expect(await detail()).toMatchObject({ status: "PENDING", result: null, consentedAt: null });
+    for (const refused of [t.reviewer, t.viewer]) expect((await call(companyOneRoute, { token: refused.token, params })).status).toBe(403);
+    const other = await team();
+    expect((await call(companyOneRoute, { token: other.owner.token, params: { companyId: other.companyId, invitationId: created.id } })).status).toBe(404);
+    expect((await call(companyOneRoute, { token: t.owner.token, params: { companyId: t.companyId, invitationId: "x" } })).status).toBe(404);
+    expect((await call(companyOneRoute, { token: t.owner.token, params: { companyId: t.companyId, invitationId: randomUUID() } })).status).toBe(404);
+    await call(cancelRoute, { token: t.owner.token, method: "POST", params });
+    expect(await detail()).toMatchObject({ status: "CANCELLED", result: null });
+    expect(await db().auditLog.count({ where: { action: "assessment_invitation.result_viewed", targetId: created.id } })).toBe(0);
+
+    const done = await completedInvitation(t, c, { passingScore: 60 }, "B");
+    const doneParams = { companyId: t.companyId, invitationId: done.id };
+    const read = async () => {
+      const response = await call(companyOneRoute, { token: t.recruiter.token, params: doneParams });
+      return { raw: JSON.stringify(response.body), parsed: companyAssessmentInvitationDetailSchema.parse(response.body.data) };
+    };
+    const first = await read();
+    expect(first.parsed).toMatchObject({
+      status: "COMPLETED",
+      consentedAt: expect.any(String),
+      result: { overallScore: 100, passed: true, skills: [{ skillId: t.skillId, name: "Test skill", status: expect.any(String) }], completedAt: expect.any(String) },
+    });
+    // Nothing from the attempt itself: no attempt, questions, answers or evidence.
+    const question = await db().assessmentQuestion.findFirstOrThrow({ where: { assessmentVersionId: t.versionId } });
+    for (const leak of [done.attemptId, question.id, "answerKey", "correctChoiceId", "evidence", "responses"]) expect(first.raw).not.toContain(leak);
+    // The list carries the compact result from the same guard.
+    const list = companyAssessmentInvitationListSchema.parse((await call(companyListRoute, { token: t.owner.token, params: { companyId: t.companyId }, query: { status: "COMPLETED" } })).body.data);
+    expect(list.items.map((i) => [i.id, i.result])).toEqual([[done.id, { overallScore: 100, passed: true }]]);
+
+    // Scoring the same attempt again changes nothing and notifies no one again.
+    await scoreAttempt(db(), done.attemptId);
+    expect((await read()).parsed.result).toEqual(first.parsed.result);
+    for (const member of [t.owner, t.admin, t.recruiter]) {
+      const sent = await notifications(member.user.id, "assessmentInvitationCompleted");
+      expect(sent.map((n) => n.payload)).toEqual([{ companyId: t.companyId, invitationId: done.id }]);
+    }
+    for (const member of [t.reviewer, t.viewer, c]) expect(await notifications(member.user.id, "assessmentInvitationCompleted")).toHaveLength(0);
+  }, 30_000);
+
+  it("audits reading a result once per person, invitation and day, with IDs only, never shown to the candidate", async () => {
+    const t = await team();
+    const c = await candidate();
+    const done = await completedInvitation(t, c, {}, "A");
+    const params = { companyId: t.companyId, invitationId: done.id };
+    const result = companyAssessmentInvitationDetailSchema.parse((await call(companyOneRoute, { token: t.recruiter.token, params })).body.data).result;
+    // No passing score: there is no pass/fail to show.
+    expect(result).toMatchObject({ overallScore: 0 });
+    expect(result).not.toHaveProperty("passed");
+    await Promise.all([call(companyOneRoute, { token: t.recruiter.token, params }), call(companyOneRoute, { token: t.recruiter.token, params })]);
+    await call(companyOneRoute, { token: t.owner.token, params });
+    const entries = () => db().auditLog.findMany({ where: { action: "assessment_invitation.result_viewed", targetId: done.id }, orderBy: { createdAt: "asc" } });
+    expect((await entries()).map((e) => e.actorId).sort()).toEqual([t.owner.user.id, t.recruiter.user.id].sort());
+    expect((await entries())[0]).toMatchObject({ companyId: t.companyId, targetType: "assessment_invitation", metadata: {} });
+    // The next day the same person reading is one new entry.
+    await auditInvitationResultRead(db(), t.recruiter.user.id, t.companyId, done.id, new Date(Date.now() + DAY));
+    await auditInvitationResultRead(db(), t.recruiter.user.id, t.companyId, done.id, new Date(Date.now() + DAY));
+    expect((await entries()).filter((e) => e.actorId === t.recruiter.user.id)).toHaveLength(2);
+    // The candidate's own views carry nothing about who read it.
+    const mine = JSON.stringify((await call(myOneRoute, { token: c.token, params: { invitationId: done.id } })).body) + JSON.stringify((await call(myNotificationsRoute, { token: c.token })).body);
+    expect(mine).not.toContain(t.recruiter.user.id);
+    expect(mine).not.toContain(t.owner.user.id);
+    expect(mine).not.toContain("result_viewed");
+  }, 30_000);
+
+  it("keeps the company's result byte-identical after a worse public retake of the same assessment", async () => {
+    const t = await team({ visibility: "PUBLIC" });
+    const c = await candidate();
+    const done = await completedInvitation(t, c, { passingScore: 60 }, "B");
+    const snapshot = async () => ({
+      detail: JSON.stringify((await call(companyOneRoute, { token: t.recruiter.token, params: { companyId: t.companyId, invitationId: done.id } })).body),
+      list: JSON.stringify((await call(companyListRoute, { token: t.recruiter.token, params: { companyId: t.companyId } })).body),
+    });
+    const before = await snapshot();
+    expect(JSON.parse(before.detail).data.result).toMatchObject({ overallScore: 100, passed: true });
+    const verifiedBefore = await db().verifiedSkillScore.findUniqueOrThrow({ where: { userId_skillId: { userId: c.user.id, skillId: t.skillId } } });
+
+    // A normal public attempt, outside the invitation, answered wrong and scored.
+    const started = await call(startPublicRoute, { token: c.token, method: "POST", params: { assessmentId: t.assessmentId } });
+    expect(started.status).toBe(201);
+    const attemptId = (started.body.data as { id: string }).id;
+    const question = await db().assessmentQuestion.findFirstOrThrow({ where: { assessmentVersionId: t.versionId } });
+    expect((await call(submitRoute, { token: c.token, method: "POST", params: { attemptId }, body: { answers: { [question.id]: "A" } } })).status).toBe(200);
+    for (const task of holder.background.splice(0)) await task();
+    expect(await db().assessmentAttempt.findUniqueOrThrow({ where: { id: attemptId } })).toMatchObject({ invitationId: null });
+    expect(await db().evaluation.findFirstOrThrow({ where: { attemptId } })).toMatchObject({ status: "COMPLETED" });
+    // The retake did replace the verified score on the passport, so the frozen result is what stays.
+    const verifiedAfter = await db().verifiedSkillScore.findUniqueOrThrow({ where: { userId_skillId: { userId: c.user.id, skillId: t.skillId } } });
+    expect(Number(verifiedAfter.score)).toBeLessThan(Number(verifiedBefore.score));
+
+    expect(await snapshot()).toEqual(before);
+  }, 30_000);
 });

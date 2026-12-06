@@ -186,15 +186,18 @@ A company invites a candidate to one of its own published assessments; the candi
 
 **Expiry** is lazy, with no scheduled job: every read, invite, accept, decline, start and cancel first expires overdue invitations, in their own transaction (so the expiry stays even when the action is then refused), in one `UPDATE … RETURNING`, so the company is notified exactly once even when two requests expire the same invitation.
 
-**Notifications** (in-app, type `ASSESSMENT_INVITATION`, IDs only): the candidate on a new invitation and on a cancel; the company's active owners, admins and recruiters on accept, decline and expiry. The candidate is never told about an expiry. The notification targets (`myAssessmentInvitation`, `companyAssessmentInvitation`) have no screen yet, so web and mobile show them without a link until slices 5 and 6.
+**Notifications** (in-app, type `ASSESSMENT_INVITATION`, IDs only): the candidate on a new invitation and on a cancel; the company's active owners, admins and recruiters on accept, decline, expiry and completion (`assessmentInvitationCompleted`, once, when the invited attempt is scored). The candidate is never told about an expiry. The notification targets (`myAssessmentInvitation`, `companyAssessmentInvitation`) have no screen yet, so web and mobile show them without a link until slices 5 and 6.
 
 | Method and path | Who |
 |---|---|
 | `GET` / `POST /companies/:id/assessment-invitations` (`assessmentId`, `status`) | owners, admins and recruiters of a verified company |
+| `GET /companies/:id/assessment-invitations/:invitationId` (with the consent date and the result) | owners, admins and recruiters of a verified company |
 | `POST /companies/:id/assessment-invitations/:invitationId/cancel` | owners, admins and recruiters of a verified company |
 | `GET /me/assessment-invitations` | the candidate |
 | `GET /me/assessment-invitations/:invitationId` (with the preview while pending) | the candidate |
 | `POST /me/assessment-invitations/:invitationId/accept`, `/decline`, `/start` | the candidate |
+
+**Results for the company** (slice 4). The result is frozen when the invited attempt is scored (overall score, pass or fail, and a level and medal or "pending" per covered skill) and never recomputed, so a later retake does not change it; the database refuses any change to a completed invitation or to a stored consent. Before completion `result` is null at every status. Both the list and the detail pass the result through one consent guard, `consentedResult` in `apps/api/src/lib/invitations.ts`: a part appears only if the stored consent record set it to `true` (and a skill only if the consent listed it); the list carries just the score and pass/fail. Nothing from the attempt itself is returned: no attempt ID, questions, answers or evidence. Reading a completed result is audited as `assessment_invitation.result_viewed` (IDs only, never shown to the candidate), at most once per reader, invitation and UTC day.
 
 ## Known limitations
 
