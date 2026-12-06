@@ -1,3 +1,4 @@
+import { DIFFICULTY_LEVELS, SKILL_MEDALS } from "@skillprove/shared";
 import { z } from "zod";
 import { msg } from "./candidate";
 
@@ -33,8 +34,34 @@ const dates = {
   cancelledAt: timestamp.nullable(),
 };
 
+
+/**
+ * The result in a list row, only once completed, and only the parts the candidate's consent record
+ * shows (a part left out of the consent never appears: the key is absent, not null).
+ */
+export const compactInvitationResultSchema = z.strictObject({
+  overallScore: z.number().min(0).max(100).optional(),
+  /** Absent without a passing score, or when the consent did not show pass or fail. */
+  passed: z.boolean().optional(),
+});
+
+/** The full result for one invitation: the frozen values, through the same consent guard. Never answers or attempt details. */
+export const invitationResultSchema = compactInvitationResultSchema.extend({
+  skills: z.array(
+    z.strictObject({
+      skillId: z.uuid(),
+      name: z.string(),
+      status: z.enum(["verified", "pending"]),
+      level: z.enum(DIFFICULTY_LEVELS).nullable(),
+      medal: z.enum(SKILL_MEDALS).nullable(),
+    }),
+  ),
+  completedAt: timestamp,
+});
+export type InvitationResult = z.infer<typeof invitationResultSchema>;
+
 /** An invitation as the company sees it. The candidate's name is null if they are no longer visible to the company. */
-export const companyAssessmentInvitationSchema = z.object({
+export const companyAssessmentInvitationSchema = z.strictObject({
   id: z.uuid(),
   status: z.enum(ASSESSMENT_INVITATION_STATUSES),
   assessment: z.object({ id: z.uuid(), title: z.string() }),
@@ -42,8 +69,16 @@ export const companyAssessmentInvitationSchema = z.object({
   deadline: timestamp,
   passingScore: z.number().int().nullable(),
   ...dates,
+  result: compactInvitationResultSchema.nullable(),
 });
 export type CompanyAssessmentInvitation = z.infer<typeof companyAssessmentInvitationSchema>;
+
+/** One invitation for the company, with when the candidate consented and, once completed, the result. */
+export const companyAssessmentInvitationDetailSchema = companyAssessmentInvitationSchema.extend({
+  consentedAt: timestamp.nullable(),
+  result: invitationResultSchema.nullable(),
+});
+export type CompanyAssessmentInvitationDetail = z.infer<typeof companyAssessmentInvitationDetailSchema>;
 export const companyAssessmentInvitationListSchema = z.object({ items: z.array(companyAssessmentInvitationSchema) });
 
 const skillRef = z.object({ skillId: z.uuid(), name: z.string() });

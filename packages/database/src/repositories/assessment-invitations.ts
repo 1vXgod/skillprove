@@ -122,7 +122,13 @@ function audit(db: Db, actorId: string, companyId: string, action: string, invit
   return db.auditLog.create({ data: { action, actorType: "USER", actorId, companyId, targetType: "assessment_invitation", targetId: invitationId, metadata: {} } });
 }
 
-type Notify = "assessmentInvitationReceived" | "assessmentInvitationCancelled" | "assessmentInvitationAccepted" | "assessmentInvitationDeclined" | "assessmentInvitationExpired";
+type Notify =
+  | "assessmentInvitationReceived"
+  | "assessmentInvitationCancelled"
+  | "assessmentInvitationAccepted"
+  | "assessmentInvitationDeclined"
+  | "assessmentInvitationExpired"
+  | "assessmentInvitationCompleted";
 
 /** The candidate's notification: IDs only. */
 function notifyCandidate(db: Db, candidateUserId: string, template: Notify, invitationId: string) {
@@ -261,6 +267,34 @@ export async function listCompanyInvitations(
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 500,
     select,
+  });
+}
+
+/** Company: one of its invitations, after expiring it if overdue; null if it is not the company's. Recruiting roles only. */
+export async function getCompanyInvitation(db: PrismaClient, actorUserId: string, companyId: string, invitationId: string, now = new Date()): Promise<AssessmentInvitationRecord | null> {
+  await requireRecruiter(db, actorUserId, companyId);
+  await expireInvitations(db, { id: invitationId, companyId }, now);
+  return db.assessmentInvitation.findFirst({ where: { id: invitationId, companyId }, select });
+}
+
+/**
+ * Audits that a company member read an invitation's result: IDs only, never shown to the
+ * candidate. At most one entry per person, invitation and UTC day; a lock on that triple keeps two
+ * reads at the same moment from both writing one.
+ */
+export async function auditInvitationResultRead(db: PrismaClient, actorUserId: string, companyId: string, invitationId: string, now = new Date()) {
+  const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`invitation_result_read:${actorUserId}:${invitationId}`}))`;
+    const already = await tx.auditLog.findFirst({
+      where: { action: "assessment_invitation.result_viewed", actorId: actorUserId, targetId: invitationId, createdAt: { gte: dayStart, lt: new Date(dayStart.getTime() + 86_400_000) } },
+      select: { id: true },
+    });
+    if (!already) {
+      await tx.auditLog.create({
+        data: { action: "assessment_invitation.result_viewed", actorType: "USER", actorId: actorUserId, companyId, targetType: "assessment_invitation", targetId: invitationId, metadata: {}, createdAt: now },
+      });
+    }
   });
 }
 
@@ -405,6 +439,7 @@ export async function freezeInvitationResult(tx: Prisma.TransactionClient, attem
   });
   const invitation = attempt?.invitation;
   if (!attempt || !invitation || invitation.status !== "ACCEPTED") return;
+  const companyId = (await tx.assessmentInvitation.findUniqueOrThrow({ where: { id: invitation.id }, select: { companyId: true } })).companyId;
   const skillIds = attempt.assessmentVersion.skills.map((s) => s.skillId);
   const scores = await tx.verifiedSkillScore.findMany({ where: { userId: attempt.candidateUserId, skillId: { in: skillIds } }, select: { skillId: true, score: true, confidence: true } });
   const resultSkills = frozenSkillResults(skillIds, scores.map((s) => ({ skillId: s.skillId, score: Number(s.score), confidence: Number(s.confidence) })));
@@ -418,6 +453,8 @@ export async function freezeInvitationResult(tx: Prisma.TransactionClient, attem
       resultSkills: resultSkills as unknown as Prisma.InputJsonArray,
     },
   });
+  // Once: the invitation is final from here, so this never runs again for it.
+  await notifyCompany(tx, companyId, "assessmentInvitationCompleted", [invitation.id]);
 }
 
 export { OPEN as OPEN_INVITATION_STATUSES };

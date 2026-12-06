@@ -1121,6 +1121,7 @@ export const sq: Messages = {
     assessmentInvitationAccepted: "Një kandidat e pranoi ftesën e kompanisë tënde për një vlerësim.",
     assessmentInvitationDeclined: "Një kandidat e refuzoi ftesën e kompanisë tënde për një vlerësim.",
     assessmentInvitationExpired: "Një ftesë e kompanisë tënde për një vlerësim skadoi.",
+    assessmentInvitationCompleted: "Një kandidat e përfundoi vlerësimin në të cilin e ftove. Rezultati është gati.",
     generic: "Ke një njoftim të ri.",
   },
   notificationCenter: {

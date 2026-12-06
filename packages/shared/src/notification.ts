@@ -20,6 +20,7 @@ export const NOTIFICATION_MESSAGES = [
   "assessmentInvitationAccepted",
   "assessmentInvitationDeclined",
   "assessmentInvitationExpired",
+  "assessmentInvitationCompleted",
 ] as const;
 export type NotificationMessage = (typeof NOTIFICATION_MESSAGES)[number];
 
@@ -90,7 +91,8 @@ function targetOf(message: NotificationMessage, payload: unknown): NotificationT
     }
     case "assessmentInvitationAccepted":
     case "assessmentInvitationDeclined":
-    case "assessmentInvitationExpired": {
+    case "assessmentInvitationExpired":
+    case "assessmentInvitationCompleted": {
       const found = ids(payload, ["companyId", "invitationId"]);
       return found && { kind: "companyAssessmentInvitation", ...found };
     }

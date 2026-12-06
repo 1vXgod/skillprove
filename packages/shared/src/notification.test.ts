@@ -45,7 +45,7 @@ describe("presentNotification", () => {
     for (const message of ["assessmentInvitationReceived", "assessmentInvitationCancelled"] as const) {
       expect(presentNotification(`notifications.${message}`, { invitationId })).toEqual({ message, target: { kind: "myAssessmentInvitation", invitationId } });
     }
-    for (const message of ["assessmentInvitationAccepted", "assessmentInvitationDeclined", "assessmentInvitationExpired"] as const) {
+    for (const message of ["assessmentInvitationAccepted", "assessmentInvitationDeclined", "assessmentInvitationExpired", "assessmentInvitationCompleted"] as const) {
       expect(presentNotification(`notifications.${message}`, { companyId: company, invitationId })).toEqual({ message, target: { kind: "companyAssessmentInvitation", companyId: company, invitationId } });
       expect(presentNotification(`notifications.${message}`, { invitationId }).target).toBeNull();
     }
@@ -58,7 +58,7 @@ describe("presentNotification", () => {
   });
 
   it("knows every template the API writes", () => {
-    expect(NOTIFICATION_MESSAGES).toHaveLength(11);
+    expect(NOTIFICATION_MESSAGES).toHaveLength(12);
     for (const message of NOTIFICATION_MESSAGES) expect(presentNotification(`notifications.${message}`, {}).message).toBe(message);
   });
 });
