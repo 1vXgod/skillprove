@@ -52,6 +52,16 @@ export const API_ERROR_CODES = [
   /** What the company would see changed since the preview. Clients show the new preview to confirm again. */
   "PREVIEW_CHANGED",
   "LINK_LIMIT",
+  /** An invitation for this candidate and assessment is already open. */
+  "INVITATION_OPEN",
+  /** Too soon after a decline (30 days) or an expiry (7 days) to invite again. */
+  "INVITATION_WAIT",
+  /** The invitation's deadline has passed. */
+  "INVITATION_EXPIRED",
+  /** The invitation must be accepted before the attempt starts. */
+  "INVITATION_NOT_ACCEPTED",
+  /** The invitation was declined, cancelled, completed or already used. */
+  "INVITATION_FINAL",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];

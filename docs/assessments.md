@@ -172,6 +172,30 @@ An assessment with any short-answer, scenario or practical question publishes no
 
 Candidate clients: **Take** on mobile and web (list, confirmation, attempt with a timer, result with the Skill Passport level and medal per skill).
 
+## Invitations (Milestone 12)
+
+A company invites a candidate to one of its own published assessments; the candidate accepts or declines in the app. Rules and database checks: [database.md](database.md). Results for the company come in Milestone 12 slice 4.
+
+**Who and whom.** Owners, admins and recruiters of a verified company invite, by profile ID, candidates who switched on "discoverable" and whose visibility reaches verified companies, the same rule as discovery. Anyone else (not discoverable, private, suspended, unknown) gets the same 404, however the company learned their ID, for example from an application; the database refuses it too.
+
+**Limits.** Deadline 3 to 30 days (14 by default); optional passing score 0 to 100. One open invitation per candidate and assessment (`INVITATION_OPEN`); 30 days after a decline and 7 after an expiry (`INVITATION_WAIT`, with `error.details.waitUntil`: when inviting again becomes possible); at most 30 per company per rolling 24 hours, cancelled ones included (`RATE_LIMITED`).
+
+**Accept preview and consent.** While pending, the candidate's invitation carries a preview: what the company will see once the attempt is scored (overall score, pass or fail only with a passing score, a level and medal per covered skill or "pending" below 50 confidence, never answers per question) and the **retake notice**: taking this assessment can replace the candidate's earlier verified result for the same skills (`assessmentInvitations.retakeNotice`, in the candidate's language). `previewId` is a fingerprint of all of it, notice included. Accepting sends `{ confirm: true, previewId }`; if anything changed since (including the language), `PREVIEW_CHANGED`. The consent record stores exactly that content, with the time.
+
+**Statuses.** PENDING → ACCEPTED, DECLINED, EXPIRED or CANCELLED; ACCEPTED → COMPLETED (when the invited attempt is scored) or EXPIRED. The company can cancel only while pending (`INVITATION_FINAL` after); no wait follows a cancel. Starting before accepting is `INVITATION_NOT_ACCEPTED`; after the deadline `INVITATION_EXPIRED`; once used or closed `INVITATION_FINAL`. An invited attempt does not count toward `maxAttempts`, and its time limit never runs past the deadline.
+
+**Expiry** is lazy, with no scheduled job: every read, invite, accept, decline, start and cancel first expires overdue invitations, in their own transaction (so the expiry stays even when the action is then refused), in one `UPDATE … RETURNING`, so the company is notified exactly once even when two requests expire the same invitation.
+
+**Notifications** (in-app, type `ASSESSMENT_INVITATION`, IDs only): the candidate on a new invitation and on a cancel; the company's active owners, admins and recruiters on accept, decline and expiry. The candidate is never told about an expiry. The notification targets (`myAssessmentInvitation`, `companyAssessmentInvitation`) have no screen yet, so web and mobile show them without a link until slices 5 and 6.
+
+| Method and path | Who |
+|---|---|
+| `GET` / `POST /companies/:id/assessment-invitations` (`assessmentId`, `status`) | owners, admins and recruiters of a verified company |
+| `POST /companies/:id/assessment-invitations/:invitationId/cancel` | owners, admins and recruiters of a verified company |
+| `GET /me/assessment-invitations` | the candidate |
+| `GET /me/assessment-invitations/:invitationId` (with the preview while pending) | the candidate |
+| `POST /me/assessment-invitations/:invitationId/accept`, `/decline`, `/start` | the candidate |
+
 ## Known limitations
 
 - Generation runs in the API process, not a worker; a crash leaves a job to be failed as stale.

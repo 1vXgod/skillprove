@@ -75,6 +75,11 @@ export const sq: Messages = {
     alreadyApplied: "Ke aplikuar tashmë për këtë punë.",
     applicationFinal: "Ky aplikim u refuzua ose u tërhoq, prandaj nuk mund të ndryshojë më.",
     previewChanged: "Ajo që do të shohë kompania ka ndryshuar. Shiko pamjen e re dhe konfirmo sërish.",
+    invitationOpen: "Ky kandidat ka tashmë një ftesë të hapur për këtë vlerësim.",
+    invitationWait: "E ftove këtë kandidat për këtë vlerësim së fundmi. Mund ta ftosh sërish më vonë.",
+    invitationExpired: "Afati i kësaj ftese ka kaluar.",
+    invitationNotAccepted: "Prano ftesën para se të fillosh.",
+    invitationFinal: "Kjo ftesë u refuzua, u anulua ose është përdorur tashmë, prandaj nuk mund të ndryshojë më.",
     attemptsExhausted: "I ke përdorur të gjitha tentativat për këtë vlerësim.",
     attemptExpired: "Koha mbaroi para se kjo tentativë të dorëzohej.",
     retriesExhausted: "Nuk ka më riprovime. Fillo një gjenerim të ri.",
@@ -1111,6 +1116,11 @@ export const sq: Messages = {
     applicationReceived: "Dikush aplikoi për një nga punët e kompanisë tënde.",
     applicationShortlisted: "Je në listën e ngushtë për një punë ku aplikove.",
     applicationDeclined: "Një kompani e refuzoi aplikimin tënd.",
+    assessmentInvitationReceived: "Një kompani të ftoi të bësh një vlerësim.",
+    assessmentInvitationCancelled: "Një kompani e anuloi ftesën për një vlerësim.",
+    assessmentInvitationAccepted: "Një kandidat e pranoi ftesën e kompanisë tënde për një vlerësim.",
+    assessmentInvitationDeclined: "Një kandidat e refuzoi ftesën e kompanisë tënde për një vlerësim.",
+    assessmentInvitationExpired: "Një ftesë e kompanisë tënde për një vlerësim skadoi.",
     generic: "Ke një njoftim të ri.",
   },
   notificationCenter: {
@@ -1248,6 +1258,9 @@ export const sq: Messages = {
     emptyBody: "Shfleto punët ose bëj një vlerësim për të shtuar aftësi të verifikuara.",
     emptyBodyWeb: "Bëj një vlerësim për të shtuar aftësi të verifikuara.",
     emptyAction: "Shfleto punët",
+  },
+  assessmentInvitations: {
+    retakeNotice: "Ky vlerësim mund ta zëvendësojë rezultatin tënd të mëparshëm të verifikuar për të njëjtat aftësi në Pasaportën e aftësive.",
   },
   sharedPassport: {
     title: "Pasaporta e aftësive",

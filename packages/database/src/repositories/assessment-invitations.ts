@@ -1,7 +1,8 @@
 import { skillMedal, verifiedSkillLevel, type DifficultyLevel, type SkillMedal } from "@skillprove/shared";
-import type { Prisma, PrismaClient } from "../generated/prisma/client";
+import { Prisma, type PrismaClient } from "../generated/prisma/client";
 import type { CompanyRole } from "../generated/prisma/enums";
 import { attemptDeadline, takeableVersion, toCutoff } from "./attempts";
+import { skillName, skillWithNames, type SkillLocale } from "./skills";
 
 /**
  * Assessment invitations and saved candidates (Milestone 12, decided 2026-12-01).
@@ -17,7 +18,11 @@ import { attemptDeadline, takeableVersion, toCutoff } from "./attempts";
  * - When the invited attempt is scored, its result (overall score, pass or fail, and the level and
  *   medal for each of the assessment's skills) is frozen on the invitation. The company reads only
  *   these values, so a later retake outside the invitation never changes what it sees.
- * - Saved candidates are private to the company; nothing here notifies the candidate.
+ * - The company may cancel a pending invitation (final; no wait follows, but it counts toward the
+ *   30 per day). Saved candidates live in candidate-discovery.ts.
+ * - In-app notifications, IDs only: the candidate on a new invitation and on a cancel; the
+ *   company's owners, admins and recruiters on accept, decline and expiry (once, in the same
+ *   transaction as the change).
  *
  * The database enforces the same rules (migration 20261205100000_assessment_invitations); this
  * module checks the common cases first, with clearer errors.
@@ -35,10 +40,15 @@ export type InvitationErrorReason =
   | "limit"
   | "expired"
   | "final"
+  | "not_accepted"
   | "profile_required";
 
 export class InvitationError extends Error {
-  constructor(readonly reason: InvitationErrorReason) {
+  constructor(
+    readonly reason: InvitationErrorReason,
+    /** For "wait": when inviting again becomes possible. */
+    readonly waitUntil?: Date,
+  ) {
     super(reason);
     this.name = "InvitationError";
   }
@@ -75,6 +85,7 @@ const select = {
   declinedAt: true,
   expiredAt: true,
   completedAt: true,
+  cancelledAt: true,
 } satisfies Prisma.AssessmentInvitationSelect;
 export type AssessmentInvitationRecord = Prisma.AssessmentInvitationGetPayload<{ select: typeof select }>;
 
@@ -111,19 +122,75 @@ function audit(db: Db, actorId: string, companyId: string, action: string, invit
   return db.auditLog.create({ data: { action, actorType: "USER", actorId, companyId, targetType: "assessment_invitation", targetId: invitationId, metadata: {} } });
 }
 
-/**
- * Expires open invitations past their deadline, among those `where` selects. An accepted
- * invitation whose attempt was already submitted is left for scoring to complete.
- */
-export async function expireInvitations(db: Db, where: Prisma.AssessmentInvitationWhereInput, now = new Date()) {
-  await db.assessmentInvitation.updateMany({
-    where: {
-      ...where,
-      deadline: { lte: now },
-      OR: [{ status: "PENDING" }, { status: "ACCEPTED", OR: [{ attempt: { is: null } }, { attempt: { submittedAt: null } }] }],
-    },
-    data: { status: "EXPIRED", expiredAt: now },
+type Notify = "assessmentInvitationReceived" | "assessmentInvitationCancelled" | "assessmentInvitationAccepted" | "assessmentInvitationDeclined" | "assessmentInvitationExpired";
+
+/** The candidate's notification: IDs only. */
+function notifyCandidate(db: Db, candidateUserId: string, template: Notify, invitationId: string) {
+  return db.notification.create({ data: { userId: candidateUserId, type: "ASSESSMENT_INVITATION", template: `notifications.${template}`, payload: { invitationId } } });
+}
+
+/** The company's active owners, admins and recruiters: IDs only. */
+async function notifyCompany(db: Db, companyId: string, template: Notify, invitationIds: string[]) {
+  if (invitationIds.length === 0) return;
+  const members = await db.companyMember.findMany({ where: { companyId, status: "ACTIVE", role: { in: [...RECRUIT_ROLES] } }, select: { userId: true } });
+  if (members.length === 0) return;
+  await db.notification.createMany({
+    data: invitationIds.flatMap((invitationId) =>
+      members.map(({ userId }) => ({ userId, type: "ASSESSMENT_INVITATION" as const, template: `notifications.${template}`, payload: { companyId, invitationId } })),
+    ),
   });
+}
+
+export interface InvitationScope {
+  id?: string;
+  candidateUserId?: string;
+  companyId?: string;
+  assessmentId?: string;
+}
+
+/**
+ * Expires open invitations past their deadline, among those the scope selects, and notifies each
+ * company once. An accepted invitation whose attempt was already submitted is left for scoring to
+ * complete. One UPDATE ... RETURNING: when two requests expire the same invitation at once, the
+ * second sees it already EXPIRED and returns nothing, so the company is notified exactly once.
+ */
+export async function expireInvitations(db: Db, scope: InvitationScope, now = new Date()) {
+  const run = async (tx: Prisma.TransactionClient) => {
+    const filters = [
+      scope.id ? Prisma.sql`AND i."id" = ${scope.id}::uuid` : Prisma.empty,
+      scope.candidateUserId ? Prisma.sql`AND i."candidate_user_id" = ${scope.candidateUserId}::uuid` : Prisma.empty,
+      scope.companyId ? Prisma.sql`AND i."company_id" = ${scope.companyId}::uuid` : Prisma.empty,
+      scope.assessmentId ? Prisma.sql`AND i."assessment_id" = ${scope.assessmentId}::uuid` : Prisma.empty,
+    ];
+    const expired = await tx.$queryRaw<{ id: string; company_id: string }[]>`
+      UPDATE "assessment_invitations" i SET "status" = 'EXPIRED', "expired_at" = ${now}
+      WHERE i."deadline" <= ${now} ${Prisma.join(filters, " ")}
+        AND (i."status" = 'PENDING' OR (i."status" = 'ACCEPTED' AND NOT EXISTS (
+          SELECT 1 FROM "assessment_attempts" a WHERE a."invitation_id" = i."id" AND a."submitted_at" IS NOT NULL)))
+      RETURNING i."id", i."company_id"`;
+    const byCompany = new Map<string, string[]>();
+    for (const row of expired) byCompany.set(row.company_id, [...(byCompany.get(row.company_id) ?? []), row.id]);
+    for (const [companyId, ids] of byCompany) await notifyCompany(tx, companyId, "assessmentInvitationExpired", ids);
+    return expired.length;
+  };
+  return "$transaction" in db ? (db as PrismaClient).$transaction(run) : run(db as Prisma.TransactionClient);
+}
+
+/** When the latest wait ends (30 days after a decline, 7 after an expiry), or null if there is none now. */
+async function waitEnds(tx: Prisma.TransactionClient, assessmentId: string, candidateUserId: string, now: Date): Promise<Date | null> {
+  const recent = await tx.assessmentInvitation.findMany({
+    where: {
+      assessmentId,
+      candidateUserId,
+      OR: [
+        { status: "DECLINED", declinedAt: { gt: new Date(now.getTime() - 30 * 86_400_000) } },
+        { status: "EXPIRED", expiredAt: { gt: new Date(now.getTime() - 7 * 86_400_000) } },
+      ],
+    },
+    select: { status: true, declinedAt: true, expiredAt: true },
+  });
+  const ends = recent.map((r) => (r.status === "DECLINED" ? r.declinedAt!.getTime() + 30 * 86_400_000 : r.expiredAt!.getTime() + 7 * 86_400_000));
+  return ends.length > 0 ? new Date(Math.max(...ends)) : null;
 }
 
 /** Company: invite a candidate to the latest published version of one of its assessments. */
@@ -136,6 +203,9 @@ export async function createAssessmentInvitation(
 ): Promise<AssessmentInvitationRecord> {
   const days = input.deadlineDays ?? INVITATION_DEADLINE_DEFAULT_DAYS;
   if (!Number.isInteger(days) || days < INVITATION_DEADLINE_MIN_DAYS || days > INVITATION_DEADLINE_MAX_DAYS) throw new InvitationError("deadline");
+  // Expired ones first, in their own transaction, so an invitation past its deadline does not count
+  // as open, and its expiry (with the company's notification) stays even if this invitation is refused.
+  await expireInvitations(db, { assessmentId: input.assessmentId, candidateUserId: input.candidateUserId }, now);
   try {
     return await db.$transaction(async (tx) => {
       await requireRecruiter(tx, actorUserId, companyId);
@@ -145,8 +215,9 @@ export async function createAssessmentInvitation(
         select: { id: true },
       });
       if (!version) throw new InvitationError("assessment");
-      // Expired ones first, so an invitation past its deadline does not count as open.
-      await expireInvitations(tx, { assessmentId: input.assessmentId, candidateUserId: input.candidateUserId }, now);
+      // The waits, checked here to say when they end; the database checks them again.
+      const waitUntil = await waitEnds(tx, input.assessmentId, input.candidateUserId, now);
+      if (waitUntil) throw new InvitationError("wait", waitUntil);
       const invitation = await tx.assessmentInvitation.create({
         data: {
           companyId,
@@ -161,6 +232,7 @@ export async function createAssessmentInvitation(
         select,
       });
       await audit(tx, actorUserId, companyId, "assessment_invitation.created", invitation.id);
+      await notifyCandidate(tx, input.candidateUserId, "assessmentInvitationReceived", invitation.id);
       return invitation;
     });
   } catch (error) {
@@ -174,11 +246,46 @@ export async function listCandidateInvitations(db: PrismaClient, candidateUserId
   return db.assessmentInvitation.findMany({ where: { candidateUserId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select });
 }
 
-/** Company: its invitations (optionally for one assessment), newest first, after expiring overdue ones. */
-export async function listCompanyInvitations(db: PrismaClient, companyId: string, options: { assessmentId?: string } = {}, now = new Date()): Promise<AssessmentInvitationRecord[]> {
-  const where = { companyId, ...(options.assessmentId ? { assessmentId: options.assessmentId } : {}) };
-  await expireInvitations(db, where, now);
-  return db.assessmentInvitation.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select });
+/** Company: its invitations (optionally for one assessment or status), newest first, after expiring overdue ones. Recruiting roles only. */
+export async function listCompanyInvitations(
+  db: PrismaClient,
+  actorUserId: string,
+  companyId: string,
+  options: { assessmentId?: string; status?: AssessmentInvitationRecord["status"] } = {},
+  now = new Date(),
+): Promise<AssessmentInvitationRecord[]> {
+  await requireRecruiter(db, actorUserId, companyId);
+  await expireInvitations(db, { companyId, assessmentId: options.assessmentId }, now);
+  return db.assessmentInvitation.findMany({
+    where: { companyId, ...(options.assessmentId ? { assessmentId: options.assessmentId } : {}), ...(options.status ? { status: options.status } : {}) },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 500,
+    select,
+  });
+}
+
+/**
+ * Company: cancel one of its pending invitations. Final, with its date; no wait follows, but it
+ * still counts toward the 30 per day. The candidate is notified. Audited (IDs only).
+ */
+export async function cancelAssessmentInvitation(db: PrismaClient, actorUserId: string, companyId: string, invitationId: string, now = new Date()): Promise<AssessmentInvitationRecord> {
+  await expireInvitations(db, { id: invitationId, companyId }, now);
+  try {
+    return await db.$transaction(async (tx) => {
+      await requireRecruiter(tx, actorUserId, companyId);
+      await expireInvitations(tx, { id: invitationId, companyId }, now);
+      const invitation = await tx.assessmentInvitation.findFirst({ where: { id: invitationId, companyId }, select });
+      if (!invitation) throw new InvitationError("not_found");
+      if (invitation.status === "EXPIRED") throw new InvitationError("expired");
+      if (invitation.status !== "PENDING") throw new InvitationError("final");
+      const cancelled = await tx.assessmentInvitation.update({ where: { id: invitation.id }, data: { status: "CANCELLED", cancelledAt: now }, select });
+      await audit(tx, actorUserId, companyId, "assessment_invitation.cancelled", invitation.id);
+      await notifyCandidate(tx, invitation.candidateUserId, "assessmentInvitationCancelled", invitation.id);
+      return cancelled;
+    });
+  } catch (error) {
+    throw fromDatabase(error) ?? error;
+  }
 }
 
 /** Candidate: one of their invitations, expired first if overdue. Null if it is not theirs. */
@@ -187,6 +294,11 @@ export async function getCandidateInvitation(db: PrismaClient, candidateUserId: 
   return db.assessmentInvitation.findFirst({ where: { id: invitationId, candidateUserId }, select });
 }
 
+/**
+ * Inside the caller's transaction. Each caller has already expired overdue invitations in their own
+ * transaction, so that expiry stays when this one is refused; expiring again here only covers a
+ * deadline passed in between.
+ */
 async function openForCandidate(tx: Prisma.TransactionClient, candidateUserId: string, invitationId: string, now: Date) {
   await expireInvitations(tx, { id: invitationId, candidateUserId }, now);
   const invitation = await tx.assessmentInvitation.findFirst({ where: { id: invitationId, candidateUserId }, select });
@@ -197,19 +309,25 @@ async function openForCandidate(tx: Prisma.TransactionClient, candidateUserId: s
 
 /** Candidate: accept a pending invitation, recording exactly what they were shown the company will see. */
 export async function acceptAssessmentInvitation(db: PrismaClient, candidateUserId: string, invitationId: string, consentShown: Prisma.InputJsonObject, now = new Date()): Promise<AssessmentInvitationRecord> {
+  await expireInvitations(db, { id: invitationId, candidateUserId }, now);
   return db.$transaction(async (tx) => {
     const invitation = await openForCandidate(tx, candidateUserId, invitationId, now);
     if (invitation.status !== "PENDING") throw new InvitationError("final");
-    return tx.assessmentInvitation.update({ where: { id: invitation.id }, data: { status: "ACCEPTED", acceptedAt: now, consentShown }, select });
+    const accepted = await tx.assessmentInvitation.update({ where: { id: invitation.id }, data: { status: "ACCEPTED", acceptedAt: now, consentShown }, select });
+    await notifyCompany(tx, invitation.companyId, "assessmentInvitationAccepted", [invitation.id]);
+    return accepted;
   });
 }
 
 /** Candidate: decline a pending invitation. Final; the company may invite again after 30 days. */
 export async function declineAssessmentInvitation(db: PrismaClient, candidateUserId: string, invitationId: string, now = new Date()): Promise<AssessmentInvitationRecord> {
+  await expireInvitations(db, { id: invitationId, candidateUserId }, now);
   return db.$transaction(async (tx) => {
     const invitation = await openForCandidate(tx, candidateUserId, invitationId, now);
     if (invitation.status !== "PENDING") throw new InvitationError("final");
-    return tx.assessmentInvitation.update({ where: { id: invitation.id }, data: { status: "DECLINED", declinedAt: now }, select });
+    const declined = await tx.assessmentInvitation.update({ where: { id: invitation.id }, data: { status: "DECLINED", declinedAt: now }, select });
+    await notifyCompany(tx, invitation.companyId, "assessmentInvitationDeclined", [invitation.id]);
+    return declined;
   });
 }
 
@@ -218,9 +336,11 @@ export async function declineAssessmentInvitation(db: PrismaClient, candidateUse
  * Its time limit is the assessment's, but never past the invitation's deadline.
  */
 export async function startInvitedAttempt(db: PrismaClient, candidateUserId: string, invitationId: string, now = new Date()): Promise<{ attemptId: string; created: boolean }> {
+  await expireInvitations(db, { id: invitationId, candidateUserId }, now);
   try {
     return await db.$transaction(async (tx) => {
       const invitation = await openForCandidate(tx, candidateUserId, invitationId, now);
+      if (invitation.status === "PENDING") throw new InvitationError("not_accepted");
       if (invitation.status !== "ACCEPTED") throw new InvitationError("final");
       const existing = await tx.assessmentAttempt.findUnique({ where: { invitationId: invitation.id }, select: { id: true, status: true } });
       if (existing) {
@@ -301,3 +421,17 @@ export async function freezeInvitationResult(tx: Prisma.TransactionClient, attem
 }
 
 export { OPEN as OPEN_INVITATION_STATUSES };
+
+/** What screens show next to invitations: the company, the assessment title and its skills, by invitation ID. */
+export async function loadInvitationDetails(db: PrismaClient, invitations: Pick<AssessmentInvitationRecord, "id" | "companyId" | "assessmentVersionId">[], locale: SkillLocale) {
+  const [companies, versions] = await Promise.all([
+    db.company.findMany({ where: { id: { in: [...new Set(invitations.map((i) => i.companyId))] } }, select: { id: true, name: true, slug: true } }),
+    db.assessmentVersion.findMany({
+      where: { id: { in: [...new Set(invitations.map((i) => i.assessmentVersionId))] } },
+      select: { id: true, title: true, skills: { orderBy: [{ weight: "desc" }, { skillId: "asc" }], select: { skillId: true, skill: { include: skillWithNames(locale) } } } },
+    }),
+  ]);
+  const company = new Map(companies.map((c) => [c.id, c]));
+  const version = new Map(versions.map((v) => [v.id, { title: v.title, skills: v.skills.map((s) => ({ skillId: s.skillId, name: skillName(s.skill, locale) })) }]));
+  return new Map(invitations.map((i) => [i.id, { company: company.get(i.companyId)!, assessment: version.get(i.assessmentVersionId)! }]));
+}

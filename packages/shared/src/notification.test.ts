@@ -40,6 +40,17 @@ describe("presentNotification", () => {
     }
   });
 
+  it("leads assessment invitation notifications to the candidate's invitation or the company's", () => {
+    const invitationId = "b1111111-1111-4111-8111-111111111111";
+    for (const message of ["assessmentInvitationReceived", "assessmentInvitationCancelled"] as const) {
+      expect(presentNotification(`notifications.${message}`, { invitationId })).toEqual({ message, target: { kind: "myAssessmentInvitation", invitationId } });
+    }
+    for (const message of ["assessmentInvitationAccepted", "assessmentInvitationDeclined", "assessmentInvitationExpired"] as const) {
+      expect(presentNotification(`notifications.${message}`, { companyId: company, invitationId })).toEqual({ message, target: { kind: "companyAssessmentInvitation", companyId: company, invitationId } });
+      expect(presentNotification(`notifications.${message}`, { invitationId }).target).toBeNull();
+    }
+  });
+
   it("gives neither for unknown templates, so raw keys are never shown", () => {
     for (const template of ["notifications.somethingNew", "companyVerified", "errors.notFound", "notifications.", ""]) {
       expect(presentNotification(template, { companyId: company })).toEqual({ message: null, target: null });
@@ -47,7 +58,7 @@ describe("presentNotification", () => {
   });
 
   it("knows every template the API writes", () => {
-    expect(NOTIFICATION_MESSAGES).toHaveLength(6);
+    expect(NOTIFICATION_MESSAGES).toHaveLength(11);
     for (const message of NOTIFICATION_MESSAGES) expect(presentNotification(`notifications.${message}`, {}).message).toBe(message);
   });
 });

@@ -14,6 +14,8 @@ export const notificationTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("companyVerification"), companyId: z.uuid() }),
   z.object({ kind: z.literal("applicant"), companyId: z.uuid(), jobPostId: z.uuid(), applicationId: z.uuid() }),
   z.object({ kind: z.literal("myApplication"), jobPostId: z.uuid(), applicationId: z.uuid() }),
+  z.object({ kind: z.literal("myAssessmentInvitation"), invitationId: z.uuid() }),
+  z.object({ kind: z.literal("companyAssessmentInvitation"), companyId: z.uuid(), invitationId: z.uuid() }),
 ]);
 
 /** `message` is null for a notification this version does not know; apps show a generic line then. */

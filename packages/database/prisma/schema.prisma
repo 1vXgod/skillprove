@@ -1400,6 +1400,7 @@ enum AssessmentInvitationStatus {
   DECLINED
   EXPIRED
   COMPLETED
+  CANCELLED
 }
 
 /// A company invites a discoverable candidate to one of its published assessments (Milestone 12).
@@ -1428,6 +1429,7 @@ model AssessmentInvitation {
   declinedAt          DateTime?                  @map("declined_at") @db.Timestamptz(3)
   expiredAt           DateTime?                  @map("expired_at") @db.Timestamptz(3)
   completedAt         DateTime?                  @map("completed_at") @db.Timestamptz(3)
+  cancelledAt         DateTime?                  @map("cancelled_at") @db.Timestamptz(3)
 
   company           Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
   assessment        Assessment         @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
