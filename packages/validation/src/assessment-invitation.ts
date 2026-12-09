@@ -1,11 +1,12 @@
-import { DIFFICULTY_LEVELS, SKILL_MEDALS } from "@skillprove/shared";
+import { DIFFICULTY_LEVELS, INVITATION_DEADLINE_MAX_DAYS, INVITATION_DEADLINE_MIN_DAYS, SKILL_MEDALS } from "@skillprove/shared";
 import { z } from "zod";
 import { msg } from "./candidate";
 
 // ---------------------------------------------------------------------------
 // Assessment invitations (Milestone 12, slice 3). A company invites a discoverable candidate to
 // one of its published assessments; the candidate sees exactly what the company will get before
-// accepting, and accepting confirms that preview. Results for the company come in slice 4.
+// accepting, and accepting confirms that preview. Once scored, the company sees the frozen result through the
+// consent the candidate gave (slice 4).
 // ---------------------------------------------------------------------------
 
 const timestamp = z.iso.datetime({ offset: true });
@@ -15,7 +16,7 @@ export const ASSESSMENT_INVITATION_STATUSES = ["PENDING", "ACCEPTED", "DECLINED"
 export const createAssessmentInvitationSchema = z.object({
   assessmentId: z.uuid(msg("invalidChoice")),
   profileId: z.uuid(msg("invalidChoice")),
-  deadlineDays: z.number(msg("invalidChoice")).int(msg("invalidChoice")).min(3, msg("invalidChoice")).max(30, msg("invalidChoice")).optional(),
+  deadlineDays: z.number(msg("invalidChoice")).int(msg("invalidChoice")).min(INVITATION_DEADLINE_MIN_DAYS, msg("invalidChoice")).max(INVITATION_DEADLINE_MAX_DAYS, msg("invalidChoice")).optional(),
   passingScore: z.number(msg("invalidChoice")).int(msg("invalidChoice")).min(0, msg("invalidChoice")).max(100, msg("invalidChoice")).nullable().optional(),
 });
 export type CreateAssessmentInvitation = z.input<typeof createAssessmentInvitationSchema>;
@@ -23,6 +24,8 @@ export type CreateAssessmentInvitation = z.input<typeof createAssessmentInvitati
 export const companyInvitationQuerySchema = z.object({
   assessmentId: z.uuid(msg("invalidChoice")).optional(),
   status: z.enum(ASSESSMENT_INVITATION_STATUSES, msg("invalidChoice")).optional(),
+  /** One candidate, by profile ID: only invitations whose candidate this company can still see. */
+  profileId: z.uuid(msg("invalidChoice")).optional(),
 });
 
 const dates = {

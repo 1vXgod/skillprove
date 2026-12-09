@@ -9,6 +9,10 @@ import { createJobApplication, withdrawJobApplication } from "../repositories/jo
 import { toFitJob } from "../repositories/job-feed";
 import { getOpenJobPost } from "../repositories/job-posts";
 import { skillName } from "../repositories/skills";
+import { buildInvitationConsent, invitationRetakeNotice } from "../invitation-consent";
+import { acceptAssessmentInvitation, declineAssessmentInvitation, expireInvitations, startInvitedAttempt } from "../repositories/assessment-invitations";
+import { scoreAttempt } from "../repositories/attempt-scoring";
+import { startAttempt, submitAttempt } from "../repositories/attempts";
 import { assertExpectedBranch, checkTestDatabaseUrl, UnsafeTestDatabaseError } from "../test-database-guard";
 
 /*
@@ -686,4 +690,163 @@ export async function seedDemoApplications(client: PrismaClient): Promise<{ crea
     created += 1;
   }
   return { created, existing, skipped };
+}
+
+/**
+ * Milestone 12 demo data for the company's candidate discovery and invitations. An invite-only
+ * assessment of the demo company: the ten JavaScript questions of "JavaScript intermediate" (enough
+ * for confidence 50, so a level) and three React questions (not enough, so React stays "pending").
+ */
+export const DEMO_SCREENING: DemoAssessment = {
+  id: "de300000-0000-4000-8000-000000000010",
+  title: "JavaScript and React screening",
+  description: "A short screening the demo company sends to candidates it invites.",
+  language: "en",
+  difficulty: "INTERMEDIATE",
+  durationMinutes: 20,
+  maxAttempts: 1,
+  skills: { javascript: 70, react: 30 },
+  questions: [
+    ...DEMO_ASSESSMENTS.find((a) => a.id === "de300000-0000-4000-8000-000000000004")!.questions,
+    ...DEMO_ASSESSMENTS.find((a) => a.id === "de300000-0000-4000-8000-000000000003")!.questions.filter((q) => q.skill === "react"),
+  ],
+};
+
+/** Who is discoverable and which public assessments each has taken (all answered correctly). */
+const DISCOVERY_PLAN: { email: string; publicAssessments: string[] }[] = [
+  { email: "demo.arta@skillprove-demo.invalid", publicAssessments: ["de300000-0000-4000-8000-000000000004"] },
+  { email: "demo.vesa@skillprove-demo.invalid", publicAssessments: ["de300000-0000-4000-8000-000000000004"] },
+  { email: "demo.blerim@skillprove-demo.invalid", publicAssessments: ["de300000-0000-4000-8000-000000000004", "de300000-0000-4000-8000-000000000002"] },
+  { email: "demo.drita@skillprove-demo.invalid", publicAssessments: [] },
+  { email: "demo.ilir@skillprove-demo.invalid", publicAssessments: [] },
+];
+
+/** The correct answer to a demo question, in the form a submission stores. */
+function correctAnswer(question: DemoQuestion): unknown {
+  if (question.kind === "multiple_choice") return question.correctChoiceId;
+  if (question.kind === "multiple_select") return question.correctChoiceIds;
+  return question.correct;
+}
+
+/** Correct answers for an attempt's version, keyed by question ID, matched by position. */
+async function correctAnswers(client: PrismaClient, assessmentVersionId: string, demo: DemoAssessment) {
+  const questions = await client.assessmentQuestion.findMany({ where: { assessmentVersionId }, orderBy: { position: "asc" }, select: { id: true, position: true } });
+  return Object.fromEntries(questions.map((q) => [q.id, correctAnswer(demo.questions[q.position - 1]!)]));
+}
+
+/** Submits an attempt with every answer correct and scores it with the normal scoring code. */
+async function answerAndScore(client: PrismaClient, userId: string, attemptId: string, demo: DemoAssessment) {
+  const attempt = await client.assessmentAttempt.findUniqueOrThrow({ where: { id: attemptId }, select: { assessmentVersionId: true } });
+  await submitAttempt(client, userId, attemptId, await correctAnswers(client, attempt.assessmentVersionId, demo));
+  await scoreAttempt(client, attemptId);
+}
+
+/**
+ * Makes five demo candidates discoverable (Dren stays private), gives three of them verified
+ * scores through real attempts and scoring (Vesa keeps hers hidden), and adds the demo company's
+ * invitations: Arta completed (JavaScript verified, React pending), Blerim pending, Drita declined,
+ * Ilir expired. Arta and Ilir are saved. Accepting, declining, starting, scoring and expiring use
+ * the same functions as the API, so consent records, frozen results, notifications and audit
+ * entries are the real ones; creating the invitations is written directly and audited as SYSTEM
+ * with source demo_seed, like the applications, since the demo company has no recruiter to act.
+ * Safe to repeat: everything is created only once. Needs `seedDemoApplications` first.
+ */
+export async function seedDemoDiscovery(client: PrismaClient): Promise<{ created: boolean }> {
+  const company = await client.company.findUnique({ where: { slug: DEMO_COMPANY_SLUG }, select: { id: true } });
+  if (!company) throw new Error("The demo company is missing. Run seedDemoData first.");
+  // The screening assessment marks a finished run: a later run changes nothing, so edits made while trying the app stay.
+  if (await client.assessment.findUnique({ where: { id: DEMO_SCREENING.id }, select: { id: true } })) return { created: false };
+
+  const users = await client.user.findMany({ where: { email: { in: DEMO_CANDIDATES.map((c) => c.email) } }, select: { id: true, email: true, candidateProfile: { select: { id: true } } } });
+  const userOf = (email: string) => {
+    const user = users.find((u) => u.email === email);
+    if (!user?.candidateProfile) throw new Error("Demo candidates are missing. Run seedDemoApplications first.");
+    return { userId: user.id, profileId: user.candidateProfile.id };
+  };
+
+  for (const plan of DISCOVERY_PLAN) {
+    const { userId, profileId } = userOf(plan.email);
+    await client.candidatePrivacySettings.update({ where: { profileId }, data: { isDiscoverable: true } });
+    for (const assessmentId of plan.publicAssessments) {
+      if (await client.assessmentAttempt.findFirst({ where: { candidateUserId: userId, assessmentVersion: { assessmentId } }, select: { id: true } })) continue;
+      const { attemptId } = await startAttempt(client, userId, assessmentId);
+      await answerAndScore(client, userId, attemptId, DEMO_ASSESSMENTS.find((a) => a.id === assessmentId)!);
+    }
+  }
+
+  const skills = await client.skill.findMany({ where: { slug: { in: Object.keys(DEMO_SCREENING.skills) } }, include: { translations: true } });
+  const idOf = (slug: string) => skills.find((s) => s.slug === slug)!.id;
+  const version = await client.$transaction(async (tx) => {
+    await tx.assessment.create({ data: { id: DEMO_SCREENING.id, ownerType: "COMPANY", ownerCompanyId: company.id, visibility: "INVITE_ONLY" } });
+    const created = await tx.assessmentVersion.create({
+      data: {
+        assessmentId: DEMO_SCREENING.id,
+        version: 1,
+        title: DEMO_SCREENING.title,
+        description: DEMO_SCREENING.description,
+        language: DEMO_SCREENING.language,
+        format: "MULTIPLE_CHOICE",
+        difficulty: DEMO_SCREENING.difficulty,
+        assessmentType: "KNOWLEDGE",
+        durationMinutes: DEMO_SCREENING.durationMinutes,
+        maxAttempts: DEMO_SCREENING.maxAttempts,
+        questions: { create: DEMO_SCREENING.questions.map((q, i) => ({ position: i + 1, ...toRow(q, idOf(q.skill), DEMO_SCREENING.difficulty) })) },
+        skills: { create: Object.entries(DEMO_SCREENING.skills).map(([slug, weight]) => ({ skillId: idOf(slug), weight })) },
+      },
+    });
+    const rubric = await tx.assessmentRubricVersion.create({
+      data: {
+        assessmentVersionId: created.id,
+        version: 1,
+        criteria: { create: Object.entries(DEMO_SCREENING.skills).map(([slug, weight]) => ({ key: slug, title: CRITERION_TITLES[slug] ?? slug, ...CRITERION_TEXT.en, weight, skillId: idOf(slug) })) },
+      },
+    });
+    const now = new Date();
+    await tx.assessmentRubricVersion.update({ where: { id: rubric.id }, data: { publishedAt: now } });
+    await tx.assessmentVersion.update({ where: { id: created.id }, data: { status: "PUBLISHED", publishedAt: now } });
+    return created;
+  });
+  const consentSkills = Object.keys(DEMO_SCREENING.skills).map((slug) => {
+    const skill = skills.find((s) => s.slug === slug)!;
+    return { skillId: skill.id, name: skillName(skill, "sq") };
+  });
+
+  const DAY = 86_400_000;
+  const invite = async (email: string, options: { passingScore?: number; createdAt?: Date } = {}) => {
+    const { userId } = userOf(email);
+    const createdAt = options.createdAt ?? new Date();
+    return client.$transaction(async (tx) => {
+      const invitation = await tx.assessmentInvitation.create({
+        data: {
+          companyId: company.id,
+          assessmentId: DEMO_SCREENING.id,
+          assessmentVersionId: version.id,
+          candidateUserId: userId,
+          passingScore: options.passingScore ?? null,
+          createdAt,
+          deadline: new Date(createdAt.getTime() + 14 * DAY),
+        },
+      });
+      await tx.auditLog.create({ data: { action: "assessment_invitation.created", actorType: "SYSTEM", companyId: company.id, targetType: "assessment_invitation", targetId: invitation.id, metadata: { source: "demo_seed" } } });
+      return { ...invitation, userId };
+    });
+  };
+
+  // Arta: accepts exactly the preview the API would show her (in Albanian), takes it and is scored.
+  const arta = await invite("demo.arta@skillprove-demo.invalid", { passingScore: 60 });
+  const consent = buildInvitationConsent(arta, consentSkills, invitationRetakeNotice("sq"));
+  await acceptAssessmentInvitation(client, arta.userId, arta.id, JSON.parse(JSON.stringify({ ...consent, consentedAt: new Date().toISOString() })) as Prisma.InputJsonObject);
+  const { attemptId } = await startInvitedAttempt(client, arta.userId, arta.id);
+  await answerAndScore(client, arta.userId, attemptId, DEMO_SCREENING);
+
+  await invite("demo.blerim@skillprove-demo.invalid", { passingScore: 70 });
+  const drita = await invite("demo.drita@skillprove-demo.invalid");
+  await declineAssessmentInvitation(client, drita.userId, drita.id);
+  const ilir = await invite("demo.ilir@skillprove-demo.invalid", { createdAt: new Date(Date.now() - 20 * DAY) });
+  await expireInvitations(client, { id: ilir.id }, new Date());
+
+  for (const email of ["demo.arta@skillprove-demo.invalid", "demo.ilir@skillprove-demo.invalid"]) {
+    await client.savedCandidate.create({ data: { companyId: company.id, candidateUserId: userOf(email).userId } });
+  }
+  return { created: true };
 }

@@ -253,13 +253,13 @@ test.describe("application shell", () => {
     await expect(sidebar.getByRole("link", { name: sq("nav.designSystem") })).toHaveAttribute("aria-current", "page");
   });
 
-  test("marks unbuilt sections as unavailable instead of linking them", async ({ page }) => {
+  test("lists Candidates only for those who recruit, and marks nothing as coming soon", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(URL);
     const sidebar = page.getByRole("navigation", { name: sq("shell.mainNavigation") }).first();
-    await expect(sidebar.getByRole("link", { name: new RegExp(sq("nav.candidates")) })).toHaveCount(0);
-    await expect(sidebar.getByText(sq("nav.candidates"))).toBeVisible();
-    await expect(sidebar.getByText(sq("common.comingSoon")).first()).toBeVisible();
+    // This shell is a company member's without recruiting (Milestone 12): no Candidates entry at all.
+    await expect(sidebar.getByText(sq("nav.candidates"))).toHaveCount(0);
+    await expect(sidebar.getByText(sq("common.comingSoon"))).toHaveCount(0);
     // Jobs is built (Milestone 9), so it links.
     await expect(sidebar.getByRole("link", { name: sq("nav.jobs"), exact: true })).toHaveAttribute("href", "/jobs");
   });

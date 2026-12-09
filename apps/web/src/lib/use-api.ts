@@ -42,6 +42,15 @@ export const queryKeys = {
   nextStepsAll: ["next-steps"] as const,
   nextSteps: (locale: string) => ["next-steps", locale] as const,
   applicant: (companyId: string, applicationId: string) => ["applicant", companyId, applicationId] as const,
+  /** Candidate discovery (Milestone 12). Prefix of the list, one candidate and the saved list, to refresh all after saving. */
+  discoveryAll: (companyId: string) => ["discovery", companyId] as const,
+  discovery: (companyId: string, query: string, locale: string) => ["discovery", companyId, "list", query, locale] as const,
+  discovered: (companyId: string, profileId: string, jobId: string | null, locale: string) => ["discovery", companyId, "candidate", profileId, jobId, locale] as const,
+  savedCandidates: (companyId: string, jobId: string | null, locale: string) => ["discovery", companyId, "saved", jobId, locale] as const,
+  /** The company's assessment invitations (not team invitations). Prefix of both below. */
+  assessmentInvitationsAll: (companyId: string) => ["assessment-invitations", companyId] as const,
+  assessmentInvitations: (companyId: string, query: string) => ["assessment-invitations", companyId, "list", query] as const,
+  assessmentInvitation: (companyId: string, invitationId: string) => ["assessment-invitations", companyId, "one", invitationId] as const,
   /** Prefix of both below, to refresh them together. */
   notifications: ["notifications"] as const,
   notificationList: ["notifications", "list"] as const,

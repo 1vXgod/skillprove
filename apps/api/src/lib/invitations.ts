@@ -1,6 +1,12 @@
-import { createHash } from "node:crypto";
-import { getCandidateView, loadInvitationDetails, type AssessmentInvitationRecord, type PrismaClient } from "@skillprove/database";
-import { createTranslator } from "@skillprove/shared/i18n";
+import {
+  buildInvitationConsent,
+  fingerprintInvitationConsent,
+  getCandidateView,
+  invitationRetakeNotice,
+  loadInvitationDetails,
+  type AssessmentInvitationRecord,
+  type PrismaClient,
+} from "@skillprove/database";
 import {
   companyAssessmentInvitationDetailSchema,
   companyAssessmentInvitationSchema,
@@ -41,22 +47,14 @@ function dates(record: AssessmentInvitationRecord) {
 
 /** What accepting shares and stores. Key order is fixed here, so the fingerprint is stable. */
 export function invitationConsentContent(record: AssessmentInvitationRecord, details: Details, retakeNotice: string): InvitationConsent {
-  return invitationConsentSchema.parse({
-    invitationId: record.id,
-    companyId: record.companyId,
-    assessmentId: record.assessmentId,
-    assessmentVersionId: record.assessmentVersionId,
-    deadline: record.deadline.toISOString(),
-    passingScore: record.passingScore,
-    shown: { overallScore: true, passed: record.passingScore !== null, skills: details.assessment.skills, answers: false },
-    retake: { notice: retakeNotice, skillIds: details.assessment.skills.map((s) => s.skillId) },
-  });
+  // Built in `@skillprove/database`, so the demo seed stores the same record.
+  return invitationConsentSchema.parse(buildInvitationConsent(record, details.assessment.skills, retakeNotice));
 }
 
 /** sha256 of the content, as the preview's `previewId`. */
-export const fingerprintConsent = (content: InvitationConsent) => createHash("sha256").update(JSON.stringify(content)).digest("hex");
+export const fingerprintConsent = (content: InvitationConsent) => fingerprintInvitationConsent(content);
 
-export const retakeNotice = (locale: Locale) => createTranslator(locale)("assessmentInvitations.retakeNotice");
+export const retakeNotice = (locale: Locale) => invitationRetakeNotice(locale);
 
 function toMine(record: AssessmentInvitationRecord, details: Details): MyAssessmentInvitation {
   return myAssessmentInvitationSchema.parse({

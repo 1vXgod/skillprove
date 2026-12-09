@@ -11,9 +11,11 @@ export const dynamic = "force-dynamic";
 type Context = RouteContext<{ companyId: string }>;
 
 /**
- * The company's assessment invitations, newest first (optionally for one assessment or status),
- * after expiring overdue ones. Owners, admins and recruiters of a verified company. No results
- * here: those come in Milestone 12 slice 4.
+ * The company's assessment invitations, newest first (optionally for one assessment, status or
+ * candidate), after expiring overdue ones, each with the compact result the candidate consented to.
+ * Owners, admins and recruiters of a verified company. `profileId` lists only invitations whose
+ * candidate this company can see now: a candidate who has since hidden their profile gives an
+ * empty list, the same as an unknown ID, so the filter never links a hidden candidate to a profile.
  */
 export const GET = withAuth(async (request, user, context: Context) => {
   const { companyId } = await context.params;
@@ -21,8 +23,17 @@ export const GET = withAuth(async (request, user, context: Context) => {
   const db = requireDb();
   await requireDiscoveryAccess(db, user.id, scope.companyId);
   const query = parseQuery(request, companyInvitationQuerySchema);
-  const records = await listCompanyInvitations(db, user.id, scope.companyId, query);
-  return ok(companyAssessmentInvitationListSchema.parse({ items: await presentCompanyInvitations(db, user.id, records, contentLocale(request, user)) }));
+  const { profileId, ...filters } = query;
+  let candidateUserId: string | undefined;
+  if (profileId) {
+    const profile = await db.candidateProfile.findUnique({ where: { id: profileId }, select: { userId: true } });
+    if (!profile) return ok(companyAssessmentInvitationListSchema.parse({ items: [] }));
+    candidateUserId = profile.userId;
+  }
+  const records = await listCompanyInvitations(db, user.id, scope.companyId, { ...filters, candidateUserId });
+  const items = await presentCompanyInvitations(db, user.id, records, contentLocale(request, user));
+  // Hidden candidates are presented without a profile ID, so they never match.
+  return ok(companyAssessmentInvitationListSchema.parse({ items: profileId ? items.filter((i) => i.candidate.profileId === profileId) : items }));
 });
 
 /**

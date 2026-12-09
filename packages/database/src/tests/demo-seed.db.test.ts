@@ -3,7 +3,10 @@ import { candidateViewSchema } from "@skillprove/validation";
 import { listTakeableAssessments } from "../repositories/attempts";
 import { getProfilePreview } from "../repositories/candidate-view";
 import { listJobFeed } from "../repositories/job-feed";
-import { addDemoMember, DEMO_ASSESSMENTS, DEMO_CANDIDATES, DEMO_COMPANY_SLUG, DEMO_JOBS, seedDemoApplications, seedDemoData, seedDemoJobs } from "../seed/demo";
+import { buildInvitationConsent, invitationRetakeNotice } from "../invitation-consent";
+import { discoverCandidates } from "../repositories/candidate-discovery";
+import { skillName } from "../repositories/skills";
+import { addDemoMember, DEMO_ASSESSMENTS, DEMO_CANDIDATES, DEMO_COMPANY_SLUG, DEMO_JOBS, DEMO_SCREENING, seedDemoApplications, seedDemoData, seedDemoDiscovery, seedDemoJobs } from "../seed/demo";
 import { seedSkillTaxonomy } from "../seed/skill-taxonomy";
 import { createCandidate, createUser, hasNoTestDatabase, useTestDatabase } from "./support";
 
@@ -136,5 +139,57 @@ describe.skipIf(hasNoTestDatabase)("demo seed", () => {
     expect(await seedDemoJobs(db)).toMatchObject({ created: 0 });
     expect((await db.jobPost.findUniqueOrThrow({ where: { id } })).status).toBe("CLOSED");
   });
-});
 
+  it("makes demo candidates discoverable with real verified scores and adds the company's invitations once", async () => {
+    await seedSkillTaxonomy(db);
+    await seedDemoData(db);
+    await seedDemoJobs(db);
+    await seedDemoApplications(db);
+    expect(await seedDemoDiscovery(db)).toEqual({ created: true });
+    expect(await seedDemoDiscovery(db)).toEqual({ created: false });
+
+    const company = await db.company.findUniqueOrThrow({ where: { slug: DEMO_COMPANY_SLUG } });
+    const recruiter = await createUser(db);
+    await db.companyMember.create({ data: { companyId: company.id, userId: recruiter.id, role: "RECRUITER" } });
+    const byEmail = async (email: string) => db.user.findUniqueOrThrow({ where: { email }, select: { id: true, candidateProfile: { select: { id: true } } } });
+    const arta = await byEmail("demo.arta@skillprove-demo.invalid");
+    const vesa = await byEmail("demo.vesa@skillprove-demo.invalid");
+    const dren = await byEmail("demo.dren@skillprove-demo.invalid");
+
+    // Five discoverable; Dren (private) never appears. Vesa's verified skills stay hidden.
+    const found = await discoverCandidates(db, recruiter.id, company.id, {}, { page: 1, pageSize: 50 }, "en");
+    const demoIds = (await db.candidateProfile.findMany({ where: { user: { email: { endsWith: "@skillprove-demo.invalid" } } }, select: { id: true } })).map((p) => p.id);
+    const shown = found.items.filter((i) => demoIds.includes(i.view.id));
+    expect(shown).toHaveLength(5);
+    expect(shown.map((i) => i.view.id)).not.toContain(dren.candidateProfile!.id);
+    expect(shown.find((i) => i.view.id === vesa.candidateProfile!.id)!.view.verifiedSkills).toBeNull();
+    // Verified scores come from real scored attempts, never written directly.
+    const artaAttempts = await db.assessmentAttempt.findMany({ where: { candidateUserId: arta.id }, select: { id: true, invitationId: true } });
+    expect(artaAttempts.map((a) => a.invitationId !== null).sort()).toEqual([false, true]);
+    expect(await db.evaluation.count({ where: { attemptId: { in: artaAttempts.map((a) => a.id) }, status: "COMPLETED" } })).toBe(2);
+
+    const invitations = await db.assessmentInvitation.findMany({ where: { companyId: company.id, assessmentId: DEMO_SCREENING.id }, include: { candidate: { select: { email: true } } } });
+    expect(Object.fromEntries(invitations.map((i) => [i.candidate.email, i.status]))).toEqual({
+      "demo.arta@skillprove-demo.invalid": "COMPLETED",
+      "demo.blerim@skillprove-demo.invalid": "PENDING",
+      "demo.drita@skillprove-demo.invalid": "DECLINED",
+      "demo.ilir@skillprove-demo.invalid": "EXPIRED",
+    });
+    const completed = invitations.find((i) => i.status === "COMPLETED")!;
+    // JavaScript reaches a level; React (three questions) stays pending.
+    const skills = await db.skill.findMany({ where: { slug: { in: ["javascript", "react"] } }, include: { translations: true } });
+    const idOf = (slug: string) => skills.find((s) => s.slug === slug)!.id;
+    expect(completed).toMatchObject({ resultPassed: true, passingScore: 60 });
+    expect(completed.resultSkills).toEqual([
+      expect.objectContaining({ skillId: idOf("javascript"), status: "verified" }),
+      { skillId: idOf("react"), status: "pending", level: null, medal: null },
+    ]);
+    // The consent record is the one the API's preview would have shown her.
+    const { consentedAt, ...consent } = completed.consentShown as Record<string, unknown>;
+    expect(typeof consentedAt).toBe("string");
+    const names = (slug: string) => skillName(skills.find((s) => s.slug === slug)!, "sq");
+    expect(consent).toEqual(buildInvitationConsent(completed, [{ skillId: idOf("javascript"), name: names("javascript") }, { skillId: idOf("react"), name: names("react") }], invitationRetakeNotice("sq")));
+    expect(await db.savedCandidate.count({ where: { companyId: company.id } })).toBe(2);
+    expect(await db.assessmentInvitation.count({ where: { companyId: company.id } })).toBe(4);
+  }, 120_000);
+});

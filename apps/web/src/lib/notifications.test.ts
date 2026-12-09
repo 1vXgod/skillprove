@@ -15,8 +15,14 @@ describe("webDestination", () => {
     expect(webDestination({ kind: "applicant", companyId, jobPostId, applicationId })).toEqual({ href: `/jobs/${jobPostId}/applications/${applicationId}`, companyId });
   });
 
-  it("has no page for a candidate's own application or an unknown notification", () => {
+  it("opens the company's invitation, switching to that company", () => {
+    const invitationId = "44444444-5555-4666-8777-888888888888";
+    expect(webDestination({ kind: "companyAssessmentInvitation", companyId, invitationId })).toEqual({ href: `/candidates/invitations/${invitationId}`, companyId });
+  });
+
+  it("has no page for a candidate's own application or invitation, or an unknown notification", () => {
     expect(webDestination({ kind: "myApplication", jobPostId, applicationId })).toBeNull();
+    expect(webDestination({ kind: "myAssessmentInvitation", invitationId: applicationId })).toBeNull();
     expect(webDestination(null)).toBeNull();
   });
 });

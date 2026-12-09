@@ -206,3 +206,4 @@ export {
   type DiscoveredCandidate,
   type DiscoveryFilters,
 } from "./repositories/candidate-discovery";
+export { buildInvitationConsent, fingerprintInvitationConsent, invitationRetakeNotice, type InvitationConsentInput } from "./invitation-consent";

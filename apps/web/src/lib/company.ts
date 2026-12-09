@@ -38,9 +38,9 @@ export function rememberCompany(companyId: string) {
  * The signed-in user's companies (with names) and the one they are working in. This only decides
  * what is shown: the API checks membership and role again on every request.
  */
-export function useCompany() {
+export function useCompany({ enabled = true }: { enabled?: boolean } = {}) {
   const client = useApiClient();
-  const query = useQuery({ queryKey: queryKeys.myCompanies, queryFn: client.listMyCompanies, retry: false });
+  const query = useQuery({ queryKey: queryKeys.myCompanies, queryFn: client.listMyCompanies, retry: false, enabled });
   const chosen = useSyncExternalStore(subscribe, read, () => null);
   const companies = query.data ?? [];
   const current = companies.find((c) => c.companyId === chosen) ?? companies[0] ?? null;
@@ -60,6 +60,8 @@ export function useCompany() {
     canPublishJobs: can(COMPANY_ROLE_SETS.publishJobs),
     /** See applicants and change their status. */
     canRecruit: can(COMPANY_ROLE_SETS.recruit),
+    /** Discovery and invitations need a verified company; the API refuses otherwise (COMPANY_UNVERIFIED). */
+    isVerified: current?.verificationStatus === "VERIFIED",
     isOwner: role === "OWNER",
   };
 }

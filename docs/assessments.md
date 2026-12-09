@@ -186,11 +186,11 @@ A company invites a candidate to one of its own published assessments; the candi
 
 **Expiry** is lazy, with no scheduled job: every read, invite, accept, decline, start and cancel first expires overdue invitations, in their own transaction (so the expiry stays even when the action is then refused), in one `UPDATE … RETURNING`, so the company is notified exactly once even when two requests expire the same invitation.
 
-**Notifications** (in-app, type `ASSESSMENT_INVITATION`, IDs only): the candidate on a new invitation and on a cancel; the company's active owners, admins and recruiters on accept, decline, expiry and completion (`assessmentInvitationCompleted`, once, when the invited attempt is scored). The candidate is never told about an expiry. The notification targets (`myAssessmentInvitation`, `companyAssessmentInvitation`) have no screen yet, so web and mobile show them without a link until slices 5 and 6.
+**Notifications** (in-app, type `ASSESSMENT_INVITATION`, IDs only): the candidate on a new invitation and on a cancel; the company's active owners, admins and recruiters on accept, decline, expiry and completion (`assessmentInvitationCompleted`, once, when the invited attempt is scored). The candidate is never told about an expiry. On the web, `companyAssessmentInvitation` opens the invitation (`/candidates/invitations/:id`, switching to that company). `myAssessmentInvitation` has no screen yet: candidates answer invitations in the mobile app (slice 6), and the web shows it without a link.
 
 | Method and path | Who |
 |---|---|
-| `GET` / `POST /companies/:id/assessment-invitations` (`assessmentId`, `status`) | owners, admins and recruiters of a verified company |
+| `GET` / `POST /companies/:id/assessment-invitations` (`assessmentId`, `status`, `profileId`: one candidate, only while the company can see them, otherwise empty) | owners, admins and recruiters of a verified company |
 | `GET /companies/:id/assessment-invitations/:invitationId` (with the consent date and the result) | owners, admins and recruiters of a verified company |
 | `POST /companies/:id/assessment-invitations/:invitationId/cancel` | owners, admins and recruiters of a verified company |
 | `GET /me/assessment-invitations` | the candidate |
@@ -198,6 +198,13 @@ A company invites a candidate to one of its own published assessments; the candi
 | `POST /me/assessment-invitations/:invitationId/accept`, `/decline`, `/start` | the candidate |
 
 **Results for the company** (slice 4). The result is frozen when the invited attempt is scored (overall score, pass or fail, and a level and medal or "pending" per covered skill) and never recomputed, so a later retake does not change it; the database refuses any change to a completed invitation or to a stored consent. Before completion `result` is null at every status. Both the list and the detail pass the result through one consent guard, `consentedResult` in `apps/api/src/lib/invitations.ts`: a part appears only if the stored consent record set it to `true` (and a skill only if the consent listed it); the list carries just the score and pass/fail. Nothing from the attempt itself is returned: no attempt ID, questions, answers or evidence. Reading a completed result is audited as `assessment_invitation.result_viewed` (IDs only, never shown to the candidate), at most once per reader, invitation and UTC day.
+
+**Web: Candidates** (slice 5). A "Candidates" section for owners, admins and recruiters of the current company (reviewers and viewers get no menu entry, and a "no access" message if they open it), with three tabs. An unverified company sees a prompt to get verified on every tab, and no search is made.
+- **Discover** (`/candidates`): filters (skills, verified only, city, work mode, employment type, availability) kept in the address, so back, reload and a shared link keep them; on narrow screens they open in a full-screen sheet. Optionally ranked by live fit for one of the company's jobs. Says when the API capped the ranked set, and when the search limit is reached.
+- **One candidate** (`/candidates/:profileId`): the profile as verified companies see it, the live fit for a chosen job, save, invite, and this company's earlier invitations for them (the list endpoint's `profileId` filter). A candidate the company may not see gives one neutral message.
+- **Saved** (`/candidates/saved`): the private shortlist; the API leaves out anyone the company can no longer see.
+- **Invite dialog**: one of the company's published assessments, 3 to 30 days (14 by default, with the date), an optional passing score, and what the candidate will be asked to share. Checked with the API's own schema before sending; INVITATION_OPEN, INVITATION_WAIT (with its date), RATE_LIMITED and 404 are each explained.
+- **Invitations** (`/candidates/invitations`, `/:invitationId`): status and assessment filters, "Hidden profile" when the API returns no name, the compact consented result, cancel while pending (INVITATION_FINAL refreshes and says so). The detail shows the timeline and, once completed, only the consented parts of the frozen result, with "pending" skills explained, and says that answers are never shared and that views are logged.
 
 ## Known limitations
 

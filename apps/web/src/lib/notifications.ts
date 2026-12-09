@@ -27,7 +27,6 @@ export function webDestination(target: NotificationTarget | null): WebDestinatio
       // Candidates answer invitations in the mobile app (M12 slice 6); the website has no page for them.
       return null;
     case "companyAssessmentInvitation":
-      // The company's invitations page comes in M12 slice 5. Until then, no link.
-      return null;
+      return { href: `/candidates/invitations/${encodeURIComponent(target.invitationId)}`, companyId: target.companyId };
   }
 }
