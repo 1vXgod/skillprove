@@ -54,6 +54,8 @@ describe("initials", () => {
     expect(initials("Arta Krasniqi")).toBe("AK");
     expect(initials("ëndrit çela")).toBe("ËÇ");
     expect(initials("  Blerta  ")).toBe("B");
+    expect(initials("Arta Krasniqi (demo)")).toBe("AK");
+    expect(initials("Ilir - Hoxha")).toBe("IH");
     expect(initials("Ana Maria Gashi")).toBe("AG");
   });
 });

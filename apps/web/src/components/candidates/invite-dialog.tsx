@@ -1,7 +1,7 @@
 "use client";
 
 import { ApiClientError } from "@skillprove/api-client";
-import { INVITATION_DEADLINE_DEFAULT_DAYS, INVITATION_DEADLINE_MAX_DAYS, INVITATION_DEADLINE_MIN_DAYS, INVITATIONS_PER_DAY } from "@skillprove/shared";
+import { ASSESSMENT_LIMITS, INVITATION_DEADLINE_DEFAULT_DAYS, INVITATION_DEADLINE_MAX_DAYS, INVITATION_DEADLINE_MIN_DAYS, INVITATIONS_PER_DAY } from "@skillprove/shared";
 import { formatDate } from "@skillprove/shared/i18n";
 import { createAssessmentInvitationSchema, type CompanyAssessmentInvitation } from "@skillprove/validation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -48,7 +48,8 @@ function InviteForm({ companyId, candidate, onCancel, onInvited }: { companyId: 
   const queryClient = useQueryClient();
   const assessments = useQuery({
     queryKey: [...queryKeys.assessments(companyId), "published"],
-    queryFn: () => client.listAssessments(companyId, { status: "PUBLISHED", pageSize: 100 }),
+    // The API's largest page. A company with more published assessments sees the 50 most recent.
+    queryFn: () => client.listAssessments(companyId, { status: "PUBLISHED", pageSize: ASSESSMENT_LIMITS.pageSizeMax }),
     retry: false,
   });
   const [assessmentId, setAssessmentId] = useState("");

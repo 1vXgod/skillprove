@@ -204,6 +204,7 @@ A company invites a candidate to one of its own published assessments; the candi
 - **One candidate** (`/candidates/:profileId`): the profile as verified companies see it, the live fit for a chosen job, save, invite, and this company's earlier invitations for them (the list endpoint's `profileId` filter). A candidate the company may not see gives one neutral message.
 - **Saved** (`/candidates/saved`): the private shortlist; the API leaves out anyone the company can no longer see.
 - **Invite dialog**: one of the company's published assessments, 3 to 30 days (14 by default, with the date), an optional passing score, and what the candidate will be asked to share. Checked with the API's own schema before sending; INVITATION_OPEN, INVITATION_WAIT (with its date), RATE_LIMITED and 404 are each explained.
+- Known limit: the invite dialog lists up to 50 published assessments (the API's largest page), the most recent first.
 - **Invitations** (`/candidates/invitations`, `/:invitationId`): status and assessment filters, "Hidden profile" when the API returns no name, the compact consented result, cancel while pending (INVITATION_FINAL refreshes and says so). The detail shows the timeline and, once completed, only the consented parts of the frozen result, with "pending" skills explained, and says that answers are never shared and that views are logged.
 
 ## Known limitations

@@ -90,7 +90,8 @@ export function formatCurrency(locale: Locale, amount: number) {
 
 /** Up to two initials, first and last name, so "Arta Krasniqi" becomes "AK". Used by avatars. */
 export function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  // Only words that start with a letter, so a suffix such as "(demo)" or "-" never becomes an initial.
+  const parts = name.trim().split(/\s+/).filter((part) => /^\p{L}/u.test(part));
   const letters = parts.length > 1 ? [parts[0], parts[parts.length - 1]] : parts;
   return letters.map((part) => part?.[0] ?? "").join("").toLocaleUpperCase();
 }

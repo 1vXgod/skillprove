@@ -74,7 +74,7 @@ export function DiscoverCandidates() {
 
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <JobSelect companyId={companyId} value={filters.jobId} onChange={(jobId) => go({ ...filters, jobId, page: 1 })} />
+            <JobSelect companyId={companyId} value={filters.jobId} onChange={(jobId) => go({ ...filters, jobId, page: 1 })} noneLabel={t("discovery.noJob")} />
             <Button variant="outline" className="lg:hidden" icon={<SearchIcon size={16} />} onClick={() => setFiltersOpen(true)}>
               {count > 0 ? t("discovery.filters.openCount", { count }) : t("discovery.filters.open")}
             </Button>

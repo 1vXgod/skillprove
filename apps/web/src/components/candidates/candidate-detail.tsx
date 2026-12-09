@@ -109,6 +109,7 @@ export function CandidateDetail({ profileId }: { profileId: string }) {
         companyId={companyId}
         value={jobId}
         onChange={(next) => router.replace(next ? `${pathname}?job=${encodeURIComponent(next)}` : pathname, { scroll: false })}
+        noneLabel={t("discovery.noJobDetail")}
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
