@@ -44,7 +44,7 @@ export function SavedCandidates() {
     <div className="flex flex-col gap-5">
       <CandidateTabs current="saved" />
       <p className="type-body-small text-muted-foreground">{t("discovery.savePrivate")}</p>
-      <JobSelect companyId={companyId} value={jobId} onChange={setJobId} />
+      <JobSelect companyId={companyId} value={jobId} onChange={setJobId} noneLabel={t("discovery.noJobSaved")} />
       {invited && <InvitedNotice invitation={invited.invitation} name={invited.name} />}
       {save.isError && <Alert tone="error">{errorMessage(t, save.error)}</Alert>}
       {list.isPending ? (

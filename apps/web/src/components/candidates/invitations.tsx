@@ -118,18 +118,19 @@ export function CompanyInvitations() {
         </Card>
       ) : (
         <Card>
-          <div aria-hidden="true" className="hidden items-center gap-4 border-b border-border px-6 py-3 type-caption uppercase tracking-wide text-muted-foreground md:flex">
+          {/* A table from xl up, where the columns fit beside the sidebar; stacked rows below that. */}
+          <div aria-hidden="true" className="hidden items-center gap-4 border-b border-border px-6 py-3 type-caption uppercase tracking-wide text-muted-foreground xl:flex">
             <span className="min-w-0 flex-1">{t("companyInvitations.columns.candidate")}</span>
             <span className="w-32">{t("companyInvitations.columns.status")}</span>
             <span className="w-40">{t("companyInvitations.columns.result")}</span>
-            <span className="w-36">{t("companyInvitations.columns.dates")}</span>
-            <span className="w-28" />
+            <span className="w-44">{t("companyInvitations.columns.dates")}</span>
+            <span className="w-52" />
           </div>
           <ul>
             {list.data.map((invitation, index) => {
               const name = candidateName(t, invitation.candidate.fullName);
               return (
-                <li key={invitation.id} className={cn("flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:gap-4 md:px-6", index > 0 && "border-t border-border")}>
+                <li key={invitation.id} className={cn("flex flex-col gap-3 px-5 py-4 xl:flex-row xl:items-center xl:gap-4 xl:px-6", index > 0 && "border-t border-border")}>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <Link
                       href={`/candidates/invitations/${encodeURIComponent(invitation.id)}`}
@@ -140,19 +141,19 @@ export function CompanyInvitations() {
                     </Link>
                     <span className="type-body-small break-words text-muted-foreground">{invitation.assessment.title}</span>
                   </span>
-                  <span className="flex flex-wrap items-center gap-3 md:contents">
-                    <span className="md:w-32">
+                  <span className="flex flex-wrap items-center gap-3 xl:contents">
+                    <span className="xl:w-32">
                       <InvitationStatusBadge status={invitation.status} />
                     </span>
-                    <span className="md:w-40">
+                    <span className="xl:w-40">
                       <CompactResult result={invitation.result} />
                     </span>
                   </span>
-                  <span className="flex flex-col type-caption text-muted-foreground md:w-36">
+                  <span className="flex flex-col type-caption text-muted-foreground xl:w-44">
                     <span>{t("companyInvitations.sentOn", { date: formatDate(locale, new Date(invitation.createdAt)) })}</span>
-                    {(invitation.status === "PENDING" || invitation.status === "ACCEPTED") && <span>{t("companyInvitations.dueOn", { date: formatDate(locale, new Date(invitation.deadline)) })}</span>}
+                    <span>{latestDate(t, locale, invitation)}</span>
                   </span>
-                  <span className="flex items-center justify-between gap-2 md:w-28 md:justify-end">
+                  <span className="flex shrink-0 items-center justify-between gap-2 xl:w-52 xl:justify-end">
                     {invitation.status === "PENDING" ? (
                       <Button size="sm" variant="outline" icon={<CloseIcon size={14} />} onClick={() => setConfirming(invitation)} loading={cancel.isPending && cancel.variables === invitation.id}>
                         {t("companyInvitations.cancel")}
@@ -160,7 +161,7 @@ export function CompanyInvitations() {
                     ) : (
                       <span />
                     )}
-                    <ChevronRightIcon size={18} className="hidden text-muted-foreground md:block" />
+                    <ChevronRightIcon size={18} className="hidden shrink-0 text-muted-foreground xl:block" />
                   </span>
                 </li>
               );
@@ -285,6 +286,16 @@ export function CompanyInvitationDetail({ invitationId }: { invitationId: string
       />
     </div>
   );
+}
+
+/** The second date in a list row: what happened last, or the deadline while it is still open. */
+function latestDate(t: ReturnType<typeof useI18n>["t"], locale: ReturnType<typeof useI18n>["locale"], invitation: CompanyAssessmentInvitation): string {
+  const at = (iso: string) => formatDate(locale, new Date(iso));
+  if (invitation.completedAt) return t("companyInvitations.completedOn", { date: at(invitation.completedAt) });
+  if (invitation.declinedAt) return t("companyInvitations.declinedOn", { date: at(invitation.declinedAt) });
+  if (invitation.expiredAt) return t("companyInvitations.expiredOn", { date: at(invitation.expiredAt) });
+  if (invitation.cancelledAt) return t("companyInvitations.cancelledOn", { date: at(invitation.cancelledAt) });
+  return t("companyInvitations.dueOn", { date: at(invitation.deadline) });
 }
 
 function Timeline({ invitation }: { invitation: CompanyAssessmentInvitationDetail }) {

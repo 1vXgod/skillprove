@@ -220,8 +220,11 @@ export function SaveButton({ saved, name, pending, onToggle }: { saved: boolean;
   );
 }
 
-/** "Rank by fit for a job": the company's jobs that are not closed. Choosing none ranks by name. */
-export function JobSelect({ companyId, value, onChange }: { companyId: string; value: string | null; onChange: (jobId: string | null) => void }) {
+/**
+ * "Rank by fit for a job": the company's jobs that are not closed. `noneLabel` names what happens
+ * with no job, which differs by screen (most recently updated, most recently saved, or no fit shown).
+ */
+export function JobSelect({ companyId, value, onChange, noneLabel }: { companyId: string; value: string | null; onChange: (jobId: string | null) => void; noneLabel: string }) {
   const { t } = useI18n();
   const client = useApiClient();
   const jobs = useQuery({ queryKey: queryKeys.companyJobs(companyId), queryFn: () => client.listCompanyJobs(companyId), retry: false });
@@ -234,7 +237,7 @@ export function JobSelect({ companyId, value, onChange }: { companyId: string; v
       value={value ?? ""}
       disabled={jobs.isPending}
       onChange={(e) => onChange(e.target.value || null)}
-      options={[{ value: "", label: t("discovery.noJob") }, ...options]}
+      options={[{ value: "", label: noneLabel }, ...options]}
     />
   );
 }

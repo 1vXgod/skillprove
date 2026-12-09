@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { createTranslator, formatDate } from "@skillprove/shared/i18n";
+import { assessmentListQuerySchema } from "@skillprove/validation";
 
 /**
  * The Candidates screens (Milestone 12, slice 5) against an intercepted API: Discover, one
@@ -144,7 +145,9 @@ const companyApi = (role = "RECRUITER", verificationStatus = "VERIFIED", extra: 
   "GET /me": () => okJson({ id: ME, email: "rekrutuesi@teknika.example", status: "ACTIVE", locale: "sq", hasCandidateProfile: false, isPlatformAdmin: false, companies: [{ companyId: COMPANY, role }] }),
   "GET /me/companies": () => okJson({ items: [{ companyId: COMPANY, name: "Teknika Prishtina", slug: "teknika-prishtina", role, verificationStatus }] }),
   [`GET ${C}/jobs`]: () => okJson({ items: [job] }),
-  [`GET ${C}/assessments`]: () => okJson({ items: [assessment], page: 1, pageSize: 100, total: 1 }),
+  // Refuses a query the real API would refuse, such as a page larger than it allows.
+  [`GET ${C}/assessments`]: (_r, _b, search) =>
+    assessmentListQuerySchema.safeParse(Object.fromEntries(search)).success ? okJson({ items: [assessment], page: 1, pageSize: 50, total: 1 }) : failJson("BAD_REQUEST", 400),
   [`GET ${C}/discovery`]: () => okJson({ items: [summary(), summary({ id: PROFILE_2, fullName: "Blerim Gashi", headline: null, location: null, verifiedSkills: null, saved: true })], page: 1, pageSize: 20, total: 2, truncated: false }),
   [`GET ${C}/discovery/${PROFILE}`]: () => okJson({ candidate: view, saved: false, fit: null }),
   [`GET ${C}/saved-candidates`]: () => okJson({ items: [{ ...summary({ saved: true }), savedAt: NOW }] }),
@@ -344,6 +347,17 @@ test.describe("candidate screens", () => {
     await expect(results).toContainText(t("companyInvitations.score", { score: 71 }));
     await expect(results).not.toContainText(t("companyInvitations.passed"));
     await expect(page.getByRole("listitem").getByRole("button", { name: t("companyInvitations.cancel") })).toHaveCount(1);
+    // Each row's second date is what happened last, or the deadline while it is open.
+    const day = formatDate("sq", new Date(NOW));
+    const rows = page.getByRole("listitem").filter({ hasText: "JavaScript dhe React" });
+    await expect(rows.nth(0)).toContainText(t("companyInvitations.dueOn", { date: formatDate("sq", new Date(invitation().deadline)) }));
+    await expect(rows.nth(1)).toContainText(t("companyInvitations.completedOn", { date: day }));
+    await expect(rows.nth(2)).toContainText(t("companyInvitations.declinedOn", { date: day }));
+    // At desktop width the cancel button sits clear of the dates column.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const dueBox = await rows.nth(0).getByText(t("companyInvitations.dueOn", { date: formatDate("sq", new Date(invitation().deadline)) })).boundingBox();
+    const cancelBox = await rows.nth(0).getByRole("button", { name: t("companyInvitations.cancel") }).boundingBox();
+    expect(dueBox && cancelBox && dueBox.x + dueBox.width <= cancelBox.x).toBe(true);
 
     await page.getByRole("listitem").getByRole("button", { name: t("companyInvitations.cancel") }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: t("companyInvitations.cancel") }).click();
