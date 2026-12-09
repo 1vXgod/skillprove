@@ -358,7 +358,8 @@ export interface ApiClient {
   // invite by profile ID: INVITATION_OPEN, INVITATION_WAIT, RATE_LIMITED (30 per 24 hours), 404 for
   // anyone they may not invite. Candidates accept with the preview they confirmed (PREVIEW_CHANGED).
   inviteCandidate(companyId: string, input: CreateAssessmentInvitation): Promise<CompanyAssessmentInvitation>;
-  listCompanyAssessmentInvitations(companyId: string, query?: { assessmentId?: string; status?: CompanyAssessmentInvitation["status"] }): Promise<CompanyAssessmentInvitation[]>;
+  /** `profileId`: one candidate, only while this company can see them (otherwise empty). */
+  listCompanyAssessmentInvitations(companyId: string, query?: { assessmentId?: string; status?: CompanyAssessmentInvitation["status"]; profileId?: string }): Promise<CompanyAssessmentInvitation[]>;
   /** One invitation; once completed, the result as the candidate consented to show it. Reading a result is audited. */
   getCompanyAssessmentInvitation(companyId: string, invitationId: string): Promise<CompanyAssessmentInvitationDetail>;
   /** Pending only; INVITATION_FINAL otherwise. The candidate is notified. */

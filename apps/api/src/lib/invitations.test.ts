@@ -37,6 +37,13 @@ describe("invitation consent", () => {
     expect(fingerprintConsent(invitationConsentContent(record, details, retakeNotice("sq")))).not.toBe(fingerprintConsent(base));
   });
 
+  it("keeps the exact fingerprints it had before the builder moved to the database package", () => {
+    // Recorded from the API's own builder before the move; a change here would refuse every open preview.
+    expect(fingerprintConsent(invitationConsentContent(record, details, retakeNotice("en")))).toBe("764230d5e2b6d4c077d5a082d2d8bd17e872fe12ab6ad55d2d062ce229ba6bda");
+    expect(fingerprintConsent(invitationConsentContent(record, details, retakeNotice("sq")))).toBe("271f6dc0524c85fe8b180f67fc0cf24eeb6456241dfb381a1f3212e1b0239591");
+    expect(fingerprintConsent(invitationConsentContent({ ...record, passingScore: null }, details, retakeNotice("en")))).toBe("2efdb1d3e87170ea447706368cba822f4c74b24d8b7e82de09d347f8f0d082fc");
+  });
+
   it("shows pass or fail only with a passing score", () => {
     expect(invitationConsentContent({ ...record, passingScore: null }, details, retakeNotice("en")).shown.passed).toBe(false);
   });

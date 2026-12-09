@@ -1,3 +1,4 @@
+import { INVITATION_DEADLINE_DEFAULT_DAYS, INVITATION_DEADLINE_MAX_DAYS, INVITATION_DEADLINE_MIN_DAYS } from "@skillprove/shared";
 import { skillMedal, verifiedSkillLevel, type DifficultyLevel, type SkillMedal } from "@skillprove/shared";
 import { Prisma, type PrismaClient } from "../generated/prisma/client";
 import type { CompanyRole } from "../generated/prisma/enums";
@@ -54,9 +55,7 @@ export class InvitationError extends Error {
   }
 }
 
-export const INVITATION_DEADLINE_DEFAULT_DAYS = 14;
-export const INVITATION_DEADLINE_MIN_DAYS = 3;
-export const INVITATION_DEADLINE_MAX_DAYS = 30;
+export { INVITATION_DEADLINE_DEFAULT_DAYS, INVITATION_DEADLINE_MAX_DAYS, INVITATION_DEADLINE_MIN_DAYS };
 
 const RECRUIT_ROLES: readonly CompanyRole[] = ["OWNER", "ADMIN", "RECRUITER"];
 const OPEN = ["PENDING", "ACCEPTED"] as const;
@@ -257,13 +256,13 @@ export async function listCompanyInvitations(
   db: PrismaClient,
   actorUserId: string,
   companyId: string,
-  options: { assessmentId?: string; status?: AssessmentInvitationRecord["status"] } = {},
+  options: { assessmentId?: string; status?: AssessmentInvitationRecord["status"]; candidateUserId?: string } = {},
   now = new Date(),
 ): Promise<AssessmentInvitationRecord[]> {
   await requireRecruiter(db, actorUserId, companyId);
   await expireInvitations(db, { companyId, assessmentId: options.assessmentId }, now);
   return db.assessmentInvitation.findMany({
-    where: { companyId, ...(options.assessmentId ? { assessmentId: options.assessmentId } : {}), ...(options.status ? { status: options.status } : {}) },
+    where: { companyId, ...(options.assessmentId ? { assessmentId: options.assessmentId } : {}), ...(options.status ? { status: options.status } : {}), ...(options.candidateUserId ? { candidateUserId: options.candidateUserId } : {}) },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 500,
     select,

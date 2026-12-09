@@ -108,6 +108,8 @@ interface AppShellProps {
   showDesignSystem?: boolean;
   /** Shows the Company section (assessment authoring). Only company members need it. */
   isCompanyMember?: boolean;
+  /** Lists Candidates (discovery and invitations) for owners, admins and recruiters of the current company. */
+  canRecruit?: boolean;
   children: ReactNode;
 }
 
@@ -127,9 +129,9 @@ function SidebarTagline() {
  * The signed-in layout: a fixed sidebar from the lg breakpoint, and a drawer below it. The
  * drawer is a native modal dialog, so focus is trapped and Escape closes it.
  */
-export function AppShell({ account, notifications, showDesignSystem = false, isCompanyMember = false, children }: AppShellProps) {
+export function AppShell({ account, notifications, showDesignSystem = false, isCompanyMember = false, canRecruit = false, children }: AppShellProps) {
   const { t } = useI18n();
-  const sections = navSections({ isCompanyMember, showDesignSystem });
+  const sections = navSections({ isCompanyMember, canRecruit, showDesignSystem });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
 

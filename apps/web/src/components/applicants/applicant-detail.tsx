@@ -2,7 +2,7 @@
 
 import { canDecline, canShortlist } from "@skillprove/shared";
 import { formatDate } from "@skillprove/shared/i18n";
-import type { ApplicantDetail as Applicant, ApplicantFit } from "@skillprove/validation";
+import type { ApplicantDetail as Applicant, ApplicantFit, CompanyFit } from "@skillprove/validation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useCompany } from "../../lib/company";
@@ -133,7 +133,7 @@ function ApplicantView({ companyId, jobId, applicant }: { companyId: string; job
         <Alert tone="info">{t("applicants.withdrawn", { date: at(applicant.withdrawnAt) })}</Alert>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          {applicant.fitSnapshot && <FitCard fit={applicant.fitSnapshot} />}
+          {applicant.fitSnapshot && <FitCard fit={applicant.fitSnapshot} description={t("applicants.fitTaken", { date: at(applicant.fitSnapshot.takenAt), version: applicant.fitSnapshot.version })} />}
           {applicant.shared && (
             <Card>
               <CardHeader title={t("applicants.sharedTitle")} description={t("applicants.sharedOn", { date: at(applicant.shared.consentedAt) })} />
@@ -163,15 +163,18 @@ function ApplicantView({ companyId, jobId, applicant }: { companyId: string; job
 
 const percent = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 100);
 
-/** The dated snapshot taken when the candidate applied, with details from sections hidden since blanked. */
-function FitCard({ fit }: { fit: ApplicantFit }) {
-  const { t, locale } = useI18n();
+/**
+ * A fit breakdown: the dated snapshot taken when the candidate applied (details from sections hidden
+ * since are blank), or the live fit a company sees in discovery. `description` says which.
+ */
+export function FitCard({ fit, title, description }: { fit: ApplicantFit | CompanyFit; title?: string; description: string }) {
+  const { t } = useI18n();
   const level = (value: string) => t(`passport.levels.${value as "BEGINNER"}`);
   const match = (value: number) => t(`jobFeed.detail.match.${value >= 1 ? "full" : value > 0 ? "half" : "none"}`);
   const parts = (["required", "optional", "logistics"] as const).map((key) => ({ key, value: fit.parts[key], weight: fit.weights[key] }));
   return (
     <Card className="self-start">
-      <CardHeader title={t("applicants.fitTitle")} description={t("applicants.fitTaken", { date: formatDate(locale, new Date(fit.takenAt)), version: fit.version })} />
+      <CardHeader title={title ?? t("applicants.fitTitle")} description={description} />
       <CardContent className="flex flex-col gap-4">
         <div className="flex items-baseline gap-2">
           <span className="type-display text-primary">{fit.fit}</span>

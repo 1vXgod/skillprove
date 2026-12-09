@@ -39,6 +39,20 @@ export function companyTabFor(pathname: string): CompanyTabKey {
 }
 export type ProfileTabKey = (typeof PROFILE_TABS)[number]["key"];
 
+/** The tabs of the Candidates section (Milestone 12), in order. Each is its own page. */
+export const CANDIDATE_TABS = [
+  { key: "discover", href: "/candidates", label: "discovery.tabs.discover" },
+  { key: "saved", href: "/candidates/saved", label: "discovery.tabs.saved" },
+  { key: "invitations", href: "/candidates/invitations", label: "discovery.tabs.invitations" },
+] as const satisfies readonly { key: string; href: string; label: MessageKey }[];
+export type CandidateTabKey = (typeof CANDIDATE_TABS)[number]["key"];
+
+/** One candidate's page (/candidates/<id>) belongs to Discover; /candidates/saved and invitations to their own tabs. */
+export function candidateTabFor(pathname: string): CandidateTabKey {
+  const match = [...CANDIDATE_TABS].reverse().find((tab) => tab.key !== "discover" && isNavActive(pathname, tab.href));
+  return match?.key ?? "discover";
+}
+
 /** The tab for a path: the longest matching href wins, so /profile/privacy is not "profile". */
 export function profileTabFor(pathname: string): ProfileTabKey {
   const match = [...PROFILE_TABS].reverse().find((tab) => isNavActive(pathname, tab.href));
@@ -55,10 +69,11 @@ export function isNavActive(pathname: string, href: string): boolean {
 
 /**
  * Candidate items first; company authoring only for company members, under its own heading, so
- * a candidate never meets "You are not a member of a company yet". This decides what is shown
- * only: the API checks membership and role on every request.
+ * a candidate never meets "You are not a member of a company yet". Candidates (discovery and
+ * invitations) only for owners, admins and recruiters. This decides what is shown only: the API
+ * checks membership and role on every request.
  */
-export function navSections({ isCompanyMember, showDesignSystem }: { isCompanyMember: boolean; showDesignSystem: boolean }): NavSection[] {
+export function navSections({ isCompanyMember, canRecruit = false, showDesignSystem }: { isCompanyMember: boolean; canRecruit?: boolean; showDesignSystem: boolean }): NavSection[] {
   const sections: NavSection[] = [
     {
       items: [
@@ -76,7 +91,7 @@ export function navSections({ isCompanyMember, showDesignSystem }: { isCompanyMe
       items: [
         { label: "nav.assessments", icon: "assessments", href: "/assessments" },
         { label: "nav.companySettings", icon: "company", href: "/company" },
-        { label: "nav.candidates", icon: "candidates" },
+        ...(canRecruit ? [{ label: "nav.candidates", icon: "candidates", href: "/candidates" } satisfies NavItem] : []),
         { label: "nav.jobs", icon: "jobs", href: "/jobs" },
       ],
     });

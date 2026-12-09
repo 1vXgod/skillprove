@@ -535,4 +535,32 @@ describe.skipIf(!isLocal)("assessment invitation API routes", () => {
 
     expect(await snapshot()).toEqual(before);
   }, 30_000);
+
+  it("filters the company's invitations by candidate, only while the company can see them", async () => {
+    const t = await team();
+    const a = await candidate();
+    const b = await candidate();
+    const first = invitationOf(await invite(t.owner.token, t.companyId, { assessmentId: t.assessmentId, profileId: a.profileId }));
+    await call(cancelRoute, { token: t.owner.token, method: "POST", params: { companyId: t.companyId, invitationId: first.id } });
+    const second = invitationOf(await invite(t.owner.token, t.companyId, { assessmentId: t.assessmentId, profileId: a.profileId }));
+    invitationOf(await invite(t.owner.token, t.companyId, { assessmentId: t.assessmentId, profileId: b.profileId }));
+    const byProfile = async (profileId: string, token = t.recruiter.token, companyId = t.companyId) => {
+      const response = await call(companyListRoute, { token, params: { companyId }, query: { profileId } });
+      return response.status === 200 ? companyAssessmentInvitationListSchema.parse(response.body.data).items.map((i) => i.id) : response.status;
+    };
+    expect(await byProfile(a.profileId)).toEqual([second.id, first.id]);
+    expect((await call(companyListRoute, { token: t.recruiter.token, params: { companyId: t.companyId }, query: { profileId: a.profileId, status: "CANCELLED" } })).body.data).toMatchObject({ items: [{ id: first.id }] });
+    // Unknown and malformed IDs; another company sees nothing of this one's invitations.
+    expect(await byProfile(randomUUID())).toEqual([]);
+    expect(await byProfile("not-a-uuid")).toBe(400);
+    const other = await team();
+    expect(await byProfile(a.profileId, other.owner.token, other.companyId)).toEqual([]);
+    for (const refused of [t.reviewer, t.viewer]) expect(await byProfile(a.profileId, refused.token)).toBe(403);
+    // Once the candidate hides their profile, the filter finds nothing, so it never links them back;
+    // the unfiltered list still shows the invitations, without a name.
+    await db().candidatePrivacySettings.update({ where: { profileId: a.profileId }, data: { visibility: "PRIVATE" } });
+    expect(await byProfile(a.profileId)).toEqual([]);
+    const all = companyAssessmentInvitationListSchema.parse((await call(companyListRoute, { token: t.recruiter.token, params: { companyId: t.companyId } })).body.data);
+    expect(all.items.filter((i) => [first.id, second.id].includes(i.id)).map((i) => i.candidate)).toEqual([{ profileId: null, fullName: null }, { profileId: null, fullName: null }]);
+  }, 30_000);
 });

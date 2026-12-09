@@ -14,6 +14,8 @@ interface DialogProps {
   children?: ReactNode;
   footer?: ReactNode;
   className?: string;
+  /** Fills the screen on phones, with the footer kept in view at the bottom. For long forms. */
+  fullScreenOnPhone?: boolean;
 }
 
 /**
@@ -49,10 +51,13 @@ function useNativeDialog(open: boolean, onOpenChange: (open: boolean) => void) {
   return ref;
 }
 
+/** Phones: the whole screen, square corners. */
+const PHONE_FULL_SCREEN = "max-sm:m-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0";
+
 const PANEL =
   "sp-dialog m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-border bg-surface-raised p-0 text-foreground shadow-lg max-h-[calc(100dvh-2rem)] overflow-y-auto";
 
-export function Dialog({ open, onOpenChange, title, description, children, footer, className }: DialogProps) {
+export function Dialog({ open, onOpenChange, title, description, children, footer, className, fullScreenOnPhone = false }: DialogProps) {
   const { t } = useI18n();
   const ref = useNativeDialog(open, onOpenChange);
   const id = useId();
@@ -62,7 +67,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
       ref={ref}
       aria-labelledby={`${id}-title`}
       aria-describedby={description ? `${id}-description` : undefined}
-      className={cn(PANEL, className)}
+      className={cn(PANEL, fullScreenOnPhone && PHONE_FULL_SCREEN, className)}
       // A click on the backdrop lands on the dialog element itself, outside its content.
       onClick={(event) => event.target === event.currentTarget && ref.current?.close()}
     >
@@ -88,7 +93,11 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
           </button>
         </div>
         {children}
-        {footer && <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">{footer}</div>}
+        {footer && (
+          <div className={cn("flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end", fullScreenOnPhone && "max-sm:sticky max-sm:-bottom-6 max-sm:-mx-6 max-sm:border-t max-sm:border-border max-sm:bg-surface-raised max-sm:px-6 max-sm:pb-6")}>
+            {footer}
+          </div>
+        )}
       </div>
     </dialog>
   );

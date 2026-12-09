@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { companyTabFor, isNavActive, navSections, profileTabFor } from "./nav";
+import { candidateTabFor, companyTabFor, isNavActive, navSections, profileTabFor } from "./nav";
 
-const summary = (options: { isCompanyMember: boolean; showDesignSystem: boolean }) =>
+const summary = (options: { isCompanyMember: boolean; canRecruit?: boolean; showDesignSystem: boolean }) =>
   navSections(options).map((s) => ({ heading: s.heading ?? null, items: s.items.map((i) => [i.label, i.href ?? null]) }));
 
 describe("navSections", () => {
@@ -21,17 +21,18 @@ describe("navSections", () => {
     expect(sections[0]!.items).toContainEqual(["nav.assessments", "/take"]);
   });
 
-  it("adds a Company section with authoring for company members", () => {
-    const company = summary({ isCompanyMember: true, showDesignSystem: false })[1];
-    expect(company).toEqual({
+  it("adds a Company section with authoring for company members, and Candidates only for those who recruit", () => {
+    expect(summary({ isCompanyMember: true, canRecruit: true, showDesignSystem: false })[1]).toEqual({
       heading: "nav.company",
       items: [
         ["nav.assessments", "/assessments"],
         ["nav.companySettings", "/company"],
-        ["nav.candidates", null],
+        ["nav.candidates", "/candidates"],
         ["nav.jobs", "/jobs"],
       ],
     });
+    // Reviewers and viewers: no Candidates entry at all.
+    expect(summary({ isCompanyMember: true, showDesignSystem: false })[1]!.items.map(([label]) => label)).not.toContain("nav.candidates");
   });
 
   it("puts the design system last when enabled", () => {
@@ -50,6 +51,16 @@ describe("Profile tabs", () => {
     expect(profileTabFor("/profile/privacy")).toBe("privacy");
     expect(profileTabFor("/profile/account")).toBe("account");
     expect(profileTabFor("/profile/unknown")).toBe("profile");
+  });
+});
+
+describe("Candidate tabs", () => {
+  it("keeps one candidate's page under Discover and the rest under their own tabs", () => {
+    expect(candidateTabFor("/candidates")).toBe("discover");
+    expect(candidateTabFor("/candidates/0f5a3a8e-0000-4000-8000-000000000001")).toBe("discover");
+    expect(candidateTabFor("/candidates/saved")).toBe("saved");
+    expect(candidateTabFor("/candidates/invitations")).toBe("invitations");
+    expect(candidateTabFor("/candidates/invitations/0f5a3a8e-0000-4000-8000-000000000002")).toBe("invitations");
   });
 });
 

@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { createPrismaClient } from "../src/index";
-import { addDemoMember, assertDemoBranch, checkDemoDatabaseUrl, parseProductionHosts, seedDemoApplications, seedDemoData, seedDemoJobs } from "../src/seed/demo";
+import { addDemoMember, assertDemoBranch, checkDemoDatabaseUrl, parseProductionHosts, seedDemoApplications, seedDemoData, seedDemoDiscovery, seedDemoJobs } from "../src/seed/demo";
 import { loadProtectedUrls } from "../src/test-database-guard";
 
 /*
@@ -40,6 +40,8 @@ try {
   console.log(`Jobs: ${jobs.created} open jobs created, ${jobs.existing} already there.`);
   const applications = await seedDemoApplications(client);
   console.log(`Applications from demo candidates: ${applications.created} created, ${applications.existing} already there, ${applications.skipped} skipped (job no longer open).`);
+  const discovery = await seedDemoDiscovery(client);
+  console.log(discovery.created ? "Discovery: 5 candidates discoverable, verified scores from real attempts, 4 invitations (completed, pending, declined, expired), 2 saved." : "Discovery: already there.");
   const memberEmail = process.env.DEMO_MEMBER_EMAIL;
   if (memberEmail) {
     const membership = await addDemoMember(client, memberEmail);
