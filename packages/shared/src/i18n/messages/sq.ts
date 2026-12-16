@@ -883,6 +883,7 @@ export const sq: Messages = {
       skillsRequired: "Zgjidh të paktën një aftësi.",
       questionsRequired: "Shto të paktën një pyetje.",
       tooManyQuestions: "Ka shumë pyetje.",
+      tooManyWrittenQuestions: "Ka shumë pyetje me shkrim. Përdor jo më shumë se 10 pyetje me përgjigje të shkurtër, skenar dhe detyrë praktike.",
       skillWithoutQuestion: "Çdo aftësi e zgjedhur ka nevojë për të paktën një pyetje.",
       questionSkillNotSelected: "Një pyetje përdor një aftësi që nuk është zgjedhur.",
       unsafeContent: "Disa tekste kërkojnë të dhëna personale sensitive ose pretendojnë certifikim zyrtar. Rishkruaji.",

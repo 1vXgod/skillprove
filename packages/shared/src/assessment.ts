@@ -74,6 +74,33 @@ export const ASSESSMENT_LIMITS = {
   pageSizeDefault: 20,
 } as const;
 
+/**
+ * Written answers (Milestone 13, decided 2026-12-16): short answer and scenario questions, judged per
+ * expected criterion by AI and then a person. Practical tasks stay not takeable.
+ */
+export const WRITTEN_ANSWER_LIMITS = {
+  /** Short answer, scenario and practical task questions together, per assessment. */
+  maxWrittenQuestions: 10,
+  shortAnswerMaxChars: 1500,
+  scenarioMaxChars: 4000,
+  /** The one-sentence reason for a criterion judgement. */
+  rationaleMax: 500,
+  /** A quote from the answer, as evidence for a criterion judgement. */
+  excerptMax: 500,
+  /** Written answer text and quotes are erased this long after the result is final; scores stay. */
+  retentionMonths: 12,
+} as const;
+
+/** Defaults for AI evaluation of written answers. The API reads overrides from its environment. */
+export const EVALUATION_LIMIT_DEFAULTS = {
+  perCompanyPerDay: 200,
+  maxConcurrentPerCompany: 3,
+  /** Across all companies, so one bug or one busy day cannot run up the provider bill. */
+  globalPerDay: 2000,
+  /** Reviewers are reminded after this many days. Nothing is ever approved automatically. */
+  reviewReminderDays: 3,
+} as const;
+
 /** Choice IDs, as authors write them and candidates send them back. */
 export const CHOICE_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 
