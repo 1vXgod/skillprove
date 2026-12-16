@@ -10,7 +10,15 @@ import {
   listCandidateInvitations,
   startInvitedAttempt,
 } from "../repositories/assessment-invitations";
-import { DiscoveryError, listSavedDiscoveredCandidates, saveDiscoveredCandidate, unsaveDiscoveredCandidate } from "../repositories/candidate-discovery";
+import {
+  discoverableCandidateUserId,
+  discoverCandidates,
+  DiscoveryError,
+  getDiscoveredCandidate,
+  listSavedDiscoveredCandidates,
+  saveDiscoveredCandidate,
+  unsaveDiscoveredCandidate,
+} from "../repositories/candidate-discovery";
 import { scoreAttempt } from "../repositories/attempt-scoring";
 import { startAttempt, submitAttempt } from "../repositories/attempts";
 import { anonymizeIdentity } from "../repositories/identity";
@@ -294,6 +302,59 @@ describe.skipIf(hasNoTestDatabase)("assessment invitations", () => {
       await db.candidatePrivacySettings.update({ where: { profileId: other.profileId }, data: { visibility } });
       expect((await createAssessmentInvitation(db, t.owner.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: other.id })).status).toBe("PENDING");
     }
+  });
+
+  it("never treats the company's own active or suspended members as candidates; a removed member can appear again", async () => {
+    const t = await team();
+    const why = (p: Promise<unknown>) => p.then(() => "ok", (e: unknown) => (e instanceof DiscoveryError ? e.reason : String(e)));
+    // Each candidate has a self-reported skill nobody else has, so the search sees only them.
+    const skill = await createSkill(db);
+    const person = async (status?: "ACTIVE" | "SUSPENDED" | "REMOVED") => {
+      const c = await discoverable();
+      await db.userSkill.create({ data: { userId: c.id, skillId: skill.id, selfReportedLevel: "ADVANCED" } });
+      // Saved while still an outsider, to show the saved list drops them once they join.
+      await saveDiscoveredCandidate(db, t.recruiter.id, t.company.id, c.profileId);
+      if (status) await db.companyMember.create({ data: { companyId: t.company.id, userId: c.id, role: "VIEWER", status, removedAt: status === "REMOVED" ? new Date() : null } });
+      return c;
+    };
+    const [active, suspended, removed, outsider] = [await person("ACTIVE"), await person("SUSPENDED"), await person("REMOVED"), await person()];
+    const visible = [removed.id, outsider.id].sort();
+
+    const found = await discoverCandidates(db, t.recruiter.id, t.company.id, { skillIds: [skill.id] }, { page: 1, pageSize: 50 }, "en");
+    expect(found.items.map((i) => i.candidateUserId).sort()).toEqual(visible);
+    const saved = await listSavedDiscoveredCandidates(db, t.recruiter.id, t.company.id, undefined, "en");
+    expect(saved.items.map((i) => i.candidateUserId).sort()).toEqual(visible);
+    for (const member of [active, suspended]) {
+      // The same answer as an unknown profile, everywhere.
+      expect(await getDiscoveredCandidate(db, t.recruiter.id, t.company.id, member.profileId, undefined, "en")).toBeNull();
+      expect(await discoverableCandidateUserId(db, t.company.id, member.profileId)).toBeNull();
+      expect(await why(saveDiscoveredCandidate(db, t.recruiter.id, t.company.id, member.profileId))).toBe("not_found");
+      expect(await reason(createAssessmentInvitation(db, t.owner.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: member.id }))).toBe("candidate");
+      // The database refuses it too, however the company got the ID.
+      await expect(
+        db.assessmentInvitation.create({ data: { companyId: t.company.id, assessmentId: t.assessmentId, assessmentVersionId: t.versionId, candidateUserId: member.id, deadline: new Date(Date.now() + 14 * DAY) } }),
+      ).rejects.toThrow(/invitation_candidate: a company cannot invite its own members/);
+    }
+    // The company's existing members (owner, recruiter, viewer) are refused like any other member.
+    expect(await reason(createAssessmentInvitation(db, t.owner.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: t.recruiter.id }))).toBe("candidate");
+    // A removed member, and a member of another company, are candidates like anyone else.
+    expect(await getDiscoveredCandidate(db, t.recruiter.id, t.company.id, removed.profileId, undefined, "en")).not.toBeNull();
+    expect((await createAssessmentInvitation(db, t.owner.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: removed.id })).status).toBe("PENDING");
+    const other = await team();
+    expect(await getDiscoveredCandidate(db, other.recruiter.id, other.company.id, active.profileId, undefined, "en")).not.toBeNull();
+    expect((await createAssessmentInvitation(db, other.owner.id, other.company.id, { assessmentId: other.assessmentId, candidateUserId: active.id })).status).toBe("PENDING");
+  });
+
+  it("leaves an invitation sent before the candidate joined the company to finish normally", async () => {
+    const t = await team();
+    const candidate = await discoverable();
+    const invitation = await createAssessmentInvitation(db, t.owner.id, t.company.id, { assessmentId: t.assessmentId, candidateUserId: candidate.id });
+    await db.companyMember.create({ data: { companyId: t.company.id, userId: candidate.id, role: "VIEWER" } });
+    expect((await acceptAssessmentInvitation(db, candidate.id, invitation.id, consent)).status).toBe("ACCEPTED");
+    const { attemptId } = await startInvitedAttempt(db, candidate.id, invitation.id);
+    await answerAll(candidate.id, attemptId, t.versionId, ALL_CORRECT);
+    await scoreAttempt(db, attemptId);
+    expect((await getCandidateInvitation(db, candidate.id, invitation.id))?.status).toBe("COMPLETED");
   });
 
   it("lets the company cancel only a pending invitation: final, dated, no wait after it, and the candidate is told", async () => {

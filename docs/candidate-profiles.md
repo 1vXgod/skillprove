@@ -89,7 +89,7 @@ When a profile is visible, the response always includes the name, headline, biog
 
 Privacy is a visibility level plus these detail toggles. There is no per-company sharing list: it was dropped for now and may return as a possible future feature (milestone 8).
 
-`isDiscoverable` is stored but has no effect yet; it is for company search, a later milestone. There is no listing or search endpoint.
+`isDiscoverable` (off by default) lets verified companies find the candidate in discovery and invite them to assessments, when the visibility also reaches verified companies (Milestone 12; see [companies.md](companies.md#discovery-and-saved-candidates-milestone-12)). It never shows the candidate to a company they belong to, as an active or suspended member.
 
 ## Shared Skill Passport (Milestone 11a)
 

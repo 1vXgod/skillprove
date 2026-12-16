@@ -744,8 +744,9 @@ async function answerAndScore(client: PrismaClient, userId: string, attemptId: s
 /**
  * Makes five demo candidates discoverable (Dren stays private), gives three of them verified
  * scores through real attempts and scoring (Vesa keeps hers hidden), and adds the demo company's
- * invitations: Arta completed (JavaScript verified, React pending), Blerim pending, Drita declined,
- * Ilir expired. Arta and Ilir are saved. Accepting, declining, starting, scoring and expiring use
+ * invitations: Arta completed (JavaScript verified, React pending), Vesa accepted but not started,
+ * Blerim pending, Drita declined (after an earlier invitation the company cancelled), Ilir expired,
+ * so every status shows. Arta and Ilir are saved. Accepting, declining, starting, scoring and expiring use
  * the same functions as the API, so consent records, frozen results, notifications and audit
  * entries are the real ones; creating the invitations is written directly and audited as SYSTEM
  * with source demo_seed, like the applications, since the demo company has no recruiter to act.
@@ -832,15 +833,32 @@ export async function seedDemoDiscovery(client: PrismaClient): Promise<{ created
     });
   };
 
-  // Arta: accepts exactly the preview the API would show her (in Albanian), takes it and is scored.
+  const questionCount = await client.assessmentQuestion.count({ where: { assessmentVersionId: version.id } });
+  /** Accepts exactly the preview the API would show the candidate (in Albanian). */
+  const acceptAsShown = async (invitation: Awaited<ReturnType<typeof invite>>) => {
+    const consent = buildInvitationConsent(invitation, consentSkills, { questionCount, durationMinutes: DEMO_SCREENING.durationMinutes }, invitationRetakeNotice("sq"));
+    await acceptAssessmentInvitation(client, invitation.userId, invitation.id, JSON.parse(JSON.stringify({ ...consent, consentedAt: new Date().toISOString() })) as Prisma.InputJsonObject);
+  };
+
+  // Arta: accepts, takes it and is scored.
   const arta = await invite("demo.arta@skillprove-demo.invalid", { passingScore: 60 });
-  const questionCount = await client.assessmentQuestion.count({ where: { assessmentVersionId: arta.assessmentVersionId } });
-  const consent = buildInvitationConsent(arta, consentSkills, { questionCount, durationMinutes: DEMO_SCREENING.durationMinutes }, invitationRetakeNotice("sq"));
-  await acceptAssessmentInvitation(client, arta.userId, arta.id, JSON.parse(JSON.stringify({ ...consent, consentedAt: new Date().toISOString() })) as Prisma.InputJsonObject);
+  await acceptAsShown(arta);
   const { attemptId } = await startInvitedAttempt(client, arta.userId, arta.id);
   await answerAndScore(client, arta.userId, attemptId, DEMO_SCREENING);
 
+  // Vesa: accepted, not started yet.
+  await acceptAsShown(await invite("demo.vesa@skillprove-demo.invalid", { passingScore: 60 }));
+
   await invite("demo.blerim@skillprove-demo.invalid", { passingScore: 70 });
+
+  // Drita: a first invitation the company cancelled (no wait follows a cancel), then a second she declined.
+  // Cancelled as the API does it, but audited as SYSTEM, since the demo company has no recruiter to act.
+  const cancelled = await invite("demo.drita@skillprove-demo.invalid", { createdAt: new Date(Date.now() - 3 * DAY) });
+  await client.$transaction(async (tx) => {
+    await tx.assessmentInvitation.update({ where: { id: cancelled.id }, data: { status: "CANCELLED", cancelledAt: new Date(Date.now() - 2 * DAY) } });
+    await tx.auditLog.create({ data: { action: "assessment_invitation.cancelled", actorType: "SYSTEM", companyId: company.id, targetType: "assessment_invitation", targetId: cancelled.id, metadata: { source: "demo_seed" } } });
+    await tx.notification.create({ data: { userId: cancelled.userId, type: "ASSESSMENT_INVITATION", template: "notifications.assessmentInvitationCancelled", payload: { invitationId: cancelled.id } } });
+  });
   const drita = await invite("demo.drita@skillprove-demo.invalid");
   await declineAssessmentInvitation(client, drita.userId, drita.id);
   const ilir = await invite("demo.ilir@skillprove-demo.invalid", { createdAt: new Date(Date.now() - 20 * DAY) });

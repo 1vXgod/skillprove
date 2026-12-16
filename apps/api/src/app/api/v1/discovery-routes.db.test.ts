@@ -210,6 +210,28 @@ describe.skipIf(!isLocal)("candidate discovery API routes", () => {
     expect((await call(oneRoute, { token: t.recruiter.token, params: { companyId: t.companyId, profileId: "not-an-id" } })).status).toBe(404);
   });
 
+  it("leaves out the company's own active and suspended members, with the same 404 as an unknown profile; a removed member appears again", async () => {
+    const t = await team();
+    const outsider = await candidate(t.skillId, { name: "Outsider" });
+    const joined = async (status: "ACTIVE" | "SUSPENDED" | "REMOVED") => {
+      const c = await candidate(t.skillId, { name: status });
+      await db().companyMember.create({ data: { companyId: t.companyId, userId: c.user.id, role: "VIEWER", status, removedAt: status === "REMOVED" ? new Date() : null } });
+      return c;
+    };
+    const [active, suspended, removed] = [await joined("ACTIVE"), await joined("SUSPENDED"), await joined("REMOVED")];
+
+    const result = await list(t.recruiter.token, t.companyId, { skillIds: t.skillId });
+    expect(result.items.map((i) => i.id).sort()).toEqual([outsider.profileId, removed.profileId].sort());
+    for (const member of [active, suspended]) {
+      expect((await call(oneRoute, { token: t.recruiter.token, params: { companyId: t.companyId, profileId: member.profileId } })).status).toBe(404);
+      expect((await call(saveRoute, { token: t.recruiter.token, method: "PUT", params: { companyId: t.companyId, profileId: member.profileId } })).status).toBe(404);
+    }
+    // Another verified company sees them like anyone else.
+    const other = await team();
+    const elsewhere = await list(other.recruiter.token, other.companyId, { skillIds: t.skillId });
+    expect(elsewhere.items.map((i) => i.id)).toEqual(expect.arrayContaining([active.profileId, suspended.profileId]));
+  });
+
   it("never shows, filters on or ranks by a hidden location", async () => {
     const t = await team();
     const marker = randomUUID();
