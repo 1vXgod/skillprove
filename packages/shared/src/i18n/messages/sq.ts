@@ -1289,6 +1289,8 @@ export const sq: Messages = {
       noPassingScore: "As kaluar, as jo: kompania nuk vendosi pikë kaluese",
       skill: "{name}: niveli dhe medalja jote, ose \"në pritje\" derisa të ketë dëshmi të mjaftueshme",
       answers: "Përgjigjet e tua për secilën pyetje nuk ndahen kurrë me kompaninë.",
+      conditions: "Si zhvillohet testi: online në pajisjen tënde, pa mbikëqyrje, {count} pyetje në {minutes} minuta, i vlerësuar automatikisht",
+      conditionsNoLimit: "Si zhvillohet testi: online në pajisjen tënde, pa mbikëqyrje, {count} pyetje, i vlerësuar automatikisht",
     },
     shared: "Ndahet",
     notShared: "Nuk ndahet",
@@ -1461,6 +1463,12 @@ export const sq: Messages = {
     skillPendingBody: "Ende nuk ka dëshmi të mjaftueshme për një nivel",
     noAnswers: "Përgjigjet e kandidatit për secilën pyetje nuk ndahen kurrë me kompaninë.",
     viewsLogged: "Shikimet e ekipit tënd për këtë rezultat regjistrohen.",
+    produced: {
+      title: "Si u nxor ky rezultat",
+      conditions: "U zhvillua online në pajisjen e kandidatit, pa mbikëqyrje. {count} pyetje në {minutes} minuta, të vlerësuara automatikisht nga SkillProve. Një përpjekje, përmes kësaj ftese.",
+      conditionsNoLimit: "U zhvillua online në pajisjen e kandidatit, pa mbikëqyrje. {count} pyetje, të vlerësuara automatikisht nga SkillProve. Një përpjekje, përmes kësaj ftese.",
+      confirm: "Tregon çfarë mundi të bënte kandidati në këto kushte, jo që punoi pa ndihmë. Konfirmoje në një intervistë.",
+    },
   },
   sharedPassport: {
     title: "Pasaporta e aftësive",

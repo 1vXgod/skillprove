@@ -60,6 +60,15 @@ export function previewLines(t: Translate, content: InvitationConsent): { key: s
       ? { key: "passed", text: t("myInvitations.preview.passed", { score: content.passingScore }), shared: true }
       : { key: "passed", text: t("myInvitations.preview.noPassingScore"), shared: false },
     ...content.shown.skills.map((skill) => ({ key: `skill-${skill.skillId}`, text: t("myInvitations.preview.skill", { name: skill.name }), shared: true })),
+    // Assessment integrity, item 4: the company also sees how the test was run.
+    {
+      key: "conditions",
+      text:
+        content.shown.conditions.durationMinutes === null
+          ? t("myInvitations.preview.conditionsNoLimit", { count: content.shown.conditions.questionCount })
+          : t("myInvitations.preview.conditions", { count: content.shown.conditions.questionCount, minutes: content.shown.conditions.durationMinutes }),
+      shared: true,
+    },
     { key: "answers", text: t("myInvitations.preview.answers"), shared: content.shown.answers },
   ];
 }

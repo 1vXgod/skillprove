@@ -459,16 +459,35 @@ export async function freezeInvitationResult(tx: Prisma.TransactionClient, attem
 
 export { OPEN as OPEN_INVITATION_STATUSES };
 
-/** What screens show next to invitations: the company, the assessment title and its skills, by invitation ID. */
+/**
+ * What screens show next to invitations, by invitation ID: the company, the assessment title and
+ * its skills, and how the test is run (question count and time limit), which the accept preview
+ * and the company's "how this score was produced" note both state.
+ */
 export async function loadInvitationDetails(db: PrismaClient, invitations: Pick<AssessmentInvitationRecord, "id" | "companyId" | "assessmentVersionId">[], locale: SkillLocale) {
   const [companies, versions] = await Promise.all([
     db.company.findMany({ where: { id: { in: [...new Set(invitations.map((i) => i.companyId))] } }, select: { id: true, name: true, slug: true } }),
     db.assessmentVersion.findMany({
       where: { id: { in: [...new Set(invitations.map((i) => i.assessmentVersionId))] } },
-      select: { id: true, title: true, skills: { orderBy: [{ weight: "desc" }, { skillId: "asc" }], select: { skillId: true, skill: { include: skillWithNames(locale) } } } },
+      select: {
+        id: true,
+        title: true,
+        durationMinutes: true,
+        _count: { select: { questions: true } },
+        skills: { orderBy: [{ weight: "desc" }, { skillId: "asc" }], select: { skillId: true, skill: { include: skillWithNames(locale) } } },
+      },
     }),
   ]);
   const company = new Map(companies.map((c) => [c.id, c]));
-  const version = new Map(versions.map((v) => [v.id, { title: v.title, skills: v.skills.map((s) => ({ skillId: s.skillId, name: skillName(s.skill, locale) })) }]));
+  const version = new Map(
+    versions.map((v) => [
+      v.id,
+      {
+        title: v.title,
+        skills: v.skills.map((s) => ({ skillId: s.skillId, name: skillName(s.skill, locale) })),
+        conditions: { questionCount: v._count.questions, durationMinutes: v.durationMinutes },
+      },
+    ]),
+  );
   return new Map(invitations.map((i) => [i.id, { company: company.get(i.companyId)!, assessment: version.get(i.assessmentVersionId)! }]));
 }

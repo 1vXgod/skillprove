@@ -274,6 +274,8 @@ describe.skipIf(!isLocal)("company jobs API routes", () => {
           format: "MULTIPLE_CHOICE",
           difficulty: "INTERMEDIATE",
           maxAttempts: 2,
+          // Takeable versions need a time limit.
+          durationMinutes: 15,
           questions: { create: { position: 1, type: "SINGLE_CHOICE", prompt: "Pick one.", options: [{ id: "A", text: "A" }, { id: "B", text: "B" }], answerKey: { correctChoiceId: "A" } } },
           skills: { create: { skillId: known!.id, weight: 100 } },
         },

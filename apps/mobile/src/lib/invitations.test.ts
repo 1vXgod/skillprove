@@ -38,6 +38,7 @@ const consent = (overrides: Partial<InvitationConsent> = {}): InvitationConsent 
       { skillId: "77777777-8888-4999-8aaa-bbbbbbbbbbbb", name: "React" },
     ],
     answers: false,
+    conditions: { questionCount: 12, durationMinutes: 20 },
   },
   retake: { notice: "Taking this assessment can replace your earlier verified result.", skillIds: [] },
   ...overrides,
@@ -66,15 +67,24 @@ describe("sortInvitations and openInvitationCount", () => {
 });
 
 describe("previewLines", () => {
-  it("lists the score, pass or fail with the passing score, each skill, and answers never shared", () => {
+  it("lists the score, pass or fail with the passing score, each skill, how the test is run, and answers never shared", () => {
     const lines = previewLines(en, consent());
     expect(lines.map((l) => [l.text, l.shared])).toEqual([
       [en("myInvitations.preview.score"), true],
       [en("myInvitations.preview.passed", { score: 60 }), true],
       [en("myInvitations.preview.skill", { name: "JavaScript" }), true],
       [en("myInvitations.preview.skill", { name: "React" }), true],
+      [en("myInvitations.preview.conditions", { count: 12, minutes: 20 }), true],
       [en("myInvitations.preview.answers"), false],
     ]);
+    expect(lines.find((l) => l.key === "conditions")?.text).toContain("12 questions in 20 minutes");
+  });
+
+  it("states how the test is run without a time limit for older versions, in both languages", () => {
+    for (const t of [en, sq]) {
+      const lines = previewLines(t, consent({ shown: { ...consent().shown, conditions: { questionCount: 8, durationMinutes: null } } }));
+      expect(lines.find((l) => l.key === "conditions")).toEqual({ key: "conditions", text: t("myInvitations.preview.conditionsNoLimit", { count: 8 }), shared: true });
+    }
   });
 
   it("says there is no pass or fail without a passing score, in both languages", () => {

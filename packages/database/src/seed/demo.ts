@@ -834,7 +834,8 @@ export async function seedDemoDiscovery(client: PrismaClient): Promise<{ created
 
   // Arta: accepts exactly the preview the API would show her (in Albanian), takes it and is scored.
   const arta = await invite("demo.arta@skillprove-demo.invalid", { passingScore: 60 });
-  const consent = buildInvitationConsent(arta, consentSkills, invitationRetakeNotice("sq"));
+  const questionCount = await client.assessmentQuestion.count({ where: { assessmentVersionId: arta.assessmentVersionId } });
+  const consent = buildInvitationConsent(arta, consentSkills, { questionCount, durationMinutes: DEMO_SCREENING.durationMinutes }, invitationRetakeNotice("sq"));
   await acceptAssessmentInvitation(client, arta.userId, arta.id, JSON.parse(JSON.stringify({ ...consent, consentedAt: new Date().toISOString() })) as Prisma.InputJsonObject);
   const { attemptId } = await startInvitedAttempt(client, arta.userId, arta.id);
   await answerAndScore(client, arta.userId, attemptId, DEMO_SCREENING);

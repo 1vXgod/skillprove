@@ -109,7 +109,7 @@ export { AssessmentDataError, type AssessmentDataErrorReason } from "./repositor
 export * from "./repositories/assessments";
 export * from "./repositories/ai-jobs";
 export { AttemptDataError, type AttemptDataErrorReason } from "./repositories/attempt-errors";
-export { attemptDeadline, getAttemptResult, getCandidateAttempt, listTakeableAssessments, startAttempt, submitAttempt, DEFAULT_ATTEMPT_HOURS } from "./repositories/attempts";
+export { attemptDeadline, getAttemptResult, getCandidateAttempt, listTakeableAssessments, startAttempt, submitAttempt } from "./repositories/attempts";
 export { scoreAttempt, type ScoreAttemptResult } from "./repositories/attempt-scoring";
 export {
   closeJobPost,
@@ -206,4 +206,4 @@ export {
   type DiscoveredCandidate,
   type DiscoveryFilters,
 } from "./repositories/candidate-discovery";
-export { buildInvitationConsent, fingerprintInvitationConsent, invitationRetakeNotice, type InvitationConsentInput } from "./invitation-consent";
+export { buildInvitationConsent, fingerprintInvitationConsent, invitationRetakeNotice, type InvitationConditions, type InvitationConsentInput } from "./invitation-consent";

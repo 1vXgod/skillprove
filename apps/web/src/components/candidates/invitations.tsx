@@ -363,11 +363,34 @@ function ResultCard({ invitation }: { invitation: CompanyAssessmentInvitationDet
           </>
         )}
         <Separator />
+        <ProducedNote conditions={invitation.conditions} />
+        <Separator />
         <ul className="flex flex-col gap-1 type-caption text-muted-foreground">
           <li>{t("companyInvitations.noAnswers")}</li>
           <li>{t("companyInvitations.viewsLogged")}</li>
         </ul>
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * "How this score was produced" (assessment integrity, item 3): fixed facts about the test, so the
+ * company reads the score as a strong screening signal to confirm in an interview, not as proof.
+ */
+function ProducedNote({ conditions }: { conditions: CompanyAssessmentInvitationDetail["conditions"] }) {
+  const { t } = useI18n();
+  return (
+    <section className="flex flex-col gap-1" aria-labelledby="score-produced-title" data-testid="score-produced">
+      <h3 id="score-produced-title" className="type-label text-foreground">
+        {t("companyInvitations.produced.title")}
+      </h3>
+      <p className="type-body-small text-muted-foreground">
+        {conditions.durationMinutes === null
+          ? t("companyInvitations.produced.conditionsNoLimit", { count: conditions.questionCount })
+          : t("companyInvitations.produced.conditions", { count: conditions.questionCount, minutes: conditions.durationMinutes })}
+      </p>
+      <p className="type-body-small text-muted-foreground">{t("companyInvitations.produced.confirm")}</p>
+    </section>
   );
 }

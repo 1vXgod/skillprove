@@ -107,6 +107,7 @@ const completedDetail = invitation({
   acceptedAt: NOW,
   completedAt: NOW,
   consentedAt: NOW,
+  conditions: { questionCount: 13, durationMinutes: 20 },
   result: {
     overallScore: 84,
     passed: true,
@@ -385,11 +386,16 @@ test.describe("candidate screens", () => {
     await expect(result).toContainText(t("companyInvitations.resultFixed"));
     await expect(result).toContainText(t("companyInvitations.noAnswers"));
     await expect(result).toContainText(t("companyInvitations.viewsLogged"));
+    // How this score was produced: the test's conditions and the advice to confirm it.
+    const produced = result.getByTestId("score-produced");
+    await expect(produced).toContainText(t("companyInvitations.produced.title"));
+    await expect(produced).toContainText(t("companyInvitations.produced.conditions", { count: 13, minutes: 20 }));
+    await expect(produced).toContainText(t("companyInvitations.produced.confirm"));
   });
 
   test("shows no result before completion, and none of a part the consent left out", async ({ page }) => {
     let detail: object = invitation();
-    await mockApi(page, companyApi("RECRUITER", "VERIFIED", { [`GET ${C}/assessment-invitations/${INVITATION}`]: () => okJson({ ...detail, consentedAt: null }) }));
+    await mockApi(page, companyApi("RECRUITER", "VERIFIED", { [`GET ${C}/assessment-invitations/${INVITATION}`]: () => okJson({ ...detail, consentedAt: null, conditions: { questionCount: 13, durationMinutes: 20 } }) }));
     for (const status of ["PENDING", "ACCEPTED", "DECLINED", "EXPIRED", "CANCELLED"]) {
       detail = invitation({ status });
       await page.goto(`${HARNESS}?screen=invitation`);

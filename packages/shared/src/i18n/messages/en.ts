@@ -1295,6 +1295,8 @@ export const en = {
       noPassingScore: "No pass or fail: the company set no passing score",
       skill: "{name}: your level and medal, or \"pending\" while there isn't enough evidence",
       answers: "Your answers to each question are never shared with the company.",
+      conditions: "How the test is run: online on your own device, unsupervised, {count} questions in {minutes} minutes, scored automatically",
+      conditionsNoLimit: "How the test is run: online on your own device, unsupervised, {count} questions, scored automatically",
     },
     shared: "Shared",
     notShared: "Not shared",
@@ -1467,6 +1469,12 @@ export const en = {
     skillPendingBody: "Not enough evidence yet for a level",
     noAnswers: "The candidate's answers to each question are never shared with your company.",
     viewsLogged: "Your team's views of this result are logged.",
+    produced: {
+      title: "How this score was produced",
+      conditions: "Taken online on the candidate's own device, unsupervised. {count} questions in {minutes} minutes, scored automatically by SkillProve. One attempt, through this invitation.",
+      conditionsNoLimit: "Taken online on the candidate's own device, unsupervised. {count} questions, scored automatically by SkillProve. One attempt, through this invitation.",
+      confirm: "It shows what the candidate could do under these conditions, not that they worked unaided. Confirm it in an interview.",
+    },
   },
   sharedPassport: {
     title: "Skill Passport",

@@ -165,6 +165,8 @@ For each skill on a result, offer a few questions a company can ask in the inter
 
 ## 4. Recommendation for the course timeline
 
+**Status (December 2026):** items 1 to 3 are done, plus a line in the candidate's accept preview saying the company also sees how the test was run. Item 3 covers company invitation results; verified skills elsewhere don't carry the note yet. Publishing already required a duration, so item 2 closed the remaining gap: versions without one are no longer takeable. Section 1 describes the code before these changes.
+
 A small set that is cheap, changes nothing about privacy, and makes the claim honest:
 
 | # | Item | Milestone | Cost |

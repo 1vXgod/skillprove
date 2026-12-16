@@ -310,7 +310,7 @@ describe.skipIf(!isLocal)("assessment invitation API routes", () => {
     expect(en.preview?.content).toMatchObject({
       invitationId: created.id,
       passingScore: 60,
-      shown: { overallScore: true, passed: true, answers: false, skills: [{ skillId: t.skillId, name: "Test skill" }] },
+      shown: { overallScore: true, passed: true, answers: false, skills: [{ skillId: t.skillId, name: "Test skill" }], conditions: { questionCount: 1, durationMinutes: 10 } },
       retake: { notice: "Taking this assessment can replace your earlier verified result for the same skills on your Skill Passport.", skillIds: [t.skillId] },
     });
     const sq = myAssessmentInvitationDetailSchema.parse((await call(myOneRoute, { token: c.token, params, query: { locale: "sq" } })).body.data);
@@ -510,6 +510,8 @@ describe.skipIf(!isLocal)("assessment invitation API routes", () => {
     expect(first.parsed).toMatchObject({
       status: "COMPLETED",
       consentedAt: expect.any(String),
+      // "How this score was produced": the test's own question count and time limit.
+      conditions: { questionCount: 1, durationMinutes: 10 },
       result: { overallScore: 100, passed: true, skills: [{ skillId: t.skillId, name: "Test skill", status: expect.any(String) }], completedAt: expect.any(String) },
     });
     // Nothing from the attempt itself: no attempt, questions, answers or evidence.
