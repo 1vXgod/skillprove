@@ -188,7 +188,7 @@ describe.skipIf(hasNoTestDatabase)("demo seed", () => {
     const { consentedAt, ...consent } = completed.consentShown as Record<string, unknown>;
     expect(typeof consentedAt).toBe("string");
     const names = (slug: string) => skillName(skills.find((s) => s.slug === slug)!, "sq");
-    expect(consent).toEqual(buildInvitationConsent(completed, [{ skillId: idOf("javascript"), name: names("javascript") }, { skillId: idOf("react"), name: names("react") }], invitationRetakeNotice("sq")));
+    expect(consent).toEqual(buildInvitationConsent(completed, [{ skillId: idOf("javascript"), name: names("javascript") }, { skillId: idOf("react"), name: names("react") }], { questionCount: await db.assessmentQuestion.count({ where: { assessmentVersionId: completed.assessmentVersionId } }), durationMinutes: 20 }, invitationRetakeNotice("sq")));
     expect(await db.savedCandidate.count({ where: { companyId: company.id } })).toBe(2);
     expect(await db.assessmentInvitation.count({ where: { companyId: company.id } })).toBe(4);
   }, 120_000);

@@ -1,3 +1,4 @@
+import { orderForAttempt } from "@skillprove/assessment-engine";
 import { SCORING_RETRY_AFTER_SECONDS, SUBMISSION_GRACE_SECONDS } from "@skillprove/shared";
 import type { Prisma, PrismaClient } from "../generated/prisma/client";
 import { AttemptDataError } from "./attempt-errors";
@@ -13,27 +14,28 @@ import { skillName, skillWithNames, type SkillLocale } from "./skills";
 /** Question types that hold only objective kinds (multiple choice, true/false, multiple select). */
 const OBJECTIVE_TYPES = ["SINGLE_CHOICE", "MULTIPLE_CHOICE"] as const;
 
-/** Used when an assessment sets neither a duration nor an attempt lifetime. */
-export const DEFAULT_ATTEMPT_HOURS = 24;
-
 /**
- * What a candidate may take in Milestone 7: a published version of a public, undeleted
- * assessment with a published rubric, whose questions are all objective.
+ * What a candidate may take: a published version of a public, undeleted assessment with a
+ * published rubric and a time limit, whose questions are all objective. Publishing has required a
+ * duration since Milestone 6; a version without one (older data) is not takeable, so no attempt
+ * runs without a real time limit (assessment integrity, item 2).
  */
 export const takeableVersion = {
   status: "PUBLISHED",
+  durationMinutes: { not: null },
   assessment: { visibility: "PUBLIC", deletedAt: null },
   rubrics: { some: { publishedAt: { not: null } } },
   questions: { some: {}, every: { type: { in: [...OBJECTIVE_TYPES] } } },
 } satisfies Prisma.AssessmentVersionWhereInput;
 
-/** The deadline a candidate sees: the assessment's duration, else its attempt lifetime, else 24 hours. */
-export function attemptDeadline(
-  startedAt: Date,
-  version: { durationMinutes: number | null; attemptTtlHours: number | null },
-): Date {
-  const minutes = version.durationMinutes ?? (version.attemptTtlHours ?? DEFAULT_ATTEMPT_HOURS) * 60;
-  return new Date(startedAt.getTime() + minutes * 60_000);
+/**
+ * The deadline a candidate sees: the start plus the assessment's duration. Only takeable versions
+ * start attempts, and they always have a duration; anything else is refused rather than given a
+ * long default.
+ */
+export function attemptDeadline(startedAt: Date, version: { durationMinutes: number | null }): Date {
+  if (!version.durationMinutes || version.durationMinutes <= 0) throw new Error("An attempt needs an assessment with a duration.");
+  return new Date(startedAt.getTime() + version.durationMinutes * 60_000);
 }
 
 /*
@@ -194,8 +196,9 @@ export async function getCandidateAttempt(db: PrismaClient, userId: string, atte
     submittedAt: attempt.submittedAt?.toISOString() ?? null,
     // So the app can say who invited the candidate and go back to the invitation.
     invitation: attempt.invitation ? { id: attempt.invitation.id, companyName: attempt.invitation.company.name } : null,
-    // Questions are only needed, and only shown, while the attempt can still be answered.
-    questions: attempt.status === "IN_PROGRESS" ? v.questions.map(toAttemptQuestion) : [],
+    // Questions are only needed, and only shown, while the attempt can still be answered. Their
+    // order, and their choices' order, is this attempt's own (stable on reload).
+    questions: attempt.status === "IN_PROGRESS" ? orderForAttempt(attempt.id, v.questions.map(toAttemptQuestion)) : [],
   };
 }
 

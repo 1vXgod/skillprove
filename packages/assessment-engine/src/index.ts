@@ -5,5 +5,6 @@ export * from "./readiness";
 export * from "./result";
 export * from "./safety";
 export * from "./scoring";
+export * from "./shuffle";
 export * from "./verified-formula";
 export * from "./weights";

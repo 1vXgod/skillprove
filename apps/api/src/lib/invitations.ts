@@ -48,7 +48,7 @@ function dates(record: AssessmentInvitationRecord) {
 /** What accepting shares and stores. Key order is fixed here, so the fingerprint is stable. */
 export function invitationConsentContent(record: AssessmentInvitationRecord, details: Details, retakeNotice: string): InvitationConsent {
   // Built in `@skillprove/database`, so the demo seed stores the same record.
-  return invitationConsentSchema.parse(buildInvitationConsent(record, details.assessment.skills, retakeNotice));
+  return invitationConsentSchema.parse(buildInvitationConsent(record, details.assessment.skills, details.assessment.conditions, retakeNotice));
 }
 
 /** sha256 of the content, as the preview's `previewId`. */
@@ -125,9 +125,15 @@ export async function presentCompanyInvitations(db: PrismaClient, viewerUserId: 
 
 /** One invitation for the company, with the consent date and the full result through the consent guard. */
 export async function presentCompanyInvitationDetail(db: PrismaClient, viewerUserId: string, record: AssessmentInvitationRecord, locale: Locale): Promise<CompanyAssessmentInvitationDetail> {
-  const { item, result } = (await presentForCompany(db, viewerUserId, [record], locale))[0]!;
+  const { item, result, conditions } = (await presentForCompany(db, viewerUserId, [record], locale))[0]!;
   const consentedAt = (record.consentShown as { consentedAt?: unknown } | null)?.consentedAt;
-  return companyAssessmentInvitationDetailSchema.parse({ ...item, consentedAt: typeof consentedAt === "string" ? consentedAt : (record.acceptedAt?.toISOString() ?? null), result });
+  return companyAssessmentInvitationDetailSchema.parse({
+    ...item,
+    consentedAt: typeof consentedAt === "string" ? consentedAt : (record.acceptedAt?.toISOString() ?? null),
+    // About the company's own test, not the candidate, so not behind the consent guard.
+    conditions,
+    result,
+  });
 }
 
 async function presentForCompany(db: PrismaClient, viewerUserId: string, records: AssessmentInvitationRecord[], locale: Locale) {
@@ -149,6 +155,6 @@ async function presentForCompany(db: PrismaClient, viewerUserId: string, records
       ...dates(record),
       result: compactResult(result),
     });
-    return { item, result };
+    return { item, result, conditions: detail.assessment.conditions };
   });
 }

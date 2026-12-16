@@ -12,7 +12,7 @@ const record = {
 } as AssessmentInvitationRecord;
 const details = {
   company: { id: record.companyId, name: "Teknika", slug: "teknika" },
-  assessment: { title: "React", skills: [{ skillId: "e1111111-1111-4111-8111-111111111111", name: "React" }] },
+  assessment: { title: "React", skills: [{ skillId: "e1111111-1111-4111-8111-111111111111", name: "React" }], conditions: { questionCount: 12, durationMinutes: 20 } },
 };
 
 describe("invitation consent", () => {
@@ -24,7 +24,7 @@ describe("invitation consent", () => {
   it("stores the retake notice with what the company will see, and fingerprints both", () => {
     const content = invitationConsentContent(record, details, retakeNotice("en"));
     expect(content.retake).toEqual({ notice: retakeNotice("en"), skillIds: ["e1111111-1111-4111-8111-111111111111"] });
-    expect(content.shown).toEqual({ overallScore: true, passed: true, skills: details.assessment.skills, answers: false });
+    expect(content.shown).toEqual({ overallScore: true, passed: true, skills: details.assessment.skills, answers: false, conditions: { questionCount: 12, durationMinutes: 20 } });
     expect(fingerprintConsent(invitationConsentContent(record, details, retakeNotice("en")))).toBe(fingerprintConsent(content));
   });
 
@@ -37,11 +37,18 @@ describe("invitation consent", () => {
     expect(fingerprintConsent(invitationConsentContent(record, details, retakeNotice("sq")))).not.toBe(fingerprintConsent(base));
   });
 
-  it("keeps the exact fingerprints it had before the builder moved to the database package", () => {
-    // Recorded from the API's own builder before the move; a change here would refuse every open preview.
-    expect(fingerprintConsent(invitationConsentContent(record, details, retakeNotice("en")))).toBe("764230d5e2b6d4c077d5a082d2d8bd17e872fe12ab6ad55d2d062ce229ba6bda");
-    expect(fingerprintConsent(invitationConsentContent(record, details, retakeNotice("sq")))).toBe("271f6dc0524c85fe8b180f67fc0cf24eeb6456241dfb381a1f3212e1b0239591");
-    expect(fingerprintConsent(invitationConsentContent({ ...record, passingScore: null }, details, retakeNotice("en")))).toBe("2efdb1d3e87170ea447706368cba822f4c74b24d8b7e82de09d347f8f0d082fc");
+  it("changes the fingerprint when how the test is run changes", () => {
+    const base = invitationConsentContent(record, details, retakeNotice("en"));
+    const longer = invitationConsentContent(record, { ...details, assessment: { ...details.assessment, conditions: { questionCount: 12, durationMinutes: 30 } } }, retakeNotice("en"));
+    expect(fingerprintConsent(longer)).not.toBe(fingerprintConsent(base));
+  });
+
+  it("keeps exact fingerprints", () => {
+    // A change here refuses every open preview, so it must be deliberate. Last changed on purpose when
+    // the preview began stating how the test is run (assessment integrity, item 4).
+    expect(fingerprintConsent(invitationConsentContent(record, details, retakeNotice("en")))).toBe("6d51a9002d7760a43e3c966fafb959ac1209c2dc1dd6957dd5eab0b38e49f044");
+    expect(fingerprintConsent(invitationConsentContent(record, details, retakeNotice("sq")))).toBe("664c9af76f0210e4b75ed75d62d85710d7239650fe5cc152c815fcb7313e73c2");
+    expect(fingerprintConsent(invitationConsentContent({ ...record, passingScore: null }, details, retakeNotice("en")))).toBe("3111b369f1b8ea27697fec891bc690c561e229ca9c237f1d5d409aa856b50a56");
   });
 
   it("shows pass or fail only with a passing score", () => {

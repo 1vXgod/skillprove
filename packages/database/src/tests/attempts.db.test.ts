@@ -6,10 +6,10 @@ import { createCandidate, createObjectiveAssessment, createSkill, createUser, ha
 
 describe("attemptDeadline", () => {
   const start = new Date("2026-11-25T10:00:00.000Z");
-  it("uses the duration, then the attempt lifetime, then 24 hours", () => {
-    expect(attemptDeadline(start, { durationMinutes: 30, attemptTtlHours: 2 }).toISOString()).toBe("2026-11-25T10:30:00.000Z");
-    expect(attemptDeadline(start, { durationMinutes: null, attemptTtlHours: 2 }).toISOString()).toBe("2026-11-25T12:00:00.000Z");
-    expect(attemptDeadline(start, { durationMinutes: null, attemptTtlHours: null }).toISOString()).toBe("2026-11-26T10:00:00.000Z");
+  it("uses the duration, and refuses a version without one instead of a long default", () => {
+    expect(attemptDeadline(start, { durationMinutes: 30 }).toISOString()).toBe("2026-11-25T10:30:00.000Z");
+    expect(() => attemptDeadline(start, { durationMinutes: null })).toThrow();
+    expect(() => attemptDeadline(start, { durationMinutes: 0 })).toThrow();
   });
 });
 
@@ -22,18 +22,19 @@ describe.skipIf(hasNoTestDatabase)("taking assessments: list, start and view", (
       (error: unknown) => (error instanceof AttemptDataError ? error.reason : error),
     );
 
-  it("lists only published, public, fully objective, undeleted assessments", async () => {
+  it("lists only published, public, fully objective, timed, undeleted assessments", async () => {
     const [user, skill] = [await createCandidate(db), await createSkill(db)];
     const takeable = await createObjectiveAssessment(db, { skillId: skill.id });
     const draft = await createObjectiveAssessment(db, { skillId: skill.id, publish: false });
     const inviteOnly = await createObjectiveAssessment(db, { skillId: skill.id, visibility: "INVITE_ONLY" });
     const mixed = await createObjectiveAssessment(db, { skillId: skill.id, withWrittenQuestion: true });
+    const untimed = await createObjectiveAssessment(db, { skillId: skill.id, durationMinutes: null });
     const deleted = await createObjectiveAssessment(db, { skillId: skill.id });
     await db.assessment.update({ where: { id: deleted.assessment.id }, data: { deletedAt: new Date() } });
 
     const ids = (await listTakeableAssessments(db, user.id, "en")).map((a) => a.assessmentId);
     expect(ids).toContain(takeable.assessment.id);
-    for (const hidden of [draft, inviteOnly, mixed, deleted]) expect(ids).not.toContain(hidden.assessment.id);
+    for (const hidden of [draft, inviteOnly, mixed, untimed, deleted]) expect(ids).not.toContain(hidden.assessment.id);
   });
 
   it("shows each candidate only their own attempt counts", async () => {
@@ -84,7 +85,8 @@ describe.skipIf(hasNoTestDatabase)("taking assessments: list, start and view", (
 
   it("refuses assessments that are not takeable, as if they did not exist", async () => {
     const [user, skill] = [await createCandidate(db), await createSkill(db)];
-    for (const options of [{ publish: false }, { visibility: "INVITE_ONLY" as const }, { withWrittenQuestion: true }]) {
+    // Without a duration too: older data published with none is refused rather than given 24 hours.
+    for (const options of [{ publish: false }, { visibility: "INVITE_ONLY" as const }, { withWrittenQuestion: true }, { durationMinutes: null, attemptTtlHours: 2 }]) {
       const { assessment } = await createObjectiveAssessment(db, { skillId: skill.id, ...options });
       expect(await rejection(startAttempt(db, user.id, assessment.id))).toBe("not_found");
     }
@@ -107,27 +109,42 @@ describe.skipIf(hasNoTestDatabase)("taking assessments: list, start and view", (
     expect((await db.assessmentAttempt.findUniqueOrThrow({ where: { id: second.attemptId } })).attemptNumber).toBe(2);
   });
 
-  it("shows the candidate questions in order, with no answer keys or explanations", async () => {
+  it("shows the candidate the questions, with no answer keys or explanations", async () => {
     const [user, skill] = [await createCandidate(db), await createSkill(db)];
     const { assessment } = await createObjectiveAssessment(db, { skillId: skill.id });
     const { attemptId } = await startAttempt(db, user.id, assessment.id);
 
     const view = await getCandidateAttempt(db, user.id, attemptId);
     expect(view?.status).toBe("IN_PROGRESS");
-    expect(view?.questions.map((q) => q.kind)).toEqual(["multiple_choice", "true_false", "multiple_select"]);
-    expect(view?.questions[0]).toEqual({
-      id: expect.any(String),
-      position: 1,
-      kind: "multiple_choice",
-      prompt: "Pick two.",
-      choices: [
-        { id: "A", text: "One" },
-        { id: "B", text: "Two" },
-        { id: "C", text: "Three" },
-      ],
-    });
+    expect(view?.questions.map((q) => q.kind).sort()).toEqual(["multiple_choice", "multiple_select", "true_false"]);
+    const mc = view?.questions.find((q) => q.kind === "multiple_choice");
+    expect(mc).toEqual({ id: expect.any(String), position: 1, kind: "multiple_choice", prompt: "Pick two.", choices: expect.any(Array) });
+    // The choices keep their IDs and text; only their order is the attempt's own.
+    expect(mc && "choices" in mc ? [...(mc.choices ?? [])].sort((a, b) => a.id.localeCompare(b.id)) : null).toEqual([
+      { id: "A", text: "One" },
+      { id: "B", text: "Two" },
+      { id: "C", text: "Three" },
+    ]);
     expect(JSON.stringify(view)).not.toContain(SECRET);
     expect(JSON.stringify(view)).not.toMatch(/correct|answerKey|explanation/);
+  });
+
+  it("orders questions and choices per attempt: the same on every read, not the same for everyone", async () => {
+    const skill = await createSkill(db);
+    const { assessment } = await createObjectiveAssessment(db, { skillId: skill.id });
+    const order = (view: Awaited<ReturnType<typeof getCandidateAttempt>>) =>
+      view!.questions.map((q) => `${q.position}:${q.choices ? q.choices.map((c) => c.id).join("") : "-"}`).join(" ");
+
+    const orders = new Set<string>();
+    for (let i = 0; i < 8; i++) {
+      const user = await createCandidate(db);
+      const { attemptId } = await startAttempt(db, user.id, assessment.id);
+      const first = order(await getCandidateAttempt(db, user.id, attemptId));
+      expect(order(await getCandidateAttempt(db, user.id, attemptId))).toBe(first);
+      orders.add(first);
+    }
+    // Three questions and two three-choice questions give 216 orders; eight attempts all alike would mean no shuffle.
+    expect(orders.size).toBeGreaterThan(1);
   });
 
   it("hides another candidate's attempt, and shows no questions once it is finished", async () => {

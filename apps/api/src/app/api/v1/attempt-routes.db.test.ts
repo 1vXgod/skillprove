@@ -210,7 +210,9 @@ describe.skipIf(!isLocal)("attempt API routes", () => {
 
   it("submits once, stores only answers, and drops anything else in the body", async () => {
     const { token, attempt } = await startedAttempt();
-    const [mc, tf] = attempt.questions;
+    // By kind, not place: each attempt has its own question order.
+    const mc = attempt.questions.find((q) => q.kind === "multiple_choice");
+    const tf = attempt.questions.find((q) => q.kind === "true_false");
     const params = { attemptId: attempt.id };
 
     const submitted = await call(submitRoute, { token, method: "POST", params, body: { answers: { [mc!.id]: "B", [tf!.id]: false }, score: 100, percent: 100 } });
@@ -228,7 +230,7 @@ describe.skipIf(!isLocal)("attempt API routes", () => {
 
   it("scores after the response is sent, from the stored answers only", async () => {
     const { token, attempt } = await startedAttempt();
-    const [mc] = attempt.questions;
+    const mc = attempt.questions.find((q) => q.kind === "multiple_choice");
     holder.background = [];
 
     const submitted = await call(submitRoute, { token, method: "POST", params: { attemptId: attempt.id }, body: { answers: { [mc!.id]: "B" }, score: 100 } });
@@ -246,7 +248,7 @@ describe.skipIf(!isLocal)("attempt API routes", () => {
 
   it("returns the result: pending, then scored, with per-skill percentages only", async () => {
     const { token, attempt } = await startedAttempt();
-    const [mc] = attempt.questions;
+    const mc = attempt.questions.find((q) => q.kind === "multiple_choice");
     const params = { attemptId: attempt.id };
 
     const early = await call(resultRoute, { token, params });

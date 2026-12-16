@@ -77,8 +77,21 @@ export const companyAssessmentInvitationSchema = z.strictObject({
 export type CompanyAssessmentInvitation = z.infer<typeof companyAssessmentInvitationSchema>;
 
 /** One invitation for the company, with when the candidate consented and, once completed, the result. */
+/**
+ * How the test is run: the question count and time limit of the invited version. A fact about the
+ * test, not the candidate. The candidate's accept preview states it, and the company's result
+ * shows it in "how this score was produced" (assessment integrity, items 3 and 4). The time limit
+ * is null only for older versions published without one, which can no longer be taken.
+ */
+export const testConditionsSchema = z.object({
+  questionCount: z.number().int().min(0),
+  durationMinutes: z.number().int().positive().nullable(),
+});
+export type TestConditions = z.infer<typeof testConditionsSchema>;
+
 export const companyAssessmentInvitationDetailSchema = companyAssessmentInvitationSchema.extend({
   consentedAt: timestamp.nullable(),
+  conditions: testConditionsSchema,
   result: invitationResultSchema.nullable(),
 });
 export type CompanyAssessmentInvitationDetail = z.infer<typeof companyAssessmentInvitationDetailSchema>;
@@ -104,6 +117,8 @@ export const invitationConsentSchema = z.object({
     /** A level and medal per covered skill, or "pending" while confidence is below 50. */
     skills: z.array(skillRef),
     answers: z.literal(false),
+    /** How the test is run, which the company also sees next to the result. */
+    conditions: testConditionsSchema,
   }),
   /** The retake rule: this attempt can replace the earlier verified result for these skills. */
   retake: z.object({ notice: z.string().min(1), skillIds: z.array(z.uuid()) }),

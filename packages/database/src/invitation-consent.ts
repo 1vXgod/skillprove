@@ -15,7 +15,18 @@ export interface InvitationConsentInput {
   passingScore: number | null;
 }
 
-export function buildInvitationConsent(record: InvitationConsentInput, skills: { skillId: string; name: string }[], retakeNotice: string) {
+/** How the test is run, as the company will also see it: a fixed fact about the test, not about the candidate. */
+export interface InvitationConditions {
+  questionCount: number;
+  durationMinutes: number | null;
+}
+
+export function buildInvitationConsent(
+  record: InvitationConsentInput,
+  skills: { skillId: string; name: string }[],
+  conditions: InvitationConditions,
+  retakeNotice: string,
+) {
   return {
     invitationId: record.id,
     companyId: record.companyId,
@@ -23,7 +34,14 @@ export function buildInvitationConsent(record: InvitationConsentInput, skills: {
     assessmentVersionId: record.assessmentVersionId,
     deadline: record.deadline.toISOString(),
     passingScore: record.passingScore,
-    shown: { overallScore: true as const, passed: record.passingScore !== null, skills: skills.map((s) => ({ skillId: s.skillId, name: s.name })), answers: false as const },
+    shown: {
+      overallScore: true as const,
+      passed: record.passingScore !== null,
+      skills: skills.map((s) => ({ skillId: s.skillId, name: s.name })),
+      answers: false as const,
+      // Assessment integrity, item 4: the company also sees how the test was run.
+      conditions: { questionCount: conditions.questionCount, durationMinutes: conditions.durationMinutes },
+    },
     retake: { notice: retakeNotice, skillIds: skills.map((s) => s.skillId) },
   };
 }
