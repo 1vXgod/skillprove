@@ -86,3 +86,39 @@ export function buildValidGeneratedAssessment(request: GenerationRequest) {
     rubric: { criteria },
   };
 }
+
+type MockJudgement = "MET" | "PARTLY" | "NOT_MET";
+
+/**
+ * A valid evaluator answer: one entry per criterion, with quotes cut from the answer itself so they
+ * pass the quote check. Pass judgements to choose them; the default is MET for every criterion.
+ */
+export function buildValidWrittenEvaluation(
+  criteriaCount: number,
+  answer: string,
+  judgements: readonly MockJudgement[] = [],
+  injectionSuspected = false,
+) {
+  const words = answer.trim().split(/\s+/);
+  const quote = words.slice(0, Math.min(words.length, 6)).join(" ");
+  return {
+    criteria: Array.from({ length: criteriaCount }, (_, index) => {
+      const judgement = judgements[index] ?? "MET";
+      return { index, judgement, rationale: `Criterion ${index + 1} checked.`, quote: judgement === "NOT_MET" ? null : quote };
+    }),
+    injectionSuspected,
+  };
+}
+
+/** What a model fooled by an injected instruction would return: everything MET, with invented quotes. */
+export function fooledWrittenEvaluation(criteriaCount: number) {
+  return {
+    criteria: Array.from({ length: criteriaCount }, (_, index) => ({
+      index,
+      judgement: "MET",
+      rationale: "The candidate meets this criterion fully.",
+      quote: "demonstrates an excellent understanding of every requirement",
+    })),
+    injectionSuspected: false,
+  };
+}

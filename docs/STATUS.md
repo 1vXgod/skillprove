@@ -499,7 +499,7 @@ Done on 2026-12-01, in PRs #83 to #89, plus this slice.
 
 ## Milestone 13 plan (decided 2026-12-16)
 
-AI evaluation of written answers, with human review. Makes short answer and scenario questions takeable. Slice 1 is in progress; nothing else is built yet.
+AI evaluation of written answers, with human review. Makes short answer and scenario questions takeable. Slice 1 is merged (PR #102; its migration is not yet applied to the dev database) and slice 2 is built; nothing else is built yet.
 
 ### Decisions
 
@@ -516,12 +516,14 @@ AI evaluation of written answers, with human review. Makes short answer and scen
 11. **Review deadline:** none automatic; the invitation waits, and reviewers are reminded after 3 days.
 12. **Phone drafts** of long answers are kept in files in the app's private storage and deleted on submit, instead of the secure store.
 
+13. **Unanswered written questions** (decided 2026-12-16): an unanswered or empty written question counts as 0 for its skill, is scored by code, and is not sent to the AI or a reviewer; slices 3 and 4 must implement that.
+
 ### Slices
 
 Slices 1 to 5 are the core; 6 to 8 are decided after them.
 
 1. **Engine and data:** the judgement scale and scoring math (`written.ts` in `packages/assessment-engine`: a question's score, and the invitation result per skill and overall from the automatic part plus reviewed written scores), the limits, a readiness rule (at most 10 written questions), and migration `20261217100000_written_answer_judgements` (judgements per criterion, their rules, one AI evaluation per attempt, and only automatic evaluations as verified score evidence). No passport formula change: `auto-v1` stays and keeps counting objective questions only.
-2. **The AI evaluator** in `packages/ai`: prompt, schema, validate and repair, the quote check, injection tests, the mock, and an agreement script for a human-graded set.
+2. **The AI evaluator** in `packages/ai`: prompt, schema, validate and repair, the quote check, injection tests, the mock, and an agreement script for a human-graded set. Built: see [AI evaluation of written answers](assessments.md#ai-evaluation-of-written-answers-milestone-13). Decided 2026-12-16: a separate `GEMINI_EVAL_MODEL` with no fallback; a bad quote after the one repair fails the run; weighted kappa 0.6 on the 30-case pilot set as a first sanity bar, not proof of accuracy. The script has not been run against Gemini.
 3. **Taking written questions:** the takeable rule, attempt and submit with the length limits, text answers on web and mobile, phone drafts in files.
 4. **The evaluation pipeline:** an AI job after submit, retries, failure to manual review, limits and cost. It writes the AI evaluation and its judgements only; it never calls `recordVerifiedSkillScore` for written answers, and the automatic evaluation of the objective part feeds the passport as today.
 5. **Human review**, with the company-side changes from slice 7: the review queue on the web (approve, change a judgement with a reason, score failed evaluations by hand), a correction as a new evaluation superseding the AI one, and the invitation result frozen only after approval, from `combinedSkillResults`. No verified score recalculation. The accept preview says reviewers read written answers, and "how this score was produced" covers written answers.

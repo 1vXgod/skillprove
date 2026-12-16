@@ -50,7 +50,7 @@ export interface GenerationOutcome<T> {
   model: string;
 }
 
-const PROVIDER_CODE_MAP = {
+export const PROVIDER_CODE_MAP = {
   timeout: "provider_timeout",
   unavailable: "provider_unavailable",
   rate_limited: "provider_rate_limited",
@@ -59,7 +59,7 @@ const PROVIDER_CODE_MAP = {
   cancelled: "cancelled",
 } as const satisfies Record<string, GenerationErrorCode>;
 
-function addUsage(total: AiUsage, next: AiUsage): AiUsage {
+export function addUsage(total: AiUsage, next: AiUsage): AiUsage {
   const add = (a: number | null, b: number | null) => (a === null && b === null ? null : (a ?? 0) + (b ?? 0));
   return { inputTokens: add(total.inputTokens, next.inputTokens), outputTokens: add(total.outputTokens, next.outputTokens) };
 }
@@ -123,7 +123,7 @@ async function runValidated<T>(
   throw lastError ?? new GenerationError("invalid_output", usage, attempts);
 }
 
-function schemaProblems(error: { issues: readonly { path: PropertyKey[]; message: string }[] }): string[] {
+export function schemaProblems(error: { issues: readonly { path: PropertyKey[]; message: string }[] }): string[] {
   // Paths and validation keys only: the rejected content itself is never echoed back.
   return [...new Set(error.issues.slice(0, 12).map((i) => `${i.path.map(String).join(".") || "root"}:${i.message}`))];
 }

@@ -61,14 +61,14 @@ export class GeminiProvider implements AiProvider {
           contents: [{ role: "user", parts: [{ text: request.prompt }] }],
           generationConfig: {
             responseMimeType: "application/json",
-            temperature: 0.4,
+            temperature: request.temperature ?? 0.4,
             ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
           },
         }),
         signal,
       });
 
-    const models = [this.model, ...this.fallbackModels];
+    const models = request.allowFallback === false ? [this.model] : [this.model, ...this.fallbackModels];
     let response: Response | undefined;
     let model = this.model;
     try {

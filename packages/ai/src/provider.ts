@@ -14,6 +14,10 @@ export interface AiJsonRequest {
   timeoutMs: number;
   /** Aborts the call early, for example when a job is cancelled. */
   signal?: AbortSignal;
+  /** Sampling temperature. Providers use their own default when it is left out. */
+  temperature?: number;
+  /** False forbids answering with any model but the configured one, for grading that must not drift. */
+  allowFallback?: boolean;
 }
 
 export interface AiUsage {
