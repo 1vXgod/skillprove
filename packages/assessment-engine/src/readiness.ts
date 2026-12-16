@@ -1,6 +1,7 @@
-import { ASSESSMENT_LIMITS, type AssessmentTypeName } from "@skillprove/shared";
+import { ASSESSMENT_LIMITS, WRITTEN_ANSWER_LIMITS, type AssessmentTypeName } from "@skillprove/shared";
 import { weightsTotal100, type QuestionContent } from "@skillprove/validation";
 import { findUnsafeText } from "./safety";
+import { isWrittenKind } from "./written";
 
 export interface DraftSnapshot {
   title: string;
@@ -39,6 +40,7 @@ export function publishIssues(draft: DraftSnapshot): string[] {
   if (draft.skillIds.length === 0) issues.add("skillsRequired");
   if (draft.questions.length === 0) issues.add("questionsRequired");
   if (draft.questions.length > ASSESSMENT_LIMITS.maxQuestions) issues.add("tooManyQuestions");
+  if (draft.questions.filter((q) => isWrittenKind(q.kind)).length > WRITTEN_ANSWER_LIMITS.maxWrittenQuestions) issues.add("tooManyWrittenQuestions");
 
   const selected = new Set(draft.skillIds);
   for (const id of draft.skillIds) {

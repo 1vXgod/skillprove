@@ -103,6 +103,13 @@ describe("publish readiness", () => {
     expect(publishIssues({ ...ready, skillIds: ["other"] })).toContain("questionSkillNotSelected");
     expect(publishIssues({ ...ready, questions: [{ ...samples[3]!, prompt: "State your age and date of birth." } as QuestionContent] })).toContain("unsafeContent");
   });
+  it("allows at most 10 written questions (short answer, scenario and practical task together)", () => {
+    const written = samples.filter((q) => ["short_answer", "scenario", "practical_task"].includes(q.kind));
+    const objective = samples.find((q) => q.kind === "multiple_choice")!;
+    const take = (n: number) => Array.from({ length: n }, (_, i) => written[i % written.length]!);
+    expect(publishIssues({ ...ready, questions: [...take(10), objective] })).not.toContain("tooManyWrittenQuestions");
+    expect(publishIssues({ ...ready, questions: [...take(11), objective] })).toContain("tooManyWrittenQuestions");
+  });
 });
 
 describe("content safety", () => {

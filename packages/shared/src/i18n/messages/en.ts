@@ -887,6 +887,7 @@ export const en = {
       skillsRequired: "Choose at least one skill.",
       questionsRequired: "Add at least one question.",
       tooManyQuestions: "There are too many questions.",
+      tooManyWrittenQuestions: "There are too many written questions. Use at most 10 short answer, scenario and practical task questions.",
       skillWithoutQuestion: "Every selected skill needs at least one question.",
       questionSkillNotSelected: "A question uses a skill that is not selected.",
       unsafeContent: "Some text asks for sensitive personal details or claims an official certification. Rewrite it.",

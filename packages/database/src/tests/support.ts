@@ -125,31 +125,36 @@ export async function createSubmittedAttempt(
   return { attempt, submission };
 }
 
+/**
+ * A pending evaluation: AI by default. Automatic evaluations (objective questions scored by code)
+ * are the only kind that may feed a verified score (migration 20261217100000_written_answer_judgements).
+ */
 export function createPendingEvaluation(
   db: PrismaClient,
   submitted: Awaited<ReturnType<typeof createSubmittedAttempt>>,
   rubricVersionId: string,
+  evaluatorType: "AI" | "AUTOMATIC" = "AI",
 ) {
   return db.evaluation.create({
     data: {
       attemptId: submitted.attempt.id,
       submissionId: submitted.submission.id,
       rubricVersionId,
-      evaluatorType: "AI",
-      provider: "test-provider",
-      modelName: "test-model",
+      evaluatorType,
+      ...(evaluatorType === "AI" ? { provider: "test-provider", modelName: "test-model" } : { promptVersion: "test-v1" }),
     },
   });
 }
 
-/** Everything from a new assessment through to a completed evaluation with evidence. */
+/** Everything from a new assessment through to a completed automatic evaluation with evidence. */
 export async function createCompletedEvaluation(
   db: PrismaClient,
   options: { companyId?: string; skillId: string; candidateUserId: string; score?: number },
 ) {
   const published = await createPublishedAssessment(db, options);
   const submitted = await createSubmittedAttempt(db, published, options.candidateUserId);
-  const pending = await createPendingEvaluation(db, submitted, published.rubric.id);
+  // Automatic: it is the kind of evaluation verified scores are built from.
+  const pending = await createPendingEvaluation(db, submitted, published.rubric.id, "AUTOMATIC");
   const [criterion] = published.criteria;
   if (!criterion) throw new Error("The rubric has no criteria.");
 

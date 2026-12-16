@@ -293,7 +293,7 @@ M1–M7 stay as they are. Order from 2026-12-01: 11a, then 12, then 11b once a d
 | 11a | **Mobile-first, part 1 (Expo Go):** the "what to do next" Home, the new tabs (Home, Jobs, Skills, Profile, Company for members), a shareable Skill Passport link and QR (verified skills only, revocable) | Candidate engagement; sharing verified skills | ✅ Done (PRs #83–#89 and slice 7). See the [summary](#milestone-11a-summary) |
 | 11b | **Mobile-first, part 2 (development build):** Expo push (opt-in, at most one a day, new jobs only at fit ≥ 70), device registration, a sending job (the queue part of M16 moves here); with the other development-build items (Android sign-in in Expo Go, native Google sign-in, the shrinking tab bar) | Vision §7 push | After Milestone 12, once a development build is decided |
 | 12 | **Discovery and invitations:** discoverable candidates ranked by fit per job, **saved candidates** (private to the company; the candidate is not notified), assessment invitations (accept/decline, deadlines, optional passing score), company results for invited candidates | Loop step 2; Vision §5 | ✅ Done 2026-12-16: [summary](#milestone-12-summary) |
-| 13 | AI-assisted evaluation with human review, for short-answer, scenario and practical questions (makes them takeable) | Vision §6 AI evaluation | Not started |
+| 13 | AI-assisted evaluation with human review, for short-answer and scenario questions (makes them takeable) | Vision §6 AI evaluation | In progress: [plan](#milestone-13-plan-decided-2026-12-16) |
 | 14 | Files and media (Cloudflare R2): profile photos, file submissions | Vision §4 photo, §11 file access | Not started |
 | 15 | Platform administration: users, companies (including verification for publishing jobs), moderation, AI usage, audit log viewer | Vision §3 administrators | Not started |
 | 16 | Production readiness: monitoring, general rate limiting, production database, toasts, email notifications, a **delete-account endpoint and data export** (GDPR: today a candidate can delete only their profile, and Account and settings points there), a **privacy impact note** for job matching and fit (required before launch), and a **privacy policy and terms of use** (required before real users; the landing page footer links to them once they exist), a **stable public web address** for Skill Passport share links, set as `EXPO_PUBLIC_WEB_URL` in app builds (links point at `<address>/passport#token`; quick tunnels change address on every restart, so links made with one stop working), and **`RATE_LIMIT_HASH_KEY`** set to a long random secret in the production API (the public passport route refuses with 503 without it; development uses a fixed key) | Launch | Not started |
@@ -496,6 +496,40 @@ Done on 2026-12-01, in PRs #83 to #89, plus this slice.
 | 7 | Docs, this summary and the Milestone 12 plan | This slice |
 
 **Not done in M11a:** push notifications and the other development-build items (Milestone 11b); managing share links on the web (mobile only, by decision). **Before production:** `RATE_LIMIT_HASH_KEY` and a stable public web address for share links (both under Milestone 16).
+
+## Milestone 13 plan (decided 2026-12-16)
+
+AI evaluation of written answers, with human review. Makes short answer and scenario questions takeable. Slice 1 is in progress; nothing else is built yet.
+
+### Decisions
+
+1. **Question types:** short answer and scenario, answered in text. Practical tasks (files, links, code) stay not takeable.
+2. **Where:** only in company-owned assessments (public or invite-only), because reviewers come from the owning company. Platform-owned public assessments stay objective.
+3. **Review:** every written answer is reviewed by a person before it counts. Nothing is ever approved automatically.
+4. **Written results count toward the invitation result only, never the public Skill Passport** (changed from the first plan): a company's reviewer must not be able to change a candidate's public passport. The database refuses any evaluation but an automatic one as verified score evidence. Objective questions in a mixed assessment still feed the passport as today (`auto-v1`).
+5. **Reviewers read written answers:** only reviewers (the owning company's REVIEWER role, owners and admins), and the accept preview says so before the candidate accepts.
+6. **Gemini:** the paid tier, with no training on the data, before any real candidate answer; the free tier for demo and test data only.
+7. **Scale:** each expected criterion is met (1), partly met (0.5) or not met (0); a question's score is the average. The numbers come from code, never from the AI.
+8. **Retention:** written answer text and quotes are erased 12 months after the result is final; scores stay.
+9. **The candidate sees** per-skill results and that written answers were evaluated by AI against fixed criteria and checked by a person; per-criterion detail on a data-access request.
+10. **Limits:** at most 10 written questions per assessment; answers up to 1,500 characters (short answer) and 4,000 (scenario); 200 evaluations per company per day; 3 running per company; a global daily cap.
+11. **Review deadline:** none automatic; the invitation waits, and reviewers are reminded after 3 days.
+12. **Phone drafts** of long answers are kept in files in the app's private storage and deleted on submit, instead of the secure store.
+
+### Slices
+
+Slices 1 to 5 are the core; 6 to 8 are decided after them.
+
+1. **Engine and data:** the judgement scale and scoring math (`written.ts` in `packages/assessment-engine`: a question's score, and the invitation result per skill and overall from the automatic part plus reviewed written scores), the limits, a readiness rule (at most 10 written questions), and migration `20261217100000_written_answer_judgements` (judgements per criterion, their rules, one AI evaluation per attempt, and only automatic evaluations as verified score evidence). No passport formula change: `auto-v1` stays and keeps counting objective questions only.
+2. **The AI evaluator** in `packages/ai`: prompt, schema, validate and repair, the quote check, injection tests, the mock, and an agreement script for a human-graded set.
+3. **Taking written questions:** the takeable rule, attempt and submit with the length limits, text answers on web and mobile, phone drafts in files.
+4. **The evaluation pipeline:** an AI job after submit, retries, failure to manual review, limits and cost. It writes the AI evaluation and its judgements only; it never calls `recordVerifiedSkillScore` for written answers, and the automatic evaluation of the objective part feeds the passport as today.
+5. **Human review**, with the company-side changes from slice 7: the review queue on the web (approve, change a judgement with a reason, score failed evaluations by hand), a correction as a new evaluation superseding the AI one, and the invitation result frozen only after approval, from `combinedSkillResults`. No verified score recalculation. The accept preview says reviewers read written answers, and "how this score was produced" covers written answers.
+6. Candidate side: pending and review states, the explanation, re-review requests, notifications.
+7. (Moved into slice 5.)
+8. Docs, privacy notice text, STATUS and a demo written screening.
+
+**Left out for now:** practical tasks; AI-text detection (never); written questions in platform-owned assessments; question pools, per-question timers and behaviour flags; suggested interview questions; voice answers; AI evaluation without review.
 
 ## Milestone 12 plan (decided 2026-12-01)
 

@@ -197,6 +197,12 @@ enum EvaluatorType {
   AUTOMATIC
 }
 
+enum WrittenJudgement {
+  MET
+  PARTLY
+  NOT_MET
+}
+
 enum EvaluationStatus {
   PENDING
   COMPLETED
@@ -978,8 +984,9 @@ model AssessmentQuestion {
   estimatedMinutes    Int?             @map("estimated_minutes")
   createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  assessmentVersion AssessmentVersion @relation(fields: [assessmentVersionId], references: [id], onDelete: Cascade)
-  skill             Skill?            @relation(fields: [skillId], references: [id], onDelete: SetNull)
+  assessmentVersion AssessmentVersion           @relation(fields: [assessmentVersionId], references: [id], onDelete: Cascade)
+  skill             Skill?                      @relation(fields: [skillId], references: [id], onDelete: SetNull)
+  answerJudgements  EvaluationAnswerJudgement[]
 
   @@unique([assessmentVersionId, position])
   @@map("assessment_questions")
@@ -1132,17 +1139,18 @@ model Evaluation {
 
   /// Composite keys: the submission must belong to this attempt, and the rubric must be
   /// the one the attempt was taken under.
-  submission      AssessmentSubmission                 @relation(fields: [submissionId, attemptId], references: [id, attemptId], onDelete: Restrict)
-  attempt         AssessmentAttempt                    @relation(fields: [attemptId, rubricVersionId], references: [id, rubricVersionId], onDelete: Restrict)
-  evaluator       User?                                @relation(fields: [evaluatorUserId], references: [id], onDelete: Restrict)
-  aiJob           AIJob?                               @relation(fields: [aiJobId], references: [id], onDelete: Restrict)
-  supersedes      Evaluation?                          @relation("EvaluationHistory", fields: [supersedesEvaluationId], references: [id], onDelete: Restrict)
-  supersededBy    Evaluation?                          @relation("EvaluationHistory")
-  criterionScores EvaluationCriterionScore[]
-  skillResults    EvaluationSkillResult[]
-  evidence        EvaluationEvidence[]
-  reviews         EvaluationReview[]
-  scoreInputs     VerifiedSkillScoreCalculationInput[]
+  submission       AssessmentSubmission                 @relation(fields: [submissionId, attemptId], references: [id, attemptId], onDelete: Restrict)
+  attempt          AssessmentAttempt                    @relation(fields: [attemptId, rubricVersionId], references: [id, rubricVersionId], onDelete: Restrict)
+  evaluator        User?                                @relation(fields: [evaluatorUserId], references: [id], onDelete: Restrict)
+  aiJob            AIJob?                               @relation(fields: [aiJobId], references: [id], onDelete: Restrict)
+  supersedes       Evaluation?                          @relation("EvaluationHistory", fields: [supersedesEvaluationId], references: [id], onDelete: Restrict)
+  supersededBy     Evaluation?                          @relation("EvaluationHistory")
+  criterionScores  EvaluationCriterionScore[]
+  skillResults     EvaluationSkillResult[]
+  answerJudgements EvaluationAnswerJudgement[]
+  evidence         EvaluationEvidence[]
+  reviews          EvaluationReview[]
+  scoreInputs      VerifiedSkillScoreCalculationInput[]
 
   @@unique([id, rubricVersionId])
   @@index([attemptId])
@@ -1153,6 +1161,31 @@ model Evaluation {
 
 /// One skill's share of an automatic evaluation, so verified scores can be recalculated from
 /// stored results without re-scoring old answers. Frozen once the evaluation finishes.
+/// A written answer judged against one expected criterion of its question (Milestone 13): met, partly
+/// met or not met, with a one-sentence reason and a quote from the answer. Proposed by AI, then
+/// approved or changed by a person in a new evaluation. Written results count toward invitation
+/// results only, never verified scores. Rules in migration 20261217100000_written_answer_judgements.
+model EvaluationAnswerJudgement {
+  id              String           @id @default(uuid()) @db.Uuid
+  evaluationId    String           @map("evaluation_id") @db.Uuid
+  questionId      String           @map("question_id") @db.Uuid
+  /// Position in the question's expected criteria, from 0.
+  criterionIndex  Int              @map("criterion_index")
+  judgement       WrittenJudgement
+  rationale       String
+  /// Erased with the answer text: `excerpt` set to null and `contentErasedAt` set.
+  excerpt         String?
+  contentErasedAt DateTime?        @map("content_erased_at") @db.Timestamptz(3)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  evaluation Evaluation         @relation(fields: [evaluationId], references: [id], onDelete: Restrict)
+  question   AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([evaluationId, questionId, criterionIndex])
+  @@index([questionId])
+  @@map("evaluation_answer_judgements")
+}
+
 model EvaluationSkillResult {
   id            String  @id @default(uuid()) @db.Uuid
   evaluationId  String  @map("evaluation_id") @db.Uuid
