@@ -7,6 +7,7 @@ import { z } from "zod";
 
 export const nextStepSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("continueAttempt"), attemptId: z.uuid(), title: z.string() }),
+  z.object({ kind: z.literal("assessmentInvitation"), invitationId: z.uuid(), companyName: z.string(), assessmentTitle: z.string(), deadline: z.iso.datetime() }),
   z.object({ kind: z.literal("applicationUpdate"), notificationId: z.uuid(), applicationId: z.uuid(), status: z.enum(["SHORTLISTED", "DECLINED"]) }),
   z.object({ kind: z.literal("companyInvitations"), count: z.number().int().positive() }),
   z.object({ kind: z.literal("finishProfile"), item: z.enum(PROFILE_COMPLETENESS_ITEMS), percent: z.number().int().min(0).max(100) }),

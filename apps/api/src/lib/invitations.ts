@@ -63,6 +63,7 @@ function toMine(record: AssessmentInvitationRecord, details: Details): MyAssessm
     company: details.company,
     assessment: { id: record.assessmentId, title: details.assessment.title, skills: details.assessment.skills },
     ...dates(record),
+    attempt: record.attempt,
   });
 }
 

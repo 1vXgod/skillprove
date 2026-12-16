@@ -15,6 +15,7 @@ describe("nextStepHref", () => {
   it("has no page for jobs and applications, which candidates use in the app", () => {
     expect(nextStepHref({ kind: "jobFit", jobId: id(3), title: "Dev", companyName: "Teknika", fit: 80 })).toBeNull();
     expect(nextStepHref({ kind: "applicationUpdate", notificationId: id(4), applicationId: id(5), status: "DECLINED" })).toBeNull();
+    expect(nextStepHref({ kind: "assessmentInvitation", invitationId: id(6), companyName: "Teknika", assessmentTitle: "SQL", deadline: "2026-12-20T10:00:00.000Z" })).toBeNull();
   });
 });
 

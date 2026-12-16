@@ -85,6 +85,7 @@ const select = {
   expiredAt: true,
   completedAt: true,
   cancelledAt: true,
+  attempt: { select: { id: true, status: true } },
 } satisfies Prisma.AssessmentInvitationSelect;
 export type AssessmentInvitationRecord = Prisma.AssessmentInvitationGetPayload<{ select: typeof select }>;
 

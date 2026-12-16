@@ -108,6 +108,8 @@ export const candidateAttemptSchema = z.object({
   /** The server's deadline. The client may show a countdown, but only the server decides. */
   expiresAt: z.iso.datetime().nullable(),
   submittedAt: z.iso.datetime().nullable(),
+  /** Set when the attempt was taken through a company's invitation (Milestone 12). Null when missing, so an older response still reads. */
+  invitation: z.object({ id: z.uuid(), companyName: z.string() }).nullable().default(null),
   questions: z.array(attemptQuestionSchema),
 });
 export type CandidateAttempt = z.infer<typeof candidateAttemptSchema>;

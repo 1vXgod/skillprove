@@ -16,7 +16,8 @@ export const COMPLETENESS_LINKS: Record<ProfileCompletenessItem, string> = {
 
 /**
  * The website's page for a "what to do next" item, or null when only the app has one: candidates
- * apply and follow their applications in the mobile app (decided 2026-11-28, mobile first).
+ * apply, follow their applications and answer assessment invitations in the mobile app
+ * (decided 2026-11-28, mobile first).
  */
 export function nextStepHref(step: NextStepItem): string | null {
   switch (step.kind) {
@@ -31,6 +32,7 @@ export function nextStepHref(step: NextStepItem): string | null {
       return "/take";
     case "applicationUpdate":
     case "jobFit":
+    case "assessmentInvitation":
       return null;
   }
 }

@@ -1,6 +1,7 @@
 import type { ProfileCompletenessItem } from "@skillprove/shared";
 import type { NextStepItem } from "@skillprove/validation";
 import type { Href } from "expo-router";
+import { invitationRoute } from "./invitations";
 
 /** Where each missing profile item is added on the phone. */
 export const COMPLETENESS_ROUTES: Record<ProfileCompletenessItem, Href> = {
@@ -20,6 +21,8 @@ export function nextStepRoute(step: NextStepItem): Href {
   switch (step.kind) {
     case "continueAttempt":
       return { pathname: "/take/attempt", params: { attemptId: step.attemptId } };
+    case "assessmentInvitation":
+      return invitationRoute(step.invitationId);
     case "applicationUpdate":
       return { pathname: "/jobs/application", params: { applicationId: step.applicationId } };
     case "companyInvitations":

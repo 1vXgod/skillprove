@@ -9,9 +9,11 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Screen } from "../../components/shell/screen";
 import { SignedInGate } from "../../components/shell/signed-in-gate";
 import { Alert, AppText, Avatar, Badge, Button, Card, CardHeader, Chip, EmptyState, GradientPanel, IconTile, Modal, Separator, type IconName } from "../../components/ui";
+import { useMyAssessmentInvitations } from "../../components/invitations";
 import { ProfileStats } from "../../components/profile-stats";
 import { QueryState } from "../../components/query-state";
 import { VerifiedSkillsSection } from "../../components/verified-skills-section";
+import { openInvitationCount } from "../../lib/invitations";
 import { errorMessage, queryKeys, useApiClient } from "../../lib/use-api";
 import { useI18n, useTheme } from "../../theme/preferences-provider";
 import { controlHeights, radius, spacing } from "@skillprove/shared/design";
@@ -144,6 +146,9 @@ function ProfileDetails({ profile }: { profile: OwnProfile }) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const [deletingProfile, setDeletingProfile] = useState(false);
+  // The row shows how many still need the candidate; without the count while loading or offline.
+  const invitations = useMyAssessmentInvitations();
+  const openInvitations = invitations.isSuccess ? openInvitationCount(invitations.data) : 0;
   const removeProfile = useMutation({
     mutationFn: client.deleteProfile,
     onSuccess: () => {
@@ -212,6 +217,11 @@ function ProfileDetails({ profile }: { profile: OwnProfile }) {
 
       <Card style={styles.links}>
         <LinkRow icon="award" label={t("nav.skillPassport")} onPress={() => router.push({ pathname: "/skills", params: { view: "passport" } })} />
+        <LinkRow
+          icon="clipboard"
+          label={openInvitations > 0 ? t("myInvitations.entryCount", { count: openInvitations }) : t("myInvitations.entry")}
+          onPress={() => router.push("/invitations")}
+        />
         <Separator />
         <LinkRow icon="lock" label={t("nav.privacy")} onPress={() => router.push("/profile/privacy")} />
         <LinkRow icon="share-2" label={t("shareLinks.entry")} onPress={() => router.push("/profile/share")} />

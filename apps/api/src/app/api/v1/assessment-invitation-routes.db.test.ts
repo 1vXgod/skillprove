@@ -4,12 +4,14 @@ import { auditInvitationResultRead, createPrismaClient, scoreAttempt, type Prism
 import {
   applicantDetailSchema,
   applyPreviewSchema,
+  candidateAttemptSchema,
   companyAssessmentInvitationDetailSchema,
   companyAssessmentInvitationListSchema,
   companyAssessmentInvitationSchema,
   myAssessmentInvitationDetailSchema,
   myAssessmentInvitationListSchema,
   myApplicationSchema,
+  nextStepsSchema,
   questionContentSchema,
 } from "@skillprove/validation";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -27,6 +29,8 @@ import { GET as myOneRoute } from "./me/assessment-invitations/[invitationId]/ro
 import { POST as startRoute } from "./me/assessment-invitations/[invitationId]/start/route";
 import { GET as myListRoute } from "./me/assessment-invitations/route";
 import { GET as myNotificationsRoute } from "./me/notifications/route";
+import { GET as attemptRoute } from "./me/attempts/[attemptId]/route";
+import { GET as nextStepsRoute } from "./me/next-steps/route";
 
 /**
  * Assessment invitations (M12 slice 3) with the real route handlers, guards, Clerk token
@@ -436,6 +440,48 @@ describe.skipIf(!isLocal)("assessment invitation API routes", () => {
     for (const task of holder.background.splice(0)) await task();
     return { id: created.id, attemptId };
   }
+
+  it("tells the candidate where the invited attempt stands, names the company on it, and lists it in what to do next", async () => {
+    const t = await team();
+    const c = await candidate();
+    const created = invitationOf(await invite(t.owner.token, t.companyId, { assessmentId: t.assessmentId, profileId: c.profileId }));
+    const params = { invitationId: created.id };
+    const mine = async () => myAssessmentInvitationDetailSchema.parse((await call(myOneRoute, { token: c.token, params })).body.data);
+    const steps = async () => nextStepsSchema.parse((await call(nextStepsRoute, { token: c.token })).body.data).items;
+
+    // Pending: no attempt, and "what to do next" asks for an answer with the company and deadline.
+    const pending = await mine();
+    expect(pending.attempt).toBeNull();
+    expect(await steps()).toContainEqual({ kind: "assessmentInvitation", invitationId: created.id, companyName: "Teknika", assessmentTitle: "Invited assessment", deadline: created.deadline });
+
+    // Accepted, not started: nothing to continue yet, and no longer an invitation to answer.
+    expect((await call(acceptRoute, { token: c.token, method: "POST", params, body: { confirm: true, previewId: pending.preview!.previewId } })).status).toBe(200);
+    expect((await mine()).attempt).toBeNull();
+    expect((await steps()).filter((s) => s.kind === "assessmentInvitation" || s.kind === "continueAttempt")).toEqual([]);
+
+    // Started: the attempt names the company, the invitation shows it in progress, and "Continue" comes first.
+    const { attemptId } = (await call(startRoute, { token: c.token, method: "POST", params })).body.data as { attemptId: string };
+    const attempt = candidateAttemptSchema.parse((await call(attemptRoute, { token: c.token, params: { attemptId } })).body.data);
+    expect(attempt.invitation).toEqual({ id: created.id, companyName: "Teknika" });
+    expect((await mine()).attempt).toEqual({ id: attemptId, status: "IN_PROGRESS" });
+    expect((await steps())[0]).toEqual({ kind: "continueAttempt", attemptId, title: "Invited assessment" });
+    const list = myAssessmentInvitationListSchema.parse((await call(myListRoute, { token: c.token })).body.data);
+    expect(list.items.find((i) => i.id === created.id)?.attempt).toEqual({ id: attemptId, status: "IN_PROGRESS" });
+
+    // Submitted and scored: completed, and nothing left in "what to do next".
+    const [question] = await db().assessmentQuestion.findMany({ where: { assessmentVersionId: t.versionId }, select: { id: true } });
+    expect((await call(submitRoute, { token: c.token, method: "POST", params: { attemptId }, body: { answers: { [question!.id]: "B" } } })).status).toBe(200);
+    for (const task of holder.background.splice(0)) await task();
+    expect(await mine()).toMatchObject({ status: "COMPLETED", attempt: { id: attemptId, status: "SUBMITTED" } });
+    expect((await steps()).filter((s) => s.kind === "assessmentInvitation" || s.kind === "continueAttempt")).toEqual([]);
+
+    // A public attempt has no invitation.
+    const open = await team({ visibility: "PUBLIC" });
+    const started = await call(startPublicRoute, { token: c.token, method: "POST", params: { assessmentId: open.assessmentId } });
+    expect(started.status).toBe(201);
+    const publicAttemptId = (started.body.data as { id: string }).id;
+    expect(candidateAttemptSchema.parse((await call(attemptRoute, { token: c.token, params: { attemptId: publicAttemptId } })).body.data).invitation).toBeNull();
+  }, 30_000);
 
   it("shows the company the frozen result only once completed, through the consent, and notifies recruiting roles once", async () => {
     const t = await team();

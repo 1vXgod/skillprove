@@ -8,7 +8,7 @@ const complete = profileCompleteness(
 );
 const job = (id: string, fit: number, raise: NextStepsJob["raise"] = []): NextStepsJob => ({ jobId: id, title: `Job ${id}`, companyName: "Teknika", fit, raise });
 const assessment = (id: string) => ({ assessmentId: id, title: `Test ${id}` });
-const empty: NextStepsInput = { openAttempt: null, applicationUpdates: [], pendingInvitations: 0, completeness: complete, jobs: [] };
+const empty: NextStepsInput = { openAttempt: null, assessmentInvitations: [], applicationUpdates: [], pendingInvitations: 0, completeness: complete, jobs: [] };
 
 describe("nextSteps", () => {
   it("has nothing to suggest for a complete profile with nothing going on", () => {
@@ -60,6 +60,19 @@ describe("nextSteps", () => {
     expect(steps).toEqual([{ kind: "raiseFit", assessmentId: "react", assessmentTitle: "Test react", skillName: "React", gain: 18, jobId: "b", jobTitle: "Job b" }]);
   });
 
+  it("puts up to two assessment invitations right after an attempt in progress, in the order given", () => {
+    const invite = (id: string) => ({ invitationId: id, companyName: "Teknika", assessmentTitle: `Test ${id}`, deadline: "2026-12-20T10:00:00.000Z" });
+    const steps = nextSteps({
+      ...empty,
+      openAttempt: { attemptId: "at1", assessmentId: "as1", title: "SQL" },
+      assessmentInvitations: [invite("i1"), invite("i2"), invite("i3")],
+      applicationUpdates: [{ notificationId: "n1", applicationId: "a1", status: "SHORTLISTED" }],
+    });
+    expect(steps.map((s) => s.kind)).toEqual(["continueAttempt", "assessmentInvitation", "assessmentInvitation", "applicationUpdate"]);
+    expect(steps[1]).toEqual({ kind: "assessmentInvitation", ...invite("i1") });
+    expect(steps[2]).toMatchObject({ invitationId: "i2" });
+  });
+
   it("does not suggest raising with the assessment already in progress", () => {
     const steps = nextSteps({ ...empty, openAttempt: { attemptId: "at1", assessmentId: "sql", title: "Test sql" }, jobs: [job("a", 60, [{ skillName: "SQL", gain: 12, assessment: assessment("sql") }])] });
     expect(steps.map((s) => s.kind)).toEqual(["continueAttempt"]);
@@ -68,6 +81,7 @@ describe("nextSteps", () => {
   it("never lists more than six items", () => {
     const steps = nextSteps({
       openAttempt: { attemptId: "at1", assessmentId: "x", title: "X" },
+      assessmentInvitations: [],
       applicationUpdates: [
         { notificationId: "n1", applicationId: "a1", status: "SHORTLISTED" },
         { notificationId: "n2", applicationId: "a2", status: "SHORTLISTED" },
