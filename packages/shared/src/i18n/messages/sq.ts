@@ -1467,7 +1467,7 @@ export const sq: Messages = {
       title: "Si u nxor ky rezultat",
       conditions: "U zhvillua online në pajisjen e kandidatit, pa mbikëqyrje. {count} pyetje në {minutes} minuta, të vlerësuara automatikisht nga SkillProve. Një përpjekje, përmes kësaj ftese.",
       conditionsNoLimit: "U zhvillua online në pajisjen e kandidatit, pa mbikëqyrje. {count} pyetje, të vlerësuara automatikisht nga SkillProve. Një përpjekje, përmes kësaj ftese.",
-      confirm: "Tregon çfarë mundi të bënte kandidati në këto kushte, jo që punoi pa ndihmë. Konfirmoje në një intervistë.",
+      confirm: "Tregon çfarë arriti kandidati në këto kushte, jo që punoi pa ndihmë. Konfirmoje në një intervistë.",
     },
   },
   sharedPassport: {

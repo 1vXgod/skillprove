@@ -1473,7 +1473,7 @@ export const en = {
       title: "How this score was produced",
       conditions: "Taken online on the candidate's own device, unsupervised. {count} questions in {minutes} minutes, scored automatically by SkillProve. One attempt, through this invitation.",
       conditionsNoLimit: "Taken online on the candidate's own device, unsupervised. {count} questions, scored automatically by SkillProve. One attempt, through this invitation.",
-      confirm: "It shows what the candidate could do under these conditions, not that they worked unaided. Confirm it in an interview.",
+      confirm: "It shows what the candidate achieved under these conditions, not that they worked unaided. Confirm it in an interview.",
     },
   },
   sharedPassport: {
