@@ -24,6 +24,11 @@ const envSchema = z.object({
   GEMINI_API_KEY: z.string().min(1).optional().catch(undefined),
   // gemini-2.5-flash is closed to new API keys (404 "no longer available to new users", 2026-11-26).
   GEMINI_MODEL: z.string().min(1).default("gemini-3.8-flash"),
+  /**
+   * The model that judges written answers (M13). Pinned on its own so a change to GEMINI_MODEL never
+   * changes grading, and never replaced by a fallback model. Stable per Google's model list, 2026-12-16.
+   */
+  GEMINI_EVAL_MODEL: z.string().min(1).default("gemini-3.8-flash"),
   /** How much the model reasons before answering. "low" is much faster; "off" sends no setting. */
   GEMINI_THINKING_LEVEL: z.string().min(1).default("low"),
   /** Comma-separated models tried in order when the main one answers 503 (busy). Empty for none. */
@@ -31,9 +36,13 @@ const envSchema = z.object({
     .string()
     .default("gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite")
     .transform((value) => value.split(",").map((m) => m.trim()).filter(Boolean)),
-  /** US dollars per million tokens, for cost estimates. Unset means cost is not estimated. */
-  GEMINI_INPUT_PRICE_PER_MILLION: z.coerce.number().nonnegative().optional().catch(undefined),
-  GEMINI_OUTPUT_PRICE_PER_MILLION: z.coerce.number().nonnegative().optional().catch(undefined),
+  /**
+   * US dollars per million tokens, for cost estimates. Defaults are Google's paid-tier prices for
+   * gemini-3.8-flash from 2027-01-01 (aistudio.google.com/docs/pricing, checked 2026-12-16); update
+   * them here and in docs/assessments.md when the pinned model or its price changes.
+   */
+  GEMINI_INPUT_PRICE_PER_MILLION: z.coerce.number().nonnegative().default(1.5).catch(1.5),
+  GEMINI_OUTPUT_PRICE_PER_MILLION: z.coerce.number().nonnegative().default(7.5).catch(7.5),
   GENERATION_PER_USER_PER_DAY: z.coerce.number().int().min(0).default(GENERATION_LIMIT_DEFAULTS.perUserPerDay).catch(GENERATION_LIMIT_DEFAULTS.perUserPerDay),
   GENERATION_PER_COMPANY_PER_DAY: z.coerce.number().int().min(0).default(GENERATION_LIMIT_DEFAULTS.perCompanyPerDay).catch(GENERATION_LIMIT_DEFAULTS.perCompanyPerDay),
   GENERATION_MAX_CONCURRENT_PER_COMPANY: z.coerce.number().int().min(1).default(GENERATION_LIMIT_DEFAULTS.maxConcurrentPerCompany).catch(GENERATION_LIMIT_DEFAULTS.maxConcurrentPerCompany),

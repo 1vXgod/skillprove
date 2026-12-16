@@ -51,6 +51,7 @@ export type Readiness = z.infer<typeof readinessSchema>;
 export * from "./candidate";
 export * from "./assessment";
 export * from "./attempt";
+export * from "./written-evaluation";
 export * from "./company";
 export * from "./job";
 export * from "./application";
