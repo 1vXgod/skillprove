@@ -4,11 +4,13 @@ import {
   ATTEMPT_STATUSES,
   CHOICE_ID_PATTERN,
   DIFFICULTY_LEVELS,
+  WRITTEN_ANSWER_LIMITS,
 } from "@skillprove/shared";
 import { z } from "zod";
 
 /*
- * Candidates taking assessments (Milestone 7). Only objective questions can be taken for now.
+ * Candidates taking assessments (Milestone 7). Written questions (short answer and scenario) can be
+ * taken since Milestone 13, behind the server's WRITTEN_ANSWERS_TAKEABLE switch.
  * None of these schemas has a field for correct answers, explanations, evaluation criteria
  * or a score the client could send: scores are computed on the server from stored answers.
  */
@@ -22,12 +24,15 @@ const choiceId = z
   .regex(CHOICE_ID_PATTERN, "invalidChoice");
 
 /**
- * One answer: a choice ID (multiple choice), a boolean (true/false) or a list of distinct
- * choice IDs (multiple select). Whether it fits its question is checked on the server against
- * the stored question; a wrong shape is scored as wrong rather than rejected.
+ * One answer: a choice ID (multiple choice), a boolean (true/false), a list of distinct choice IDs
+ * (multiple select) or text (short answer, scenario). Whether it fits its question is checked on the
+ * server against the stored question: a wrong shape for an objective question is scored as wrong; a
+ * written question refuses anything but text within its limit. The limit here is only a ceiling on
+ * raw text: the real one is counted after cleaning, per question.
  */
 export const attemptAnswerSchema = z.union([
   choiceId,
+  z.string("invalidAnswer").max(WRITTEN_ANSWER_LIMITS.scenarioMaxChars * 2, "answerTooLong"),
   z.boolean("invalidChoice"),
   z
     .array(choiceId)
@@ -67,6 +72,10 @@ export const takeableAssessmentSchema = z.object({
   attemptsUsed: z.number().int(),
   /** An attempt the candidate started and can still continue. */
   openAttemptId: z.uuid().nullable(),
+  /** Written questions, whose answers reviewers at the owning company read (Milestone 13). */
+  writtenQuestionCount: z.number().int().min(0).default(0),
+  /** The company that owns the assessment; null for platform assessments. */
+  ownerCompanyName: z.string().nullable().default(null),
 });
 export type TakeableAssessment = z.infer<typeof takeableAssessmentSchema>;
 
@@ -90,6 +99,17 @@ export const attemptQuestionSchema = z.discriminatedUnion("kind", [
     choices: z.array(z.object({ id: z.string(), text: z.string() })),
   }),
   z.object({ id: z.uuid(), position: z.number().int(), kind: z.literal("true_false"), prompt: z.string() }),
+  /** Written questions never carry their expected criteria: only what the candidate must answer. */
+  z.object({ id: z.uuid(), position: z.number().int(), kind: z.literal("short_answer"), prompt: z.string(), maxChars: z.number().int().positive() }),
+  z.object({
+    id: z.uuid(),
+    position: z.number().int(),
+    kind: z.literal("scenario"),
+    scenario: z.string(),
+    /** The task. */
+    prompt: z.string(),
+    maxChars: z.number().int().positive(),
+  }),
 ]);
 export type AttemptQuestion = z.infer<typeof attemptQuestionSchema>;
 
@@ -133,5 +153,12 @@ export const attemptResultSchema = z.object({
       percent: z.number().min(0).max(100),
     }),
   ),
+  /**
+   * Written questions in this attempt, or null when it has none. While they wait for evaluation and
+   * review, `state` is `awaitingReview` and no percent or skill result is shown.
+   */
+  written: z.object({ questionCount: z.number().int(), answeredCount: z.number().int() }).nullable().default(null),
+  /** The inviting company's name, for an invited attempt. */
+  companyName: z.string().nullable().default(null),
 });
 export type AttemptResult = z.infer<typeof attemptResultSchema>;

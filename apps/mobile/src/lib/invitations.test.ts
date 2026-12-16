@@ -68,7 +68,7 @@ describe("sortInvitations and openInvitationCount", () => {
 
 describe("previewLines", () => {
   it("lists the score, pass or fail with the passing score, each skill, how the test is run, and answers never shared", () => {
-    const lines = previewLines(en, consent());
+    const lines = previewLines(en, consent(), "Acme");
     expect(lines.map((l) => [l.text, l.shared])).toEqual([
       [en("myInvitations.preview.score"), true],
       [en("myInvitations.preview.passed", { score: 60 }), true],
@@ -82,15 +82,24 @@ describe("previewLines", () => {
 
   it("states how the test is run without a time limit for older versions, in both languages", () => {
     for (const t of [en, sq]) {
-      const lines = previewLines(t, consent({ shown: { ...consent().shown, conditions: { questionCount: 8, durationMinutes: null } } }));
+      const lines = previewLines(t, consent({ shown: { ...consent().shown, conditions: { questionCount: 8, durationMinutes: null } } }), "Acme");
       expect(lines.find((l) => l.key === "conditions")).toEqual({ key: "conditions", text: t("myInvitations.preview.conditionsNoLimit", { count: 8 }), shared: true });
     }
   });
 
   it("says there is no pass or fail without a passing score, in both languages", () => {
     for (const t of [en, sq]) {
-      const lines = previewLines(t, consent({ passingScore: null, shown: { ...consent().shown, passed: false } }));
+      const lines = previewLines(t, consent({ passingScore: null, shown: { ...consent().shown, passed: false } }), "Acme");
       expect(lines[1]).toEqual({ key: "passed", text: t("myInvitations.preview.noPassingScore"), shared: false });
+    }
+  });
+
+  it("says reviewers at the company read written answers, and how they are evaluated, in both languages", () => {
+    for (const t of [en, sq]) {
+      const lines = previewLines(t, consent({ shown: { ...consent().shown, writtenAnswers: true } }), "Acme");
+      expect(lines.find((l) => l.key === "answers")).toEqual({ key: "answers", text: t("myInvitations.preview.writtenAnswers", { company: "Acme" }), shared: true });
+      expect(lines.find((l) => l.key === "conditions")?.text).toBe(t("myInvitations.preview.conditionsReviewed", { count: 12, minutes: 20 }));
+      expect(lines.find((l) => l.key === "answers")?.text).toContain("Acme");
     }
   });
 });

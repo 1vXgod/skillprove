@@ -1,18 +1,29 @@
 "use client";
 
-import { answersToSubmit, formatCountdown, isAnswered, secondsLeft, toggleChoice, unansweredCount, type Answers } from "@skillprove/assessment-engine";
+import {
+  answersToSubmit,
+  formatCountdown,
+  isAnswered,
+  secondsLeft,
+  toggleChoice,
+  unansweredObjectiveCount,
+  unansweredWrittenCount,
+  writtenAnswerLength,
+  type Answers,
+} from "@skillprove/assessment-engine";
+import { formatNumber } from "@skillprove/shared/i18n";
 import { ApiClientError } from "@skillprove/api-client";
 import type { AttemptAnswer, AttemptQuestion, CandidateAttempt } from "@skillprove/validation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clearAnswers, loadAnswers, saveAnswers } from "../../lib/attempt-store";
 import { useI18n } from "../../lib/i18n";
 import { errorMessage, queryKeys, useApiClient } from "../../lib/use-api";
 import { cn } from "../../lib/cn";
 import { ChevronLeftIcon, ChevronRightIcon, ClipboardIcon, ClockIcon } from "../icons";
 import { ResultView } from "./result-view";
-import { Alert, Badge, Button, buttonClasses, Card, CardContent, Checkbox, Dialog, EmptyState, Progress, Radio, RadioGroup, Skeleton } from "../ui";
+import { Alert, Badge, Button, buttonClasses, Card, CardContent, Checkbox, Dialog, EmptyState, Progress, Radio, RadioGroup, Skeleton, Textarea } from "../ui";
 
 /**
  * Taking an attempt on the web (Milestone 7, slice 18), as slice 14 on mobile. The attempt is
@@ -104,7 +115,27 @@ function Taking({ attempt }: { attempt: CandidateAttempt }) {
   const [timeUp, setTimeUp] = useState(false);
   const left = secondsLeft(attempt.expiresAt, useNow());
 
-  useEffect(() => saveAnswers(attempt.id, questions, answers), [attempt.id, questions, answers]);
+  // Saved a second after the last change, and at once when the tab is hidden or closed, so long
+  // written answers do not rewrite storage on every key.
+  const [saveFailed, setSaveFailed] = useState(false);
+  const latest = useRef(answers);
+  useEffect(() => {
+    latest.current = answers;
+  }, [answers]);
+  useEffect(() => {
+    const timer = setTimeout(() => setSaveFailed(!saveAnswers(attempt.id, questions, answers)), 1000);
+    return () => clearTimeout(timer);
+  }, [attempt.id, questions, answers]);
+  useEffect(() => {
+    const flush = () => setSaveFailed(!saveAnswers(attempt.id, questions, latest.current));
+    const onHidden = () => document.visibilityState === "hidden" && flush();
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHidden);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHidden);
+    };
+  }, [attempt.id, questions]);
 
   const submit = useMutation({
     mutationFn: () => client.submitAttempt(attempt.id, answersToSubmit(answers)),
@@ -131,7 +162,9 @@ function Taking({ attempt }: { attempt: CandidateAttempt }) {
   }, [timeUp, send]);
 
   const answer = (questionId: string, value: AttemptAnswer) => setAnswers((current) => ({ ...current, [questionId]: value }));
-  const unanswered = unansweredCount(questions, answers);
+  const unanswered = unansweredObjectiveCount(questions, answers);
+  const unansweredWritten = unansweredWrittenCount(questions, answers);
+  const answeredCount = questions.filter((q) => isAnswered(answers[q.id])).length;
   const questionOf = (i: number) => t("take.questionOf", { current: i + 1, total: questions.length });
 
   const header = (
@@ -153,6 +186,8 @@ function Taking({ attempt }: { attempt: CandidateAttempt }) {
           </div>
         )}
       </div>
+      <p className="type-body-small text-muted-foreground">{t("take.answeredProgress", { answered: answeredCount, total: questions.length })}</p>
+      {saveFailed && <Alert tone="warning">{t("take.draftNotSaved")}</Alert>}
       {timeUp && submit.isPending && <Alert tone="info">{t("take.timeUp")}</Alert>}
       {submit.isError && <Alert tone="error">{errorMessage(t, submit.error)}</Alert>}
     </div>
@@ -175,7 +210,10 @@ function Taking({ attempt }: { attempt: CandidateAttempt }) {
         </>
       }
     >
-      {unanswered > 0 && <Alert tone="warning">{t("take.submitUnanswered", { count: unanswered })}</Alert>}
+      <div className="flex flex-col gap-2">
+        {unanswered > 0 && <Alert tone="warning">{t("take.submitUnanswered", { count: unanswered })}</Alert>}
+        {unansweredWritten > 0 && <Alert tone="warning">{t("take.submitUnansweredWritten", { count: unansweredWritten })}</Alert>}
+      </div>
     </Dialog>
   );
 
@@ -229,7 +267,14 @@ function Taking({ attempt }: { attempt: CandidateAttempt }) {
       <Progress value={((index + 1) / questions.length) * 100} label={questionOf(index)} />
       <Card>
         <CardContent className="pt-6 sm:p-8">
-          <QuestionView key={question.id} question={question} value={answers[question.id]} label={questionOf(index)} onAnswer={(value) => answer(question.id, value)} />
+          <QuestionView
+            key={question.id}
+            question={question}
+            value={answers[question.id]}
+            label={questionOf(index)}
+            saved={!saveFailed}
+            onAnswer={(value) => answer(question.id, value)}
+          />
         </CardContent>
       </Card>
       <div className="flex justify-between gap-3">
@@ -252,17 +297,45 @@ function Taking({ attempt }: { attempt: CandidateAttempt }) {
   );
 }
 
-function QuestionView({ question, value, label, onAnswer }: { question: AttemptQuestion; value: AttemptAnswer | undefined; label: string; onAnswer: (value: AttemptAnswer) => void }) {
+function QuestionView({
+  question,
+  value,
+  label,
+  saved,
+  onAnswer,
+}: {
+  question: AttemptQuestion;
+  value: AttemptAnswer | undefined;
+  label: string;
+  saved: boolean;
+  onAnswer: (value: AttemptAnswer) => void;
+}) {
   const { t } = useI18n();
   const name = `q-${question.id}`;
+  const written = question.kind === "short_answer" || question.kind === "scenario";
+  const instruction = written ? "take.writtenInstruction" : question.kind === "multiple_select" ? "take.selectAll" : "take.selectOne";
   const prompt = (
     <div className="flex flex-col gap-2">
       <p className="type-label text-primary">{label}</p>
-      <h2 className="type-h3 text-foreground">{question.prompt}</h2>
-      <p className="type-body-small text-muted-foreground">{t(question.kind === "multiple_select" ? "take.selectAll" : "take.selectOne")}</p>
+      {question.kind === "scenario" && (
+        <div className="flex flex-col gap-1 rounded-lg bg-muted p-4">
+          <p className="type-label text-muted-foreground">{t("take.writtenScenario")}</p>
+          <p className="type-body whitespace-pre-line text-foreground">{question.scenario}</p>
+        </div>
+      )}
+      <h2 className="type-h3 whitespace-pre-line text-foreground">{question.prompt}</h2>
+      <p className="type-body-small text-muted-foreground">{t(instruction)}</p>
     </div>
   );
   switch (question.kind) {
+    case "short_answer":
+    case "scenario":
+      return (
+        <div className="flex flex-col gap-4">
+          {prompt}
+          <WrittenAnswer max={question.maxChars} value={typeof value === "string" ? value : ""} saved={saved} onChange={onAnswer} />
+        </div>
+      );
     case "multiple_choice":
       return (
         <div className="flex flex-col gap-4">
@@ -303,4 +376,36 @@ function QuestionView({ question, value, label, onAnswer }: { question: AttemptQ
         </div>
       );
   }
+}
+
+/**
+ * A written answer: a growing text box, the character count against the limit (counted as the
+ * server counts it, after cleaning), and where the draft is kept. The box stops input at the limit,
+ * so an answer is never cut short later. Screen readers hear the count only near and at the limit.
+ */
+function WrittenAnswer({ max, value, saved, onChange }: { max: number; value: string; saved: boolean; onChange: (value: string) => void }) {
+  const { t, locale } = useI18n();
+  const count = writtenAnswerLength(value);
+  const near = count >= max * 0.9;
+  return (
+    <div className="flex flex-col gap-2">
+      <Textarea
+        label={t("take.writtenLabel")}
+        placeholder={t("take.writtenPlaceholder")}
+        value={value}
+        rows={8}
+        maxLength={max}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p aria-hidden="true" data-testid="written-counter" className={cn("type-body-small tabular-nums", near ? "text-warning" : "text-muted-foreground")}>
+          {t("take.writtenCounter", { count: formatNumber(locale, count), max: formatNumber(locale, max) })}
+        </p>
+        {saved && value && <p className="type-body-small text-muted-foreground">{t("take.draftSaved")}</p>}
+      </div>
+      <p className="sr-only" aria-live="polite">
+        {count >= max ? t("take.writtenCounter", { count: formatNumber(locale, count), max: formatNumber(locale, max) }) : near ? t("take.writtenNearLimit") : ""}
+      </p>
+    </div>
+  );
 }

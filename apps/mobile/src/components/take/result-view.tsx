@@ -31,14 +31,16 @@ export function ResultView({ attemptId, title, invitationId = null }: { attemptI
   const scored = result.data?.state === "scored";
   const passport = useQuery({ queryKey: queryKeys.passport(locale), queryFn: client.getSkillPassport, enabled: scored, retry: false });
 
-  // A new result changes the Skill Passport and the attempt counts in the list.
+  // A new result changes the Skill Passport and the attempt counts in the list. While written
+  // answers await review, the objective part may already have changed the passport.
+  const settled = scored || result.data?.state === "awaitingReview";
   useEffect(() => {
-    if (!scored) return;
+    if (!settled) return;
     void queryClient.invalidateQueries({ queryKey: queryKeys.passport(locale) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.takeable(locale) });
     // Scoring an invited attempt completes its invitation.
     if (invitationId) void queryClient.invalidateQueries({ queryKey: queryKeys.myAssessmentInvitationsAll });
-  }, [scored, queryClient, locale, invitationId]);
+  }, [settled, queryClient, locale, invitationId]);
 
   const heading = (
     <AppText variant="h1" accessibilityRole="header">
@@ -69,6 +71,23 @@ export function ResultView({ attemptId, title, invitationId = null }: { attemptI
           <AppText variant="h3">{t("take.calculating")}</AppText>
           <AppText tone="mutedForeground">{t("take.calculatingBody")}</AppText>
         </View>
+      </View>
+    );
+  }
+  if (result.data.state === "awaitingReview") {
+    // Written answers wait for AI evaluation and a person's check: nothing is shown until then.
+    return (
+      <View style={styles.gap}>
+        {heading}
+        <View style={styles.calculating} accessibilityLiveRegion="polite">
+          <AppText variant="h3">{t("take.awaitingReviewTitle")}</AppText>
+          <AppText tone="mutedForeground">{t("take.awaitingReviewBody")}</AppText>
+          {result.data.companyName ? <AppText tone="mutedForeground">{t("take.awaitingReviewInvitation", { company: result.data.companyName })}</AppText> : null}
+          <AppText variant="bodySmall" tone="mutedForeground">
+            {t("take.awaitingReviewPassport")}
+          </AppText>
+        </View>
+        {actions}
       </View>
     );
   }

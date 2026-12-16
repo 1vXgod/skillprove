@@ -753,6 +753,94 @@ test.describe("assessments to take", () => {
     await expect(page.getByText(t("take.failedBody"))).toBeVisible();
   });
 
+  // Milestone 13, slice 3: written questions.
+  const SHORT = "dddddddd-dddd-4ddd-8ddd-ddddddddddd4";
+  const SCENARIO = "dddddddd-dddd-4ddd-8ddd-ddddddddddd5";
+  const writtenAttempt = (id: string, overrides: Record<string, unknown> = {}) =>
+    attempt({
+      id,
+      questions: [
+        { id: "dddddddd-dddd-4ddd-8ddd-ddddddddddd2", position: 1, kind: "true_false", prompt: "JavaScript është i njëjtë me Java." },
+        { id: SHORT, position: 2, kind: "short_answer", prompt: "Çfarë bën një indeks në bazë të dhënash?", maxChars: 1500 },
+        { id: SCENARIO, position: 3, kind: "scenario", scenario: "Një klient shkruan se porosia është vonuar një javë.", prompt: "Shkruaj përgjigjen që do t'i dërgoje.", maxChars: 4000 },
+      ],
+      ...overrides,
+    });
+
+  test("says before starting that reviewers at the company read written answers", async ({ page }) => {
+    await mockApi(page, { "GET /me/assessments": () => okJson({ items: [item({ writtenQuestionCount: 2, ownerCompanyName: "Teknika" })] }) });
+    await page.goto(`${HARNESS}?screen=take`);
+    await hydrated(page);
+    await page.getByRole("button", { name: `${t("take.start")}: JavaScript basics` }).click();
+    await expect(page.getByRole("dialog").getByText(t("take.writtenNotice", { company: "Teknika" }))).toBeVisible();
+  });
+
+  test("takes written questions: counter, draft kept on reload, a warning for the empty one, then awaiting review", async ({ page }) => {
+    const id = "c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2";
+    const requests = await mockApi(page, {
+      [`GET /me/attempts/${id}`]: () => okJson(writtenAttempt(id)),
+      [`POST /me/attempts/${id}/submit`]: () => okJson(writtenAttempt(id, { status: "SUBMITTED", submittedAt: new Date().toISOString(), questions: [] })),
+      [`GET /me/attempts/${id}/result`]: () =>
+        okJson(result(id, { state: "awaitingReview", scoredAt: null, percent: null, skills: [], written: { questionCount: 2, answeredCount: 1 }, companyName: "Teknika" })),
+      "GET /me/skill-passport": () => okJson(passport),
+    });
+    await page.goto(`${HARNESS}?screen=attempt&id=${id}`);
+    await hydrated(page);
+    await page.getByLabel(t("take.answerFalse")).check();
+    await page.getByRole("button", { name: t("take.next") }).click();
+    await page.getByRole("button", { name: t("take.next") }).click();
+
+    // The scenario, the task and a box that counts as the server does.
+    await expect(page.getByText(t("take.writtenScenario"))).toBeVisible();
+    const box = page.getByLabel(t("take.writtenLabel"));
+    const answer = "Më vjen keq për vonesën.\nPorosia niset nesër.";
+    await box.fill(`  ${answer}  `);
+    // Counted after cleaning: the spaces around the answer do not count. The number format is the browser's.
+    const counter = page.getByTestId("written-counter");
+    await expect(counter).toHaveText(new RegExp(`^${answer.length} nga 4\\D?000$`));
+    await expect(box).toHaveAttribute("maxlength", "4000");
+    await expect(page.getByText(t("take.draftSaved"))).toBeVisible();
+
+    // The draft survives a reload.
+    await page.reload();
+    await hydrated(page);
+    await page.getByRole("button", { name: t("take.next") }).click();
+    await page.getByRole("button", { name: t("take.next") }).click();
+    await expect(page.getByLabel(t("take.writtenLabel"))).toHaveValue(`  ${answer}  `);
+    await expect(page.getByText(t("take.answeredProgress", { answered: 2, total: 3 }))).toBeVisible();
+
+    await page.getByRole("button", { name: t("take.review") }).click();
+    await page.getByRole("button", { name: t("take.submit") }).click();
+    const dialog = page.getByRole("dialog", { name: t("take.submitConfirmTitle") });
+    await expect(dialog.getByText(t("take.submitUnansweredWritten", { count: 1 }))).toBeVisible();
+    await expect(dialog.getByText(t("take.submitUnanswered", { count: 1 }))).toHaveCount(0);
+    await dialog.getByRole("button", { name: t("take.submit") }).click();
+
+    await expect(page.getByText(t("take.awaitingReviewTitle"))).toBeVisible();
+    await expect(page.getByText(t("take.awaitingReviewBody"))).toBeVisible();
+    await expect(page.getByText(t("take.awaitingReviewInvitation", { company: "Teknika" }))).toBeVisible();
+    await expect(page.getByText(t("take.awaitingReviewPassport"))).toBeVisible();
+    await expect(page.getByText(t("take.overall"))).toHaveCount(0);
+    const submit = requests.find((r) => r.method === "POST");
+    expect(submit?.body).toEqual({ answers: { "dddddddd-dddd-4ddd-8ddd-ddddddddddd2": false, [SCENARIO]: `  ${answer}  ` } });
+    // The draft is deleted after submit.
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("sp-attempt-answers.")))).toEqual([]);
+  });
+
+  test("fits a written question on a 360 px screen without sideways scrolling", async ({ page }) => {
+    const id = "c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3";
+    await page.setViewportSize({ width: 360, height: 780 });
+    await mockApi(page, { [`GET /me/attempts/${id}`]: () => okJson(writtenAttempt(id)) });
+    await page.goto(`${HARNESS}?screen=attempt&id=${id}`);
+    await hydrated(page);
+    await page.getByRole("button", { name: t("take.next") }).click();
+    await page.getByRole("button", { name: t("take.next") }).click();
+    await page.getByLabel(t("take.writtenLabel")).fill("Një përgjigje e gjatë. ".repeat(40));
+    await expect(page.getByText(t("take.writtenScenario"))).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    if (SCREENSHOT_DIR) await page.screenshot({ path: `${SCREENSHOT_DIR}/take-written-360.png`, fullPage: true });
+  });
+
   test("says so when there is nothing to take", async ({ page }) => {
     await mockApi(page, { "GET /me/assessments": () => okJson({ items: [] }) });
     await page.goto(`${HARNESS}?screen=take`);

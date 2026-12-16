@@ -19,6 +19,8 @@ export interface InvitationConsentInput {
 export interface InvitationConditions {
   questionCount: number;
   durationMinutes: number | null;
+  /** Written questions, whose answers the company's reviewers read. Not part of `shown.conditions`. */
+  writtenQuestionCount?: number;
 }
 
 export function buildInvitationConsent(
@@ -41,6 +43,8 @@ export function buildInvitationConsent(
       answers: false as const,
       // Assessment integrity, item 4: the company also sees how the test was run.
       conditions: { questionCount: conditions.questionCount, durationMinutes: conditions.durationMinutes },
+      // Milestone 13: only when there are written questions, so other previews keep their fingerprint.
+      ...((conditions.writtenQuestionCount ?? 0) > 0 ? { writtenAnswers: true as const } : {}),
     },
     retake: { notice: retakeNotice, skillIds: skills.map((s) => s.skillId) },
   };

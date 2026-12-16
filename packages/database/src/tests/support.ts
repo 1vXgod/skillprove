@@ -188,17 +188,31 @@ export const SECRET = "secret-answer-material";
  * authoring API uses, so the fixture cannot drift into data that scoring would refuse.
  * Correct answers: multiple choice "B", true/false false, multiple select "A" and "C".
  */
-export function fixtureQuestionContents(skillId: string, options: { withWrittenQuestion?: boolean } = {}): QuestionContent[] {
+export function fixtureQuestionContents(
+  skillId: string,
+  options: { withWrittenQuestion?: boolean; written?: readonly ("short_answer" | "scenario")[]; objective?: boolean } = {},
+): QuestionContent[] {
   const choices = [
     { id: "A", text: "One" },
     { id: "B", text: "Two" },
     { id: "C", text: "Three" },
   ];
   const common = { skillId, difficulty: "INTERMEDIATE", estimatedMinutes: 1, explanation: SECRET };
+  const writtenBase = { skillId, difficulty: "INTERMEDIATE", estimatedMinutes: 5 };
   const contents: unknown[] = [
-    { ...common, kind: "multiple_choice", prompt: "Pick two.", choices, correctChoiceId: "B" },
-    { ...common, kind: "true_false", prompt: "The sky is green.", correct: false },
-    { ...common, kind: "multiple_select", prompt: "Pick one and three.", choices, correctChoiceIds: ["A", "C"] },
+    ...(options.objective === false
+      ? []
+      : [
+          { ...common, kind: "multiple_choice", prompt: "Pick two.", choices, correctChoiceId: "B" },
+          { ...common, kind: "true_false", prompt: "The sky is green.", correct: false },
+          { ...common, kind: "multiple_select", prompt: "Pick one and three.", choices, correctChoiceIds: ["A", "C"] },
+        ]),
+    // Milestone 13: written questions. Their expected criteria hold SECRET, which must never reach a candidate.
+    ...(options.written ?? []).map((kind) =>
+      kind === "short_answer"
+        ? { ...writtenBase, kind, prompt: "Explain an index.", expectedCriteria: [SECRET, "Names a cost"] }
+        : { ...writtenBase, kind, scenario: "A customer is waiting.", task: "Write your reply.", expectedCriteria: [SECRET] },
+    ),
     ...(options.withWrittenQuestion
       ? [
           {
@@ -229,6 +243,12 @@ export async function createObjectiveAssessment(
     visibility?: "PUBLIC" | "INVITE_ONLY";
     publish?: boolean;
     withWrittenQuestion?: boolean;
+    /** Written questions after the objective ones (Milestone 13). */
+    written?: readonly ("short_answer" | "scenario")[];
+    /** False leaves out the three objective questions. */
+    objective?: boolean;
+    /** Makes it a company-owned assessment, which written questions require. */
+    ownerCompanyId?: string;
     maxAttempts?: number;
     durationMinutes?: number | null;
     attemptTtlHours?: number | null;
@@ -240,10 +260,12 @@ export async function createObjectiveAssessment(
   },
 ) {
   const assessment = await db.assessment.create({
-    data: { ownerType: "PLATFORM", visibility: options.visibility ?? "PUBLIC" },
+    data: options.ownerCompanyId
+      ? { ownerType: "COMPANY", ownerCompanyId: options.ownerCompanyId, visibility: options.visibility ?? "PUBLIC" }
+      : { ownerType: "PLATFORM", visibility: options.visibility ?? "PUBLIC" },
   });
   // Encoded exactly as the authoring API stores questions.
-  const questions = fixtureQuestionContents(options.skillId, { withWrittenQuestion: options.withWrittenQuestion }).map((content, i) => {
+  const questions = fixtureQuestionContents(options.skillId, { withWrittenQuestion: options.withWrittenQuestion, written: options.written, objective: options.objective }).map((content, i) => {
     const row = encodeQuestion(content) as QuestionRow;
     return { ...row, position: i + 1, options: row.options as Prisma.InputJsonValue, answerKey: row.answerKey as Prisma.InputJsonValue };
   });

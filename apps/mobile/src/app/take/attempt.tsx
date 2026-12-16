@@ -5,14 +5,25 @@ import type { AttemptAnswer, AttemptQuestion, CandidateAttempt } from "@skillpro
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { AppState, Pressable, StyleSheet, View } from "react-native";
 import { Screen } from "../../components/shell/screen";
 import { SignedInGate } from "../../components/shell/signed-in-gate";
 import { ResultView } from "../../components/take/result-view";
-import { Alert, AppText, Badge, Button, Card, Checkbox, EmptyState, Modal, Progress, RadioGroup, Skeleton } from "../../components/ui";
+import { Alert, AppText, Badge, Button, Card, Checkbox, EmptyState, Modal, Progress, RadioGroup, Skeleton, Textarea } from "../../components/ui";
 import { OfflineNotice, QueryState } from "../../components/query-state";
-import { answersToSubmit, formatCountdown, isAnswered, secondsLeft, toggleChoice, unansweredCount, type Answers } from "@skillprove/assessment-engine";
-import { clearAnswers, loadAnswers, saveAnswers } from "../../lib/attempt-store";
+import {
+  answersToSubmit,
+  formatCountdown,
+  isAnswered,
+  secondsLeft,
+  toggleChoice,
+  unansweredObjectiveCount,
+  unansweredWrittenCount,
+  writtenAnswerLength,
+  type Answers,
+} from "@skillprove/assessment-engine";
+import { formatNumber } from "@skillprove/shared/i18n";
+import { cleanUpDrafts, clearAnswers, loadAnswers, saveAnswers } from "../../lib/attempt-store";
 import { invitationRoute } from "../../lib/invitations";
 import { errorMessage, queryKeys, useApiClient } from "../../lib/use-api";
 import { useI18n, useTheme } from "../../theme/preferences-provider";
@@ -80,7 +91,8 @@ function useNow() {
 
 /**
  * Taking an attempt: one question per screen, then a review, then submit. Answers stay on the
- * phone (saved to its secure store after every change) until submit. The countdown runs to the
+ * phone (in a draft file, a second after the last change and at once when the app goes to the
+ * background) until submit, which deletes the draft. The countdown runs to the
  * server's deadline using the phone's clock, so a wrong phone clock shows the wrong time; the
  * server alone decides, and still accepts a submit for 30 seconds after the deadline.
  */
@@ -110,9 +122,29 @@ function Taking({ attempt }: { attempt: CandidateAttempt }) {
     };
   }, [attempt.id, questions]);
 
+  // Drafts of attempts that are over, left by a crash or an older version, are removed here.
   useEffect(() => {
-    if (loaded) void saveAnswers(attempt.id, questions, answers);
+    void cleanUpDrafts(attempt.id);
+  }, [attempt.id]);
+
+  const [saved, setSaved] = useState(true);
+  const latest = useRef(answers);
+  useEffect(() => {
+    latest.current = answers;
+  }, [answers]);
+  useEffect(() => {
+    if (!loaded) return;
+    const timer = setTimeout(() => void saveAnswers(attempt.id, questions, answers).then(setSaved), 1000);
+    return () => clearTimeout(timer);
   }, [loaded, attempt.id, questions, answers]);
+  // Leaving the app saves at once, since iOS may close it in the background.
+  useEffect(() => {
+    if (!loaded) return;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") void saveAnswers(attempt.id, questions, latest.current).then(setSaved);
+    });
+    return () => subscription.remove();
+  }, [loaded, attempt.id, questions]);
 
   const submit = useMutation({
     mutationFn: () => client.submitAttempt(attempt.id, answersToSubmit(answers)),
@@ -171,6 +203,9 @@ function Taking({ attempt }: { attempt: CandidateAttempt }) {
           </View>
         )}
       </View>
+      <AppText variant="bodySmall" tone="mutedForeground">
+        {t("take.answeredProgress", { answered: questions.filter((q) => isAnswered(answers[q.id])).length, total: questions.length })}
+      </AppText>
       {autoSubmitted.current && submit.isPending && <Alert tone="info" message={t("take.timeUp")} />}
       {submit.isError && <Alert tone="error" message={errorMessage(t, submit.error)} />}
       {/* A submit sent offline waits and goes out when the connection returns. */}
@@ -192,7 +227,14 @@ function Taking({ attempt }: { attempt: CandidateAttempt }) {
         </View>
       }
     >
-      {unansweredCount(questions, answers) > 0 && <Alert tone="warning" message={t("take.submitUnanswered", { count: unansweredCount(questions, answers) })} />}
+      <View style={styles.gapSmall}>
+        {unansweredObjectiveCount(questions, answers) > 0 && (
+          <Alert tone="warning" message={t("take.submitUnanswered", { count: unansweredObjectiveCount(questions, answers) })} />
+        )}
+        {unansweredWrittenCount(questions, answers) > 0 && (
+          <Alert tone="warning" message={t("take.submitUnansweredWritten", { count: unansweredWrittenCount(questions, answers) })} />
+        )}
+      </View>
     </Modal>
   );
 
@@ -247,7 +289,7 @@ function Taking({ attempt }: { attempt: CandidateAttempt }) {
         <Progress value={((index + 1) / questions.length) * 100} label={t("take.questionOf", { current: index + 1, total: questions.length })} />
       </View>
       <Card>
-        <QuestionView question={question} value={answers[question.id]} onAnswer={(value) => answer(question.id, value)} />
+        <QuestionView key={question.id} question={question} value={answers[question.id]} saved={saved} onAnswer={(value) => answer(question.id, value)} />
       </Card>
       <View style={styles.navRow}>
         <View style={styles.flex}>
@@ -266,14 +308,42 @@ function Taking({ attempt }: { attempt: CandidateAttempt }) {
   );
 }
 
-function QuestionView({ question, value, onAnswer }: { question: AttemptQuestion; value: AttemptAnswer | undefined; onAnswer: (value: AttemptAnswer) => void }) {
+function QuestionView({
+  question,
+  value,
+  saved,
+  onAnswer,
+}: {
+  question: AttemptQuestion;
+  value: AttemptAnswer | undefined;
+  saved: boolean;
+  onAnswer: (value: AttemptAnswer) => void;
+}) {
   const { t } = useI18n();
+  const { colors } = useTheme();
   const prompt = (
     <AppText variant="h3" accessibilityRole="header">
       {question.prompt}
     </AppText>
   );
   switch (question.kind) {
+    case "short_answer":
+    case "scenario":
+      return (
+        <View style={styles.gap}>
+          {question.kind === "scenario" && (
+            <View style={[styles.scenario, { backgroundColor: colors.muted }]}>
+              <AppText variant="label" tone="mutedForeground">
+                {t("take.writtenScenario")}
+              </AppText>
+              <AppText>{question.scenario}</AppText>
+            </View>
+          )}
+          {prompt}
+          <AppText tone="mutedForeground">{t("take.writtenInstruction")}</AppText>
+          <WrittenAnswer max={question.maxChars} value={typeof value === "string" ? value : ""} saved={saved} onChange={onAnswer} />
+        </View>
+      );
     case "multiple_choice":
       return (
         <View style={styles.gap}>
@@ -324,7 +394,42 @@ function QuestionView({ question, value, onAnswer }: { question: AttemptQuestion
   }
 }
 
+/**
+ * A written answer: the text box, the count against the limit (counted as the server counts it,
+ * after cleaning) and whether the draft is saved. The box stops input at the limit, so an answer is
+ * never cut short later. VoiceOver hears the count only near and at the limit.
+ */
+function WrittenAnswer({ max, value, saved, onChange }: { max: number; value: string; saved: boolean; onChange: (value: string) => void }) {
+  const { t, locale } = useI18n();
+  const { colors } = useTheme();
+  const count = writtenAnswerLength(value);
+  const near = count >= max * 0.9;
+  const counter = t("take.writtenCounter", { count: formatNumber(locale, count), max: formatNumber(locale, max) });
+  return (
+    <View style={styles.gapSmall}>
+      <Textarea label={t("take.writtenLabel")} placeholder={t("take.writtenPlaceholder")} value={value} maxLength={max} onChangeText={onChange} />
+      <View style={styles.counterRow}>
+        <AppText
+          variant="bodySmall"
+          accessibilityLiveRegion={near ? "polite" : "none"}
+          accessibilityLabel={count >= max ? counter : near ? t("take.writtenNearLimit") : counter}
+          style={{ color: near ? colors.warning : colors.mutedForeground, fontVariant: ["tabular-nums"] }}
+        >
+          {counter}
+        </AppText>
+        {saved && value ? (
+          <AppText variant="bodySmall" tone="mutedForeground">
+            {t("take.draftSaved")}
+          </AppText>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  scenario: { gap: spacing[1], borderRadius: radius.lg, padding: spacing[4] },
+  counterRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: spacing[2] },
   gap: { gap: spacing[4] },
   gapSmall: { gap: spacing[2] },
   flex: { flex: 1 },

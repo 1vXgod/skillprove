@@ -119,6 +119,12 @@ export const invitationConsentSchema = z.object({
     answers: z.literal(false),
     /** How the test is run, which the company also sees next to the result. */
     conditions: testConditionsSchema,
+    /**
+     * Present (true) only when the assessment has written questions: reviewers at the company read
+     * those answers, after AI evaluation (Milestone 13). Left out otherwise, so earlier previews
+     * keep their fingerprint.
+     */
+    writtenAnswers: z.literal(true).optional(),
   }),
   /** The retake rule: this attempt can replace the earlier verified result for these skills. */
   retake: z.object({ notice: z.string().min(1), skillIds: z.array(z.uuid()) }),

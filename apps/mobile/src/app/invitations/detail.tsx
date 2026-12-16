@@ -182,7 +182,7 @@ function Answer({
           {t("myInvitations.previewNote")}
         </AppText>
         <View style={styles.lines}>
-          {previewLines(t, preview.content).map((line) => (
+          {previewLines(t, preview.content, company).map((line) => (
             <View key={line.key} style={styles.line} accessible accessibilityLabel={`${line.text}. ${t(line.shared ? "myInvitations.shared" : "myInvitations.notShared")}`}>
               <Feather name={line.shared ? "check-circle" : "x-circle"} size={18} color={line.shared ? colors.success : colors.mutedForeground} />
               <AppText style={styles.flex}>{line.text}</AppText>

@@ -31,12 +31,14 @@ export function ResultView({ attemptId, title }: { attemptId: string; title: str
   const scored = result.data?.state === "scored";
   const passport = useQuery({ queryKey: queryKeys.passport(locale), queryFn: client.getSkillPassport, enabled: scored, retry: false });
 
-  // A new result changes the Skill Passport and the attempt counts in the list.
+  // A new result changes the Skill Passport and the attempt counts in the list. While written
+  // answers await review, the objective part may already have changed the passport.
+  const settled = scored || result.data?.state === "awaitingReview";
   useEffect(() => {
-    if (!scored) return;
+    if (!settled) return;
     void queryClient.invalidateQueries({ queryKey: queryKeys.passport(locale) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.takeable(locale) });
-  }, [scored, queryClient, locale]);
+  }, [settled, queryClient, locale]);
 
   const actions = (
     <div className="flex flex-col gap-2 sm:flex-row">
@@ -70,6 +72,21 @@ export function ResultView({ attemptId, title }: { attemptId: string; title: str
           <p className="type-body text-muted-foreground">{t("take.calculatingBody")}</p>
         </CardContent>
       </Card>
+    );
+  } else if (result.data.state === "awaitingReview") {
+    // Written answers wait for AI evaluation and a person's check: nothing is shown until then.
+    body = (
+      <>
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-10 text-center" role="status">
+            <p className="type-h3 text-foreground">{t("take.awaitingReviewTitle")}</p>
+            <p className="type-body text-muted-foreground">{t("take.awaitingReviewBody")}</p>
+            {result.data.companyName && <p className="type-body text-muted-foreground">{t("take.awaitingReviewInvitation", { company: result.data.companyName })}</p>}
+            <p className="type-body-small text-muted-foreground">{t("take.awaitingReviewPassport")}</p>
+          </CardContent>
+        </Card>
+        {actions}
+      </>
     );
   } else if (result.data.state === "failed") {
     body = (

@@ -39,6 +39,8 @@ export const VALIDATION_MESSAGES = [
   "digitsOnly",
   "invalidAmount",
   "salaryRange",
+  "answerTooLong",
+  "invalidAnswer",
 ] as const;
 export type ValidationMessage = (typeof VALIDATION_MESSAGES)[number];
 

@@ -88,6 +88,10 @@ export function TakeableList() {
       >
         {confirming?.durationMinutes ? <p className="type-body">{t("take.confirmDuration", { minutes: confirming.durationMinutes })}</p> : null}
         <p className="type-body">{t("take.confirmKeepsRunning")}</p>
+        {/* Decision 5: say who reads written answers before the candidate starts. */}
+        {confirming && confirming.writtenQuestionCount > 0 && confirming.ownerCompanyName ? (
+          <p className="type-body">{t("take.writtenNotice", { company: confirming.ownerCompanyName })}</p>
+        ) : null}
         {start.isError && <Alert tone="error">{errorMessage(t, start.error)}</Alert>}
       </Dialog>
     </>

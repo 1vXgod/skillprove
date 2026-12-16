@@ -53,7 +53,8 @@ export const openInvitationCount = (list: readonly MyAssessmentInvitation[]) => 
  * sent, so the screen shows exactly what accepting stores. Pass or fail appears only when the
  * company set a passing score; answers are always "never shared".
  */
-export function previewLines(t: Translate, content: InvitationConsent): { key: string; text: string; shared: boolean }[] {
+export function previewLines(t: Translate, content: InvitationConsent, companyName: string): { key: string; text: string; shared: boolean }[] {
+  const { conditions, writtenAnswers } = content.shown;
   return [
     { key: "score", text: t("myInvitations.preview.score"), shared: content.shown.overallScore },
     content.shown.passed && content.passingScore !== null
@@ -64,12 +65,15 @@ export function previewLines(t: Translate, content: InvitationConsent): { key: s
     {
       key: "conditions",
       text:
-        content.shown.conditions.durationMinutes === null
-          ? t("myInvitations.preview.conditionsNoLimit", { count: content.shown.conditions.questionCount })
-          : t("myInvitations.preview.conditions", { count: content.shown.conditions.questionCount, minutes: content.shown.conditions.durationMinutes }),
+        conditions.durationMinutes === null
+          ? t("myInvitations.preview.conditionsNoLimit", { count: conditions.questionCount })
+          : t(writtenAnswers ? "myInvitations.preview.conditionsReviewed" : "myInvitations.preview.conditions", { count: conditions.questionCount, minutes: conditions.durationMinutes }),
       shared: true,
     },
-    { key: "answers", text: t("myInvitations.preview.answers"), shared: content.shown.answers },
+    // Milestone 13: with written questions, the company's reviewers read those answers (decision 5).
+    writtenAnswers
+      ? { key: "answers", text: t("myInvitations.preview.writtenAnswers", { company: companyName }), shared: true }
+      : { key: "answers", text: t("myInvitations.preview.answers"), shared: content.shown.answers },
   ];
 }
 

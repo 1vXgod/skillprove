@@ -2,7 +2,7 @@ import { createSign, generateKeyPairSync, randomUUID } from "node:crypto";
 import { createPrismaClient, type PrismaClient } from "@skillprove/database";
 import { encodeQuestion } from "@skillprove/assessment-engine";
 import { attemptResultSchema, candidateAttemptSchema, questionContentSchema, takeableAssessmentListSchema } from "@skillprove/validation";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { resetClerkForTests } from "../../../lib/auth/clerk";
 import { POST as startAttemptRoute } from "./me/assessments/[assessmentId]/attempts/route";
 import { GET as listAssessments } from "./me/assessments/route";
@@ -335,5 +335,106 @@ describe.skipIf(!isLocal)("attempt API routes", () => {
     const refused = await call(startAttemptRoute, { token, method: "POST", params: { assessmentId: assessment.id } });
     expect(refused.status).toBe(409);
     expect(refused.body.error?.code).toBe("ATTEMPTS_EXHAUSTED");
+  });
+
+  describe("written questions (Milestone 13)", () => {
+    afterEach(() => {
+      delete process.env.WRITTEN_ANSWERS_TAKEABLE;
+    });
+
+    /** A company-owned public assessment with one true/false and one short answer question. */
+    async function writtenAssessment() {
+      const category = await db().skillCategory.create({ data: { slug: `category-${randomUUID()}` } });
+      const skill = await db().skill.create({
+        data: { slug: `skill-${randomUUID()}`, categoryId: category.id, translations: { create: { locale: "en", name: "Test skill" } } },
+      });
+      const company = await db().company.create({ data: { name: "Teknika", slug: `teknika-${randomUUID()}` } });
+      const assessment = await db().assessment.create({ data: { ownerType: "COMPANY", ownerCompanyId: company.id, visibility: "PUBLIC" } });
+      const contents = [
+        { kind: "true_false", prompt: "False?", correct: false, explanation: SECRET },
+        { kind: "short_answer", prompt: "Explain an index.", expectedCriteria: [SECRET] },
+      ];
+      const version = await db().assessmentVersion.create({
+        data: {
+          assessmentId: assessment.id,
+          version: 1,
+          title: "Written route test",
+          format: "MIXED",
+          difficulty: "BEGINNER",
+          maxAttempts: 2,
+          durationMinutes: 10,
+          questions: {
+            create: contents.map((question, i) => {
+              const row = encodeQuestion(questionContentSchema.parse({ ...question, skillId: skill.id, difficulty: "BEGINNER", estimatedMinutes: 1 }));
+              return {
+                position: i + 1,
+                type: row.type as "SINGLE_CHOICE" | "SHORT_TEXT",
+                prompt: row.prompt,
+                options: row.options as object,
+                answerKey: row.answerKey as object,
+                explanation: row.explanation,
+                skillId: row.skillId,
+                difficulty: "BEGINNER" as const,
+                estimatedMinutes: row.estimatedMinutes,
+              };
+            }),
+          },
+          skills: { create: { skillId: skill.id, weight: 100 } },
+        },
+      });
+      const rubric = await db().assessmentRubricVersion.create({
+        data: { assessmentVersionId: version.id, version: 1, criteria: { create: { key: "correctness", title: "Correctness", weight: 100 } } },
+      });
+      await db().assessmentRubricVersion.update({ where: { id: rubric.id }, data: { publishedAt: new Date() } });
+      await db().assessmentVersion.update({ where: { id: version.id }, data: { status: "PUBLISHED", publishedAt: new Date() } });
+      return assessment;
+    }
+
+    it("is not takeable with the switch off, and is with it on", async () => {
+      const { token } = await signedIn();
+      const assessment = await writtenAssessment();
+      const off = await call(startAttemptRoute, { token, method: "POST", params: { assessmentId: assessment.id } });
+      expect(off.status).toBe(404);
+      process.env.WRITTEN_ANSWERS_TAKEABLE = "true";
+      const listed = takeableAssessmentListSchema.parse((await call(listAssessments, { token })).body.data).items.find((a) => a.assessmentId === assessment.id);
+      expect(listed).toMatchObject({ writtenQuestionCount: 1, ownerCompanyName: "Teknika" });
+      const on = await call(startAttemptRoute, { token, method: "POST", params: { assessmentId: assessment.id } });
+      expect(on.status).toBe(201);
+      expect(on.text).not.toContain(SECRET);
+      expect(candidateAttemptSchema.parse(on.body.data).questions.find((q) => q.kind === "short_answer")).toMatchObject({ prompt: "Explain an index.", maxChars: 1500 });
+    });
+
+    it("refuses an over-long written answer with the question named, takes a large body, and waits for review", async () => {
+      process.env.WRITTEN_ANSWERS_TAKEABLE = "true";
+      const { token } = await signedIn();
+      const assessment = await writtenAssessment();
+      const attempt = candidateAttemptSchema.parse((await call(startAttemptRoute, { token, method: "POST", params: { assessmentId: assessment.id } })).body.data);
+      const short = attempt.questions.find((q) => q.kind === "short_answer")!;
+      const tf = attempt.questions.find((q) => q.kind === "true_false")!;
+      const params = { attemptId: attempt.id };
+
+      const tooLong = await call(submitRoute, { token, method: "POST", params, body: { answers: { [short.id]: "x".repeat(1501) } } });
+      expect(tooLong.status).toBe(400);
+      expect(tooLong.body).toMatchObject({ error: { code: "BAD_REQUEST", fields: { [short.id]: "answerTooLong" } } });
+
+      // Over the usual 64K, under this route's 256K: accepted (the padding is dropped by the schema).
+      holder.background = [];
+      const big = await call(submitRoute, { token, method: "POST", params, body: { answers: { [short.id]: "Indexes slow writes.", [tf.id]: false }, padding: "x".repeat(100_000) } });
+      expect(big.status).toBe(200);
+      await holder.background[0]!();
+
+      const result = attemptResultSchema.parse((await call(resultRoute, { token, params })).body.data);
+      expect(result).toMatchObject({ state: "awaitingReview", percent: null, skills: [], written: { questionCount: 1, answeredCount: 1 } });
+    });
+
+    it("refuses a body over 256K characters", async () => {
+      process.env.WRITTEN_ANSWERS_TAKEABLE = "true";
+      const { token } = await signedIn();
+      const assessment = await writtenAssessment();
+      const attempt = candidateAttemptSchema.parse((await call(startAttemptRoute, { token, method: "POST", params: { assessmentId: assessment.id } })).body.data);
+      const refused = await call(submitRoute, { token, method: "POST", params: { attemptId: attempt.id }, body: { answers: {}, padding: "x".repeat(256 * 1024) } });
+      expect(refused.status).toBe(400);
+      expect(await db().assessmentSubmission.count({ where: { attemptId: attempt.id } })).toBe(0);
+    });
   });
 });

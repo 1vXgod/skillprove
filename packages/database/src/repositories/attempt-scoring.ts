@@ -3,7 +3,8 @@ import {
   AUTO_FORMULA_VERSION,
   calculateVerifiedSkillScore,
   decodeQuestion,
-  scoreObjectiveAttempt,
+  isWrittenKind,
+  scoreObjectivePart,
   NotObjectiveError,
   type ObjectiveScore,
   type SkillEvaluationInput,
@@ -60,8 +61,8 @@ const asResult = (row: { id: string; status: string }, created: boolean): ScoreA
 /**
  * Scores a submitted attempt, once. Safe to call again and from several places at the same
  * time: a repeat returns the existing evaluation, including a FAILED one, so a permanent
- * failure is not retried. Returns null when there is nothing to score yet (the attempt is not
- * submitted, or its answers were erased). Temporary errors are thrown, record nothing, and can
+ * failure is not retried. Returns null when there is nothing to score (the attempt is not
+ * submitted, its answers were erased, or it has only written questions). Temporary errors are thrown, record nothing, and can
  * be retried. This is the evaluation pipeline: never call it with input from a request body.
  */
 export async function scoreAttempt(db: PrismaClient, attemptId: string): Promise<ScoreAttemptResult | null> {
@@ -115,7 +116,8 @@ async function scoreInTransaction(tx: Prisma.TransactionClient, attemptId: strin
 
   // Scoring is pure and happens before any write, so a permanent failure can still be
   // recorded in this same transaction.
-  let score: ObjectiveScore;
+  let score: ObjectiveScore | null;
+  let hasWritten = false;
   try {
     const questions = attempt.assessmentVersion.questions.map((row) => {
       const content = decodeQuestion(row);
@@ -124,11 +126,17 @@ async function scoreInTransaction(tx: Prisma.TransactionClient, attemptId: strin
       if (!content) throw new UnscorableAttemptError(`Question ${row.id} cannot be read for scoring.`);
       return { id: row.id, content };
     });
-    score = scoreObjectiveAttempt(questions, submission.responses as Record<string, unknown>);
+    // Milestone 13: written questions are evaluated by AI and a person, never here. Only the
+    // objective part is scored, and it alone feeds verified scores (decision 4).
+    hasWritten = questions.some((q) => isWrittenKind(q.content.kind));
+    score = scoreObjectivePart(questions, submission.responses as Record<string, unknown>);
   } catch (error) {
     if (!isPermanent(error)) throw error;
     return recordFailure(tx, { attemptId, submissionId: submission.id, rubricVersionId: attempt.rubricVersionId }, (error as Error).message);
   }
+
+  // Only written questions: there is no automatic part, so no automatic evaluation.
+  if (!score) return null;
 
   const evaluation = await tx.evaluation.create({
     data: {
@@ -177,8 +185,9 @@ async function scoreInTransaction(tx: Prisma.TransactionClient, attemptId: strin
     if (declared.has(skill.skillId)) await recalculateVerifiedScore(tx, userId, skill.skillId);
   }
   // An invited attempt freezes its result on the invitation, after the verified scores above, so
-  // the company keeps exactly this outcome whatever later attempts do.
-  await freezeInvitationResult(tx, attemptId, score.percent);
+  // the company keeps exactly this outcome whatever later attempts do. With written questions the
+  // result is frozen only after their review (slice 5), from the objective and written parts together.
+  if (!hasWritten) await freezeInvitationResult(tx, attemptId, score.percent);
 
   return { evaluationId: evaluation.id, created: true, status: "COMPLETED" };
 }

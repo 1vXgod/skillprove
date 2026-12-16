@@ -3,7 +3,7 @@ import { attemptSubmitSchema, candidateAttemptSchema } from "@skillprove/validat
 import { z } from "zod";
 import { withAuth } from "../../../../../../../lib/auth/guards";
 import { notFound, ok } from "../../../../../../../lib/http";
-import { parseBody, requireDb, type RouteContext } from "../../../../../../../lib/request";
+import { ATTEMPT_SUBMIT_MAX_BODY, parseBody, requireDb, type RouteContext } from "../../../../../../../lib/request";
 import { scheduleScoring } from "../../../../../../../lib/scoring";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 export const POST = withAuth(async (request, user, context: RouteContext<{ attemptId: string }>) => {
   const { attemptId } = await context.params;
   if (!z.uuid().safeParse(attemptId).success) throw notFound();
-  const { answers } = await parseBody(request, attemptSubmitSchema);
+  const { answers } = await parseBody(request, attemptSubmitSchema, ATTEMPT_SUBMIT_MAX_BODY);
   const db = requireDb();
   await submitAttempt(db, user.id, attemptId, answers);
   scheduleScoring(db, attemptId);

@@ -21,6 +21,12 @@ const envSchema = z.object({
   CLERK_PUBLISHABLE_KEY: z.string().min(1).optional().catch(undefined),
   CLERK_JWT_KEY: z.string().min(1).optional().catch(undefined),
   CLERK_WEBHOOK_SIGNING_SECRET: z.string().min(1).optional().catch(undefined),
+  /**
+   * Milestone 13: short answer and scenario questions become takeable only when this is "true". Off
+   * until AI evaluation and human review are built (slices 4 and 5). The database package reads the
+   * same variable when it decides what is takeable.
+   */
+  WRITTEN_ANSWERS_TAKEABLE: z.enum(["true", "false"]).default("false").catch("false"),
   GEMINI_API_KEY: z.string().min(1).optional().catch(undefined),
   // gemini-2.5-flash is closed to new API keys (404 "no longer available to new users", 2026-11-26).
   GEMINI_MODEL: z.string().min(1).default("gemini-3.8-flash"),
