@@ -6,10 +6,13 @@ import type { z } from "zod";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
+/** Attempt submits carry up to 10 written answers of 4,000 characters (Milestone 13). */
+export const ATTEMPT_SUBMIT_MAX_BODY = 256 * 1024;
+
 /** Reads and validates a JSON body. Unknown fields are dropped by the schema. */
-export async function parseBody<T extends z.ZodType>(request: Request, schema: T): Promise<z.output<T>> {
+export async function parseBody<T extends z.ZodType>(request: Request, schema: T, maxLength = MAX_BODY_BYTES): Promise<z.output<T>> {
   const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) throw badRequest();
+  if (text.length > maxLength) throw badRequest();
   let json: unknown;
   try {
     json = JSON.parse(text);

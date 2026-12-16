@@ -18,11 +18,14 @@ export function loadAnswers(attemptId: string, questions: readonly AttemptQuesti
   }
 }
 
-export function saveAnswers(attemptId: string, questions: readonly AttemptQuestion[], answers: Answers): void {
+/** Returns false when the browser refused to save, so the screen can say so. */
+export function saveAnswers(attemptId: string, questions: readonly AttemptQuestion[], answers: Answers): boolean {
   try {
     window.localStorage.setItem(keyFor(attemptId), JSON.stringify(toStored(questions, answers)));
+    return true;
   } catch {
     // Only the saved copy is lost.
+    return false;
   }
 }
 

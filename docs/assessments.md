@@ -120,7 +120,9 @@ Job responses contain only: id, status, assessment ID, retry count, error code, 
 
 ### What a candidate can take
 
-`GET /me/assessments` lists published versions of `PUBLIC`, undeleted assessments that have a published rubric, a `durationMinutes`, and **only objective questions** (multiple choice, true/false, multiple select). The rule is `takeableVersion` in `packages/database/src/repositories/attempts.ts`. Assessments sent by a company to a chosen candidate (invitations) come later.
+`GET /me/assessments` lists published versions of `PUBLIC`, undeleted assessments that have a published rubric, a `durationMinutes`, and **only objective questions** (multiple choice, true/false, multiple select). The rule is `takeableVersion()` in `packages/database/src/repositories/attempts.ts`; the list, starting, invitations (sending and starting) and the job feed all use it.
+
+**Written questions (Milestone 13, slice 3)** are takeable only when the API's `WRITTEN_ANSWERS_TAKEABLE` is `"true"`. It is off by default and stays off until AI evaluation and human review are built (slices 4 and 5), so no answer waits with nothing to evaluate it. With it on, a version may also hold short answer and scenario questions, but only in a **company-owned** assessment, whose reviewers read the answers (decisions 1, 2 and 5). Practical tasks are never takeable. The database package reads the same variable at every call.
 
 ### Attempts
 
@@ -131,6 +133,17 @@ Job responses contain only: id, status, assessment ID, retry count, error code, 
 - **Order per attempt.** Questions, and the choices of each question, come in an order seeded by the attempt ID (`orderForAttempt` in `packages/assessment-engine`): the same on every reload of one attempt, different between attempts. IDs stay the same, so answers, drafts saved on the phone (keyed by position) and scoring are unchanged; the apps number questions by their place in the list. This stops position keys ("1-B, 2-A") from working for everyone, nothing more.
 - **Answer keys never leave the server.** The attempt view includes questions only while it is in progress, without answers. Someone else's attempt is a 404, like a missing one.
 - **Submit once.** A second submit is 409 `CONFLICT`; after the deadline plus grace, 409 `ATTEMPT_EXPIRED`. The body holds answers only; any other field, such as a score, is dropped by the schema.
+
+### Written answers (Milestone 13, slice 3)
+
+- **What the candidate sees:** a short answer question is `{prompt, maxChars}`; a scenario is `{scenario, prompt (the task), maxChars}`. Expected criteria never leave the server. Before starting, the confirmation (and, for invitations, the accept preview) says that written answers are evaluated by AI against fixed criteria and read by reviewers at the company. The preview's `shown.writtenAnswers: true` appears only for assessments with written questions, so other previews keep their fingerprint.
+- **Length:** 1,500 characters for a short answer, 4,000 for a scenario (`WRITTEN_ANSWER_LIMITS`), counted by `writtenAnswerLength` in `packages/assessment-engine`: JavaScript string length after cleaning (Unicode NFC, invisible and control characters removed, trimmed), so "ë" counts 1 and most emoji 2. The apps' counters, the server and the AI evaluator use the same function. The text box stops input at the limit; the server refuses anything longer with 400 `BAD_REQUEST`, `fields: { <questionId>: "answerTooLong" }`, and never shortens an answer. Anything but text for a written question is `invalidAnswer`. The submit route accepts bodies up to 256K characters (other routes 64K).
+- **Stored** cleaned (`cleanWrittenAnswer`) in the submission, which is the text the AI quotes from.
+- **Empty or unanswered** (decision 13): a blank answer is dropped at submit, exactly like a question never answered. It counts as 0 for its skill, is scored by code, and goes to neither the AI nor a reviewer. The submit confirmation says how many written questions are unanswered and that they are scored 0 points.
+- **Drafts.** Web: in `localStorage`, as before, saved a second after the last change and at once when the tab is hidden; if the browser refuses, the screen says answers are not being saved. Phone (decision 12): one JSON file per attempt in the app's private folder (`expo-file-system`, `attempt-drafts/<attemptId>.json`), written to a temporary file and moved over the old one, saved a second after the last change and at once when the app goes to the background. It is deleted on submit and when the attempt is over; drafts of attempts that are over (older than 2 days or unreadable) and leftover temporary files are removed when a take screen opens. A draft from the secure store (before this slice) is moved into a file once. The files are not encrypted by the app; they sit in its private folder under iOS's default file protection. There are no drafts on the server.
+- **Scoring.** The automatic evaluation (`auto-v1`) scores only the objective questions (`scoreObjectivePart`), and only they feed verified scores (decision 4). An invited attempt with written questions does not freeze the invitation's result; slice 5 freezes it after review. An attempt with only written questions gets no automatic evaluation.
+- **Result.** With written questions the state is `awaitingReview`, with `written: {questionCount, answeredCount}`, no percent and no skills, until review (slice 5). The screen says the answers are being evaluated by AI and checked by a person, that skills from the objective questions may already appear in the Skill Passport, and, for an invitation, that the company sees the result after the review. `companyName` names the inviting company.
+- **Not yet:** the authoring notice still says such assessments cannot be taken; it changes with slice 5, when the switch is turned on.
 
 ### Scoring (`auto-v1`)
 
@@ -169,7 +182,7 @@ An assessment with any short-answer, scenario or practical question publishes no
 | `POST /me/assessments/:assessmentId/attempts` | start: 201 new or 200 in progress; 409 `PROFILE_REQUIRED` or `ATTEMPTS_EXHAUSTED` |
 | `GET /me/attempts/:attemptId` | own attempt; questions only while in progress |
 | `POST /me/attempts/:attemptId/submit` | answers only; 409 `CONFLICT` or `ATTEMPT_EXPIRED` |
-| `GET /me/attempts/:attemptId/result` | `pending`, `scored` or `failed` |
+| `GET /me/attempts/:attemptId/result` | `pending`, `scored`, `failed` or `awaitingReview` |
 
 Candidate clients: **Take** on mobile and web (list, confirmation, attempt with a timer, result with the Skill Passport level and medal per skill).
 
@@ -237,5 +250,5 @@ Slice 2 built the evaluator as library code in `packages/ai` (`evaluate.ts`, `ev
 - Rubric criteria are ordered by key.
 - Content screening is pattern-based and can miss things or flag harmless text.
 - Manual phone checks were done on an iPhone (iOS, Expo Go). Android was not exercised.
-- Assessments with short-answer, scenario or practical questions can be published but **cannot be taken** until AI evaluation with human review (Milestone 13).
+- Assessments with short-answer, scenario or practical questions can be published but **cannot be taken** while `WRITTEN_ANSWERS_TAKEABLE` is off, which it stays until AI evaluation and human review are built (Milestone 13, slices 4 and 5). Practical tasks are never takeable.
 - Companies cannot see attempts or results yet (applicants in Milestone 10, invited candidates in Milestone 12).

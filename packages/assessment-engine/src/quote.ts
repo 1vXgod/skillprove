@@ -48,8 +48,23 @@ export function normaliseAnswerText(answer: string): string {
     .normalize("NFC")
     // Zero-width and other invisible format characters, and control characters except tab and new lines.
     .replace(/[​-‏⁠-⁤﻿‪-‮⁦-⁩]/g, "")
-    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
+}
+
+/**
+ * A written answer as it is stored and evaluated: `normaliseAnswerText`, then trimmed. Blank means
+ * unanswered (decision 13: it counts as 0 and goes to neither the AI nor a reviewer).
+ */
+export function cleanWrittenAnswer(answer: string): string {
+  return normaliseAnswerText(answer).trim();
+}
+
+/**
+ * The one length rule for written answers, used by the apps' counters, the server and the evaluator:
+ * JavaScript string length (UTF-16 units) after cleaning, so "ë" counts as 1 and most emoji as 2.
+ */
+export function writtenAnswerLength(answer: string): number {
+  return cleanWrittenAnswer(answer).length;
 }
 
 /**

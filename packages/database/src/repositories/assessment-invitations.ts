@@ -2,7 +2,7 @@ import { INVITATION_DEADLINE_DEFAULT_DAYS, INVITATION_DEADLINE_MAX_DAYS, INVITAT
 import { skillMedal, verifiedSkillLevel, type DifficultyLevel, type SkillMedal } from "@skillprove/shared";
 import { Prisma, type PrismaClient } from "../generated/prisma/client";
 import type { CompanyRole } from "../generated/prisma/enums";
-import { attemptDeadline, takeableVersion, toCutoff } from "./attempts";
+import { attemptDeadline, takeableVersion, toCutoff, WRITTEN_TYPES } from "./attempts";
 import { MEMBER_STATUSES_NOT_CANDIDATES } from "./candidate-discovery";
 import { skillName, skillWithNames, type SkillLocale } from "./skills";
 
@@ -218,7 +218,9 @@ export async function createAssessmentInvitation(
     return await db.$transaction(async (tx) => {
       await requireRecruiter(tx, actorUserId, companyId);
       const version = await tx.assessmentVersion.findFirst({
-        where: { assessmentId: input.assessmentId, status: "PUBLISHED", assessment: { ownerCompanyId: companyId, deletedAt: null } },
+        // The same rule as taking it (questions, time limit, rubric, the written-answers switch), so no
+        // candidate accepts an invitation they cannot start. Invite-only assessments included.
+        where: { ...takeableVersion(), assessmentId: input.assessmentId, assessment: { ownerCompanyId: companyId, deletedAt: null } },
         orderBy: { version: "desc" },
         select: { id: true },
       });
@@ -393,7 +395,7 @@ export async function startInvitedAttempt(db: PrismaClient, candidateUserId: str
       if (!profile) throw new InvitationError("profile_required");
       // Invite-only assessments are takeable through an invitation; otherwise the same rules apply.
       const version = await tx.assessmentVersion.findFirst({
-        where: { ...takeableVersion, assessment: { deletedAt: null }, id: invitation.assessmentVersionId },
+        where: { ...takeableVersion(), assessment: { deletedAt: null }, id: invitation.assessmentVersionId },
         include: {
           rubrics: { where: { publishedAt: { not: null } }, orderBy: { version: "desc" }, take: 1, select: { id: true } },
           // Only for numbering: an invited attempt is its own, outside the assessment's maxAttempts.
@@ -481,7 +483,7 @@ export async function loadInvitationDetails(db: PrismaClient, invitations: Pick<
         id: true,
         title: true,
         durationMinutes: true,
-        _count: { select: { questions: true } },
+        questions: { select: { type: true } },
         skills: { orderBy: [{ weight: "desc" }, { skillId: "asc" }], select: { skillId: true, skill: { include: skillWithNames(locale) } } },
       },
     }),
@@ -493,7 +495,11 @@ export async function loadInvitationDetails(db: PrismaClient, invitations: Pick<
       {
         title: v.title,
         skills: v.skills.map((s) => ({ skillId: s.skillId, name: skillName(s.skill, locale) })),
-        conditions: { questionCount: v._count.questions, durationMinutes: v.durationMinutes },
+        conditions: {
+          questionCount: v.questions.length,
+          durationMinutes: v.durationMinutes,
+          writtenQuestionCount: v.questions.filter((q) => WRITTEN_TYPES.includes(q.type)).length,
+        },
       },
     ]),
   );

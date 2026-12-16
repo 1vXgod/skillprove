@@ -52,6 +52,9 @@ describe.skipIf(hasNoTestDatabase)("reading an attempt's result", () => {
       questionCount: 3,
       percent: 33.33,
       skills: [{ skillId: skill.id, name: expect.any(String), questionCount: 3, answeredCount: 2, percent: 33.33 }],
+      // No written questions, and not an invited attempt.
+      written: null,
+      companyName: null,
     });
     expect(JSON.stringify(result)).not.toContain(SECRET);
     expect(JSON.stringify(result)).not.toMatch(/correct|answerKey|explanation|questionId/);

@@ -91,6 +91,10 @@ function TakeableList() {
       >
         {confirming?.durationMinutes ? <AppText>{t("take.confirmDuration", { minutes: confirming.durationMinutes })}</AppText> : null}
         <AppText>{t("take.confirmKeepsRunning")}</AppText>
+        {/* Decision 5: say who reads written answers before the candidate starts. */}
+        {confirming && confirming.writtenQuestionCount > 0 && confirming.ownerCompanyName ? (
+          <AppText>{t("take.writtenNotice", { company: confirming.ownerCompanyName })}</AppText>
+        ) : null}
         {start.isError && <Alert tone="error" message={errorMessage(t, start.error)} />}
       </Modal>
     </View>

@@ -1,4 +1,6 @@
+import { WRITTEN_ANSWER_LIMITS } from "@skillprove/shared";
 import type { AttemptAnswer, AttemptQuestion } from "@skillprove/validation";
+import { cleanWrittenAnswer, writtenAnswerLength } from "./quote";
 
 /*
  * Pure helpers for taking an attempt, shared by the phone and web apps (Milestone 7, slices 14
@@ -8,9 +10,28 @@ import type { AttemptAnswer, AttemptQuestion } from "@skillprove/validation";
 /** Answers keyed by question ID, as the API expects them on submit. */
 export type Answers = Record<string, AttemptAnswer>;
 
+/** A blank written answer counts as unanswered. */
 export function isAnswered(answer: AttemptAnswer | undefined): boolean {
   if (answer === undefined) return false;
-  return Array.isArray(answer) ? answer.length > 0 : true;
+  if (Array.isArray(answer)) return answer.length > 0;
+  return typeof answer === "string" ? cleanWrittenAnswer(answer).length > 0 : true;
+}
+
+export const isWrittenQuestion = (question: AttemptQuestion) => question.kind === "short_answer" || question.kind === "scenario";
+
+/** The most characters a written question accepts, counted with `writtenAnswerLength`. */
+export function writtenMaxChars(kind: "short_answer" | "scenario"): number {
+  return kind === "scenario" ? WRITTEN_ANSWER_LIMITS.scenarioMaxChars : WRITTEN_ANSWER_LIMITS.shortAnswerMaxChars;
+}
+
+/** Written questions without an answer. They are scored 0 (decision 13). */
+export function unansweredWrittenCount(questions: readonly AttemptQuestion[], answers: Answers): number {
+  return questions.filter((q) => isWrittenQuestion(q) && !isAnswered(answers[q.id])).length;
+}
+
+/** Objective questions without an answer. They count as wrong. */
+export function unansweredObjectiveCount(questions: readonly AttemptQuestion[], answers: Answers): number {
+  return questions.filter((q) => !isWrittenQuestion(q) && !isAnswered(answers[q.id])).length;
 }
 
 export function unansweredCount(questions: readonly AttemptQuestion[], answers: Answers): number {
@@ -32,9 +53,8 @@ export function answersToSubmit(answers: Answers): Answers {
 }
 
 /*
- * Answers are saved on the device by question position rather than ID, so they stay small: the
- * phone's secure store warns above about 2 KB per value, and an assessment has at most 30
- * questions. Anything that does not fit its question is dropped when read back.
+ * Answers are saved on the device by question position rather than ID, so they stay small. Anything
+ * that does not fit its question is dropped when read back; written answers are kept as typed.
  */
 export type StoredAnswers = Record<string, AttemptAnswer>;
 
@@ -65,6 +85,9 @@ function fitsQuestion(question: AttemptQuestion, value: unknown): value is Attem
       return typeof value === "string" && question.choices.some((c) => c.id === value);
     case "multiple_select":
       return Array.isArray(value) && value.length > 0 && value.every((v) => typeof v === "string" && question.choices.some((c) => c.id === v));
+    case "short_answer":
+    case "scenario":
+      return typeof value === "string" && writtenAnswerLength(value) > 0 && writtenAnswerLength(value) <= question.maxChars;
   }
 }
 

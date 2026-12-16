@@ -12,7 +12,7 @@ const record = {
 } as AssessmentInvitationRecord;
 const details = {
   company: { id: record.companyId, name: "Teknika", slug: "teknika" },
-  assessment: { title: "React", skills: [{ skillId: "e1111111-1111-4111-8111-111111111111", name: "React" }], conditions: { questionCount: 12, durationMinutes: 20 } },
+  assessment: { title: "React", skills: [{ skillId: "e1111111-1111-4111-8111-111111111111", name: "React" }], conditions: { questionCount: 12, durationMinutes: 20, writtenQuestionCount: 0 } },
 };
 
 describe("invitation consent", () => {
@@ -39,7 +39,7 @@ describe("invitation consent", () => {
 
   it("changes the fingerprint when how the test is run changes", () => {
     const base = invitationConsentContent(record, details, retakeNotice("en"));
-    const longer = invitationConsentContent(record, { ...details, assessment: { ...details.assessment, conditions: { questionCount: 12, durationMinutes: 30 } } }, retakeNotice("en"));
+    const longer = invitationConsentContent(record, { ...details, assessment: { ...details.assessment, conditions: { questionCount: 12, durationMinutes: 30, writtenQuestionCount: 0 } } }, retakeNotice("en"));
     expect(fingerprintConsent(longer)).not.toBe(fingerprintConsent(base));
   });
 
@@ -49,6 +49,16 @@ describe("invitation consent", () => {
     expect(fingerprintConsent(invitationConsentContent(record, details, retakeNotice("en")))).toBe("6d51a9002d7760a43e3c966fafb959ac1209c2dc1dd6957dd5eab0b38e49f044");
     expect(fingerprintConsent(invitationConsentContent(record, details, retakeNotice("sq")))).toBe("664c9af76f0210e4b75ed75d62d85710d7239650fe5cc152c815fcb7313e73c2");
     expect(fingerprintConsent(invitationConsentContent({ ...record, passingScore: null }, details, retakeNotice("en")))).toBe("3111b369f1b8ea27697fec891bc690c561e229ca9c237f1d5d409aa856b50a56");
+  });
+
+  it("says reviewers read written answers only when there are written questions, so other fingerprints stay", () => {
+    const base = invitationConsentContent(record, details, retakeNotice("en"));
+    expect("writtenAnswers" in base.shown).toBe(false);
+    const written = invitationConsentContent(record, { ...details, assessment: { ...details.assessment, conditions: { ...details.assessment.conditions, writtenQuestionCount: 2 } } }, retakeNotice("en"));
+    expect(written.shown.writtenAnswers).toBe(true);
+    // The written count itself is not shown to the company as a condition.
+    expect(written.shown.conditions).toEqual({ questionCount: 12, durationMinutes: 20 });
+    expect(fingerprintConsent(written)).not.toBe(fingerprintConsent(base));
   });
 
   it("shows pass or fail only with a passing score", () => {

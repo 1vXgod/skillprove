@@ -10,11 +10,19 @@ export type AttemptDataErrorReason =
   /** The attempt is no longer in progress (already submitted or abandoned). */
   | "not_in_progress"
   /** A result was asked for before the attempt was submitted. */
-  | "not_submitted";
+  | "not_submitted"
+  /** A written question got something other than text. */
+  | "invalid_answer"
+  /** A written answer is longer than its question allows, counted after cleaning. */
+  | "answer_too_long";
 
 /** An expected failure while taking an assessment. The API maps it to a safe response by `reason`. */
 export class AttemptDataError extends Error {
-  constructor(readonly reason: AttemptDataErrorReason) {
+  constructor(
+    readonly reason: AttemptDataErrorReason,
+    /** The question at fault, for `invalid_answer` and `answer_too_long`. */
+    readonly questionId?: string,
+  ) {
     super(`Attempt data error: ${reason}`);
     this.name = "AttemptDataError";
   }

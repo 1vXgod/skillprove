@@ -209,6 +209,11 @@ function fromAttemptDataError(error: unknown): ApiError | null {
       return new ApiError("CONFLICT", "This attempt is no longer in progress.", 409);
     case "not_submitted":
       return new ApiError("CONFLICT", "This attempt has not been submitted.", 409);
+    // Clients check both before sending, so these mean a client that skipped its own checks.
+    case "invalid_answer":
+      return badRequest({ [String((error as { questionId?: string }).questionId ?? "answers")]: "invalidAnswer" });
+    case "answer_too_long":
+      return badRequest({ [String((error as { questionId?: string }).questionId ?? "answers")]: "answerTooLong" });
     default:
       return null;
   }

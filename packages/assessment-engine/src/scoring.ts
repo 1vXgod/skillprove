@@ -70,6 +70,19 @@ function isCorrect(content: QuestionContent, response: unknown): boolean {
 }
 
 /**
+ * Scores only the objective questions of an attempt that may also have written ones (Milestone 13).
+ * Written questions are judged by AI and a person instead, and never reach an automatic score.
+ * Returns null when there is no objective question to score.
+ */
+export function scoreObjectivePart(
+  questions: readonly ScorableQuestion[],
+  responses: Readonly<Record<string, unknown>>,
+): ObjectiveScore | null {
+  const objective = questions.filter((q) => isObjectiveKind(q.content.kind));
+  return objective.length > 0 ? scoreObjectiveAttempt(objective, responses) : null;
+}
+
+/**
  * Scores an attempt in which every question is objective. `responses` is keyed by question ID.
  * Throws `NotObjectiveError` if any question needs a human or AI judgement, so a mixed
  * assessment can never receive a partial automatic score. Unanswered questions count as wrong.

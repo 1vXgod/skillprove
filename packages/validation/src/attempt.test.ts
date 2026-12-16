@@ -1,4 +1,4 @@
-import { ASSESSMENT_LIMITS } from "@skillprove/shared";
+import { ASSESSMENT_LIMITS, WRITTEN_ANSWER_LIMITS } from "@skillprove/shared";
 import { describe, expect, it } from "vitest";
 import {
   attemptAnswerSchema,
@@ -18,20 +18,28 @@ describe("attemptAnswerSchema", () => {
     expect(attemptAnswerSchema.parse(["A", "C"])).toEqual(["A", "C"]);
   });
 
-  it("rejects duplicates, malformed IDs, numbers and objects", () => {
+  it("rejects duplicates, malformed IDs in a list, numbers and objects", () => {
     expect(attemptAnswerSchema.safeParse(["A", "A"]).success).toBe(false);
-    expect(attemptAnswerSchema.safeParse("A B").success).toBe(false);
+    expect(attemptAnswerSchema.safeParse(["A B"]).success).toBe(false);
     expect(attemptAnswerSchema.safeParse(1).success).toBe(false);
     expect(attemptAnswerSchema.safeParse({ id: "A" }).success).toBe(false);
   });
 
   it("uses the authoring limits for choice IDs and choice counts", () => {
     const { choiceIdMax, maxChoices } = ASSESSMENT_LIMITS;
-    expect(attemptAnswerSchema.safeParse("x".repeat(choiceIdMax)).success).toBe(true);
-    expect(attemptAnswerSchema.safeParse("x".repeat(choiceIdMax + 1)).success).toBe(false);
+    expect(attemptAnswerSchema.safeParse(["x".repeat(choiceIdMax)]).success).toBe(true);
+    expect(attemptAnswerSchema.safeParse(["x".repeat(choiceIdMax + 1)]).success).toBe(false);
     const choices = (n: number) => Array.from({ length: n }, (_, i) => `c${i}`);
     expect(attemptAnswerSchema.safeParse(choices(maxChoices)).success).toBe(true);
     expect(attemptAnswerSchema.safeParse(choices(maxChoices + 1)).success).toBe(false);
+  });
+
+  it("accepts written text up to a raw ceiling; the real limit is checked per question on the server", () => {
+    const { scenarioMaxChars } = WRITTEN_ANSWER_LIMITS;
+    expect(attemptAnswerSchema.parse("Line one\nLine two, with ë and 👍")).toBe("Line one\nLine two, with ë and 👍");
+    expect(attemptAnswerSchema.safeParse("x".repeat(scenarioMaxChars * 2)).success).toBe(true);
+    const tooLong = attemptAnswerSchema.safeParse("x".repeat(scenarioMaxChars * 2 + 1));
+    expect(tooLong.success).toBe(false);
   });
 });
 
@@ -69,9 +77,17 @@ describe("candidate-facing responses", () => {
     expect(parsed).not.toHaveProperty("explanation");
   });
 
-  it("accepts only objective question kinds", () => {
-    expect(attemptQuestionSchema.safeParse({ ...question, kind: "short_answer" }).success).toBe(false);
+  it("accepts objective and written kinds, never practical tasks", () => {
     expect(attemptQuestionSchema.safeParse({ id: Q2, position: 2, kind: "true_false", prompt: "p" }).success).toBe(true);
+    expect(attemptQuestionSchema.safeParse({ id: Q2, position: 2, kind: "short_answer", prompt: "p", maxChars: 1500 }).success).toBe(true);
+    expect(attemptQuestionSchema.safeParse({ id: Q2, position: 2, kind: "scenario", scenario: "s", prompt: "t", maxChars: 4000 }).success).toBe(true);
+    expect(attemptQuestionSchema.safeParse({ id: Q2, position: 2, kind: "practical_task", prompt: "p", maxChars: 4000 }).success).toBe(false);
+    expect(attemptQuestionSchema.safeParse({ id: Q2, position: 2, kind: "short_answer", prompt: "p" }).success).toBe(false);
+  });
+
+  it("never carries a written question's expected criteria", () => {
+    const parsed = attemptQuestionSchema.parse({ id: Q2, position: 2, kind: "scenario", scenario: "s", prompt: "t", maxChars: 4000, expectedCriteria: ["secret"] });
+    expect(JSON.stringify(parsed)).not.toContain("secret");
   });
 
   it("parses an attempt with a server deadline", () => {
@@ -110,5 +126,23 @@ describe("candidate-facing responses", () => {
     });
     expect(result).not.toHaveProperty("questions");
     expect(attemptResultSchema.safeParse({ ...result, state: "pending", percent: 101 }).success).toBe(false);
+    // Older responses have no written part.
+    expect(result.written).toBeNull();
+    expect(result.companyName).toBeNull();
+  });
+
+  it("describes a result awaiting review with its written part and no score", () => {
+    const result = attemptResultSchema.parse({
+      attemptId: Q2,
+      state: "awaitingReview",
+      submittedAt: "2026-11-25T10:20:00.000Z",
+      scoredAt: null,
+      questionCount: 3,
+      percent: null,
+      skills: [],
+      written: { questionCount: 2, answeredCount: 1 },
+      companyName: "Teknika",
+    });
+    expect(result).toMatchObject({ state: "awaitingReview", percent: null, written: { questionCount: 2, answeredCount: 1 }, companyName: "Teknika" });
   });
 });

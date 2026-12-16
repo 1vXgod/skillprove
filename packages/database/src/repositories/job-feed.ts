@@ -78,13 +78,13 @@ export interface TakeableLink {
 
 /**
  * For each skill, an assessment the candidate can take now that verifies it: published, public,
- * fully objective, with attempts left (or one in progress). The newest one wins.
+ * takeable, with attempts left (or one in progress). The newest one wins.
  */
 export async function takeableAssessmentsForSkills(db: PrismaClient, userId: string, skillIds: string[]): Promise<Map<string, TakeableLink>> {
   const links = new Map<string, TakeableLink>();
   if (skillIds.length === 0) return links;
   const versions = await db.assessmentVersion.findMany({
-    where: { ...takeableVersion, skills: { some: { skillId: { in: skillIds } } } },
+    where: { ...takeableVersion(), skills: { some: { skillId: { in: skillIds } } } },
     orderBy: [{ publishedAt: "desc" }, { id: "asc" }],
     select: {
       assessmentId: true,

@@ -41,8 +41,12 @@ export const SUBMISSION_GRACE_SECONDS = 30;
  */
 export const SCORING_RETRY_AFTER_SECONDS = 60;
 
-/** `pending`: still being scored. `scored`: results are ready. `failed`: it cannot be scored automatically. */
-export const ATTEMPT_RESULT_STATES = ["pending", "scored", "failed"] as const;
+/**
+ * `pending`: still being scored. `scored`: results are ready. `failed`: it cannot be scored
+ * automatically. `awaitingReview`: it has written answers, which are evaluated by AI and checked by
+ * a person before any result is shown (Milestone 13).
+ */
+export const ATTEMPT_RESULT_STATES = ["pending", "scored", "failed", "awaitingReview"] as const;
 export type AttemptResultState = (typeof ATTEMPT_RESULT_STATES)[number];
 
 export const AI_JOB_STATUSES = ["QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "CANCELLED"] as const;
