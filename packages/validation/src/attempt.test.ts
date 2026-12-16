@@ -91,6 +91,10 @@ describe("candidate-facing responses", () => {
       questions: [question],
     });
     expect(attempt.questions).toHaveLength(1);
+    // Older responses have no invitation field; an invited attempt names the company.
+    expect(attempt.invitation).toBeNull();
+    const invited = candidateAttemptSchema.parse({ ...attempt, invitation: { id: Q1, companyName: "Teknika" } });
+    expect(invited.invitation).toEqual({ id: Q1, companyName: "Teknika" });
   });
 
   it("describes a result by skill and never by question", () => {

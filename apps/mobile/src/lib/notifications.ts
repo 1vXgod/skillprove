@@ -1,5 +1,6 @@
 import type { NotificationTarget } from "@skillprove/shared";
 import type { Href } from "expo-router";
+import { invitationRoute } from "./invitations";
 
 /**
  * The app's screen for a notification's target, or null when there is none. The screen checks
@@ -22,8 +23,7 @@ export function mobileDestination(target: NotificationTarget | null): Href | nul
       // The application, not the job: it stays readable once the job is closed.
       return { pathname: "/jobs/application", params: { applicationId: target.applicationId } };
     case "myAssessmentInvitation":
-      // The invitation screen comes in M12 slice 6. Until then, no link.
-      return null;
+      return invitationRoute(target.invitationId);
     case "companyAssessmentInvitation":
       // Companies follow invitations on the website (M12 slice 5).
       return null;

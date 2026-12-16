@@ -37,6 +37,10 @@ export const queryKeys = {
   savedJobs: (locale: string) => ["saved-jobs", locale] as const,
   jobDetail: (id: string, locale: string) => ["job-detail", id, locale] as const,
   myApplications: ["my-applications"] as const,
+  /** Prefix of both below, to refresh the candidate's assessment invitations together. */
+  myAssessmentInvitationsAll: ["my-assessment-invitations"] as const,
+  myAssessmentInvitations: (locale: string) => ["my-assessment-invitations", "list", locale] as const,
+  myAssessmentInvitation: (id: string, locale: string) => ["my-assessment-invitations", "detail", id, locale] as const,
   passportLinks: ["passport-links"] as const,
   /** Prefix of `nextSteps`, to refresh it in every language. */
   nextStepsAll: ["next-steps"] as const,

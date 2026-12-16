@@ -186,7 +186,7 @@ A company invites a candidate to one of its own published assessments; the candi
 
 **Expiry** is lazy, with no scheduled job: every read, invite, accept, decline, start and cancel first expires overdue invitations, in their own transaction (so the expiry stays even when the action is then refused), in one `UPDATE … RETURNING`, so the company is notified exactly once even when two requests expire the same invitation.
 
-**Notifications** (in-app, type `ASSESSMENT_INVITATION`, IDs only): the candidate on a new invitation and on a cancel; the company's active owners, admins and recruiters on accept, decline, expiry and completion (`assessmentInvitationCompleted`, once, when the invited attempt is scored). The candidate is never told about an expiry. On the web, `companyAssessmentInvitation` opens the invitation (`/candidates/invitations/:id`, switching to that company). `myAssessmentInvitation` has no screen yet: candidates answer invitations in the mobile app (slice 6), and the web shows it without a link.
+**Notifications** (in-app, type `ASSESSMENT_INVITATION`, IDs only): the candidate on a new invitation and on a cancel; the company's active owners, admins and recruiters on accept, decline, expiry and completion (`assessmentInvitationCompleted`, once, when the invited attempt is scored). The candidate is never told about an expiry. On the web, `companyAssessmentInvitation` opens the invitation (`/candidates/invitations/:id`, switching to that company). `myAssessmentInvitation` opens the invitation in the mobile app (slice 6); the web shows it without a link, since candidates answer invitations in the app.
 
 | Method and path | Who |
 |---|---|
@@ -206,6 +206,12 @@ A company invites a candidate to one of its own published assessments; the candi
 - **Invite dialog**: one of the company's published assessments, 3 to 30 days (14 by default, with the date), an optional passing score, and what the candidate will be asked to share. Checked with the API's own schema before sending; INVITATION_OPEN, INVITATION_WAIT (with its date), RATE_LIMITED and 404 are each explained.
 - Known limit: the invite dialog lists up to 50 published assessments (the API's largest page), the most recent first.
 - **Invitations** (`/candidates/invitations`, `/:invitationId`): status and assessment filters, "Hidden profile" when the API returns no name, the compact consented result, cancel while pending (INVITATION_FINAL refreshes and says so). The detail shows the timeline and, once completed, only the consented parts of the frozen result, with "pending" skills explained, and says that answers are never shared and that views are logged.
+
+**Mobile: the candidate's invitations** (slice 6). Reached from "what to do next" on Home, from notifications, and from "Assessment invitations (n)" on Profile (n counts the ones that still need the candidate).
+- **What to do next** gets `assessmentInvitation` items (at most two, soonest deadline first) right after an attempt in progress, and "Continue" now also covers an invited attempt in progress. The web shows the same item without a link.
+- **List** (`/invitations`): waiting ones first, then accepted, then the rest, with the deadline or the date received.
+- **Invitation** (`/invitations/detail`): while pending, the preview built only from the API's `preview.content` (score, pass or fail only with a passing score, a level and medal or "pending" per listed skill, answers never shared), the retake notice in its own highlighted box, then Accept (a confirmation, then the `previewId`) or Decline (a confirmation; the company may invite again after 30 days). Once accepted, Start or Continue the usual take flow; after submit, "the result is being prepared"; then one sentence per final state. PREVIEW_CHANGED, INVITATION_EXPIRED, INVITATION_FINAL and INVITATION_NOT_ACCEPTED refresh the screen with the reason.
+- The API adds `attempt: { id, status } | null` to the candidate's invitations and `invitation: { id, companyName } | null` to the candidate's attempt, so the take screen says "For {company}" and returns to the invitation.
 
 ## Known limitations
 

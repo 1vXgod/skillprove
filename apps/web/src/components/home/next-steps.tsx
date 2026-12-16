@@ -1,6 +1,6 @@
 "use client";
 
-import type { Translate } from "@skillprove/shared/i18n";
+import { formatDate, type Locale, type Translate } from "@skillprove/shared/i18n";
 import type { NextStepItem } from "@skillprove/validation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -15,10 +15,17 @@ import { Alert, Button, buttonClasses, Card, CardContent, CardHeader, EmptyState
 type Tone = "primary" | "success" | "warning" | "error" | "neutral";
 
 /** Each item's icon, colour and text on the website. Jobs and applications point to the app. */
-function describe(t: Translate, step: NextStepItem): { icon: ReactNode; tone: Tone; title: string; body: string } {
+function describe(t: Translate, locale: Locale, step: NextStepItem): { icon: ReactNode; tone: Tone; title: string; body: string } {
   switch (step.kind) {
     case "continueAttempt":
       return { icon: <ClockIcon size={18} />, tone: "warning", title: t("nextSteps.continueTitle"), body: t("nextSteps.continueBody", { title: step.title }) };
+    case "assessmentInvitation":
+      return {
+        icon: <MailIcon size={18} />,
+        tone: "primary",
+        title: t("nextSteps.assessmentInvitationTitle", { company: step.companyName }),
+        body: t("nextSteps.assessmentInvitationBodyWeb", { title: step.assessmentTitle, date: formatDate(locale, new Date(step.deadline)) }),
+      };
     case "applicationUpdate":
       return {
         icon: step.status === "SHORTLISTED" ? <SparkleIcon size={18} /> : <InboxIcon size={18} />,
@@ -143,8 +150,8 @@ export function NextSteps() {
 }
 
 function NextStepRow({ step, marking, onMarkRead }: { step: NextStepItem; marking: boolean; onMarkRead: (notificationId: string) => void }) {
-  const { t } = useI18n();
-  const { icon, tone, title, body } = describe(t, step);
+  const { t, locale } = useI18n();
+  const { icon, tone, title, body } = describe(t, locale, step);
   const href = nextStepHref(step);
   const content = (
     <>

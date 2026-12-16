@@ -6,6 +6,7 @@ import { router } from "expo-router";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { resultPollInterval, skillStanding } from "@skillprove/assessment-engine";
+import { invitationRoute } from "../../lib/invitations";
 import { queryKeys, useApiClient } from "../../lib/use-api";
 import { useI18n, useTheme } from "../../theme/preferences-provider";
 import { AppText, Badge, Button, Card, CardHeader, EmptyState, GradientPanel, Progress, Separator, Spinner } from "../ui";
@@ -17,7 +18,7 @@ import { OfflineNotice, QueryState } from "../query-state";
  * the overall and per-skill percentages for this attempt and each skill's Skill Passport level.
  * The API never says which questions were right, so neither does this screen.
  */
-export function ResultView({ attemptId, title }: { attemptId: string; title: string }) {
+export function ResultView({ attemptId, title, invitationId = null }: { attemptId: string; title: string; invitationId?: string | null }) {
   const { t, locale } = useI18n();
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -35,7 +36,9 @@ export function ResultView({ attemptId, title }: { attemptId: string; title: str
     if (!scored) return;
     void queryClient.invalidateQueries({ queryKey: queryKeys.passport(locale) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.takeable(locale) });
-  }, [scored, queryClient, locale]);
+    // Scoring an invited attempt completes its invitation.
+    if (invitationId) void queryClient.invalidateQueries({ queryKey: queryKeys.myAssessmentInvitationsAll });
+  }, [scored, queryClient, locale, invitationId]);
 
   const heading = (
     <AppText variant="h1" accessibilityRole="header">
@@ -45,7 +48,11 @@ export function ResultView({ attemptId, title }: { attemptId: string; title: str
   const actions = (
     <View style={styles.gap}>
       <Button label={t("take.openPassport")} icon="award" onPress={() => router.push({ pathname: "/skills", params: { view: "passport" } })} fullWidth />
-      <Button label={t("take.backToList")} variant="outline" onPress={() => router.replace({ pathname: "/skills", params: { view: "take" } })} fullWidth />
+      {invitationId ? (
+        <Button label={t("myInvitations.backToInvitation")} variant="outline" onPress={() => router.replace(invitationRoute(invitationId))} fullWidth />
+      ) : (
+        <Button label={t("take.backToList")} variant="outline" onPress={() => router.replace({ pathname: "/skills", params: { view: "take" } })} fullWidth />
+      )}
     </View>
   );
 

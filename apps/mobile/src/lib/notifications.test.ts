@@ -16,6 +16,12 @@ describe("mobileDestination", () => {
     expect(mobileDestination({ kind: "myApplication", jobPostId, applicationId })).toEqual({ pathname: "/jobs/application", params: { applicationId } });
   });
 
+  it("opens a candidate's assessment invitation, and has no screen for a company's (they use the website)", () => {
+    const invitationId = "44444444-5555-4666-8777-888888888888";
+    expect(mobileDestination({ kind: "myAssessmentInvitation", invitationId })).toEqual({ pathname: "/invitations/detail", params: { invitationId } });
+    expect(mobileDestination({ kind: "companyAssessmentInvitation", companyId, invitationId })).toBeNull();
+  });
+
   it("has no screen for an unknown notification", () => {
     expect(mobileDestination(null)).toBeNull();
   });

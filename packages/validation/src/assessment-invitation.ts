@@ -1,4 +1,4 @@
-import { DIFFICULTY_LEVELS, INVITATION_DEADLINE_MAX_DAYS, INVITATION_DEADLINE_MIN_DAYS, SKILL_MEDALS } from "@skillprove/shared";
+import { ATTEMPT_STATUSES, DIFFICULTY_LEVELS, INVITATION_DEADLINE_MAX_DAYS, INVITATION_DEADLINE_MIN_DAYS, SKILL_MEDALS } from "@skillprove/shared";
 import { z } from "zod";
 import { msg } from "./candidate";
 
@@ -119,6 +119,8 @@ export const myAssessmentInvitationSchema = z.object({
   deadline: timestamp,
   passingScore: z.number().int().nullable(),
   ...dates,
+  /** The invitation's one attempt once started, so the app offers Start, Continue or neither. */
+  attempt: z.object({ id: z.uuid(), status: z.enum(ATTEMPT_STATUSES) }).nullable().default(null),
 });
 export type MyAssessmentInvitation = z.infer<typeof myAssessmentInvitationSchema>;
 export const myAssessmentInvitationListSchema = z.object({ items: z.array(myAssessmentInvitationSchema) });

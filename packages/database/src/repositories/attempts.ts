@@ -162,6 +162,7 @@ export async function getCandidateAttempt(db: PrismaClient, userId: string, atte
   const attempt = await db.assessmentAttempt.findFirst({
     where: { id: attemptId, candidateUserId: userId },
     include: {
+      invitation: { select: { id: true, company: { select: { name: true } } } },
       assessmentVersion: {
         select: {
           assessmentId: true,
@@ -191,6 +192,8 @@ export async function getCandidateAttempt(db: PrismaClient, userId: string, atte
     startedAt: attempt.startedAt.toISOString(),
     expiresAt: toDeadline(attempt.expiresAt)?.toISOString() ?? null,
     submittedAt: attempt.submittedAt?.toISOString() ?? null,
+    // So the app can say who invited the candidate and go back to the invitation.
+    invitation: attempt.invitation ? { id: attempt.invitation.id, companyName: attempt.invitation.company.name } : null,
     // Questions are only needed, and only shown, while the attempt can still be answered.
     questions: attempt.status === "IN_PROGRESS" ? v.questions.map(toAttemptQuestion) : [],
   };

@@ -13,6 +13,7 @@ import { Alert, AppText, Badge, Button, Card, Checkbox, EmptyState, Modal, Progr
 import { OfflineNotice, QueryState } from "../../components/query-state";
 import { answersToSubmit, formatCountdown, isAnswered, secondsLeft, toggleChoice, unansweredCount, type Answers } from "@skillprove/assessment-engine";
 import { clearAnswers, loadAnswers, saveAnswers } from "../../lib/attempt-store";
+import { invitationRoute } from "../../lib/invitations";
 import { errorMessage, queryKeys, useApiClient } from "../../lib/use-api";
 import { useI18n, useTheme } from "../../theme/preferences-provider";
 import { shadowStyle } from "../../theme/styles";
@@ -27,7 +28,9 @@ export default function AttemptScreen() {
   );
 }
 
-const backToList = () => router.replace({ pathname: "/skills", params: { view: "take" } });
+/** Back to where the attempt came from: the invitation for an invited attempt, otherwise the tests list. */
+const backFrom = (attempt: CandidateAttempt) =>
+  attempt.invitation ? router.replace(invitationRoute(attempt.invitation.id)) : router.replace({ pathname: "/skills", params: { view: "take" } });
 
 function AttemptContent() {
   const client = useApiClient();
@@ -52,7 +55,7 @@ function Finished({ attempt }: { attempt: CandidateAttempt }) {
   useEffect(() => {
     void clearAnswers(attempt.id);
   }, [attempt.id]);
-  if (attempt.status === "SUBMITTED") return <ResultView attemptId={attempt.id} title={attempt.title} />;
+  if (attempt.status === "SUBMITTED") return <ResultView attemptId={attempt.id} title={attempt.title} invitationId={attempt.invitation?.id ?? null} />;
   const body = attempt.status === "EXPIRED" ? t("errors.attemptExpired") : undefined;
   return (
     <View style={styles.gap}>
@@ -60,7 +63,7 @@ function Finished({ attempt }: { attempt: CandidateAttempt }) {
         {attempt.title}
       </AppText>
       <EmptyState title={t("take.finishedTitle")} description={body} />
-      <Button label={t("take.backToList")} onPress={backToList} fullWidth />
+      <Button label={t(attempt.invitation ? "myInvitations.backToInvitation" : "take.backToList")} onPress={() => backFrom(attempt)} fullWidth />
     </View>
   );
 }
@@ -118,6 +121,9 @@ function Taking({ attempt }: { attempt: CandidateAttempt }) {
       setConfirming(false);
       queryClient.setQueryData(queryKeys.attempt(attempt.id), submitted);
       void queryClient.invalidateQueries({ queryKey: queryKeys.takeable(locale) });
+      // An invited attempt moves its invitation on, and "what to do next" with it.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.myAssessmentInvitationsAll });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.nextStepsAll });
     },
     onError: (error) => {
       setConfirming(false);
@@ -143,9 +149,14 @@ function Taking({ attempt }: { attempt: CandidateAttempt }) {
   const header = (
     <View style={styles.gap}>
       <View style={styles.headerRow}>
-        <AppText variant="h4" style={styles.flex}>
-          {attempt.title}
-        </AppText>
+        <View style={styles.flex}>
+          <AppText variant="h4">{attempt.title}</AppText>
+          {attempt.invitation && (
+            <AppText variant="caption" tone="mutedForeground">
+              {t("myInvitations.forCompany", { company: attempt.invitation.companyName })}
+            </AppText>
+          )}
+        </View>
         {left !== null && (
           <View
             accessible

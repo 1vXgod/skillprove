@@ -8,6 +8,7 @@ describe("nextStepRoute", () => {
     expect(nextStepRoute({ kind: "continueAttempt", attemptId: id(1), title: "SQL" })).toEqual({ pathname: "/take/attempt", params: { attemptId: id(1) } });
     expect(nextStepRoute({ kind: "applicationUpdate", notificationId: id(2), applicationId: id(3), status: "SHORTLISTED" })).toEqual({ pathname: "/jobs/application", params: { applicationId: id(3) } });
     expect(nextStepRoute({ kind: "companyInvitations", count: 2 })).toBe("/settings");
+    expect(nextStepRoute({ kind: "assessmentInvitation", invitationId: id(4), companyName: "Teknika", assessmentTitle: "SQL", deadline: "2026-12-20T10:00:00.000Z" })).toEqual({ pathname: "/invitations/detail", params: { invitationId: id(4) } });
     expect(nextStepRoute({ kind: "finishProfile", item: "experience", percent: 40 })).toEqual(COMPLETENESS_ROUTES.experience);
     expect(nextStepRoute({ kind: "jobFit", jobId: id(4), title: "Dev", companyName: "Teknika", fit: 81 })).toEqual({ pathname: "/jobs/detail", params: { jobId: id(4) } });
     expect(nextStepRoute({ kind: "raiseFit", assessmentId: id(5), assessmentTitle: "SQL", skillName: "SQL", gain: 12, jobId: id(4), jobTitle: "Dev" })).toEqual({ pathname: "/skills", params: { view: "take", assessmentId: id(5) } });
