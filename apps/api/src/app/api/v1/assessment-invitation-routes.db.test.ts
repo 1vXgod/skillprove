@@ -226,6 +226,12 @@ describe.skipIf(!isLocal)("assessment invitation API routes", () => {
     const t = await team();
     const refused = [await candidate({ discoverable: false }), await candidate({ visibility: "PRIVATE" }), await candidate({ suspended: true })];
     for (const c of refused) expect((await invite(t.owner.token, t.companyId, { assessmentId: t.assessmentId, profileId: c.profileId })).status).toBe(404);
+    // The company's own active or suspended members, even when discoverable.
+    for (const status of ["ACTIVE", "SUSPENDED"] as const) {
+      const member = await candidate();
+      await db().companyMember.create({ data: { companyId: t.companyId, userId: member.user.id, role: "RECRUITER", status } });
+      expect((await invite(t.owner.token, t.companyId, { assessmentId: t.assessmentId, profileId: member.profileId })).status).toBe(404);
+    }
     expect((await invite(t.owner.token, t.companyId, { assessmentId: t.assessmentId, profileId: randomUUID() })).status).toBe(404);
 
     // A discoverable but private candidate applies to the company's job; the company now holds their profile ID.

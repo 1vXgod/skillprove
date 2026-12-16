@@ -93,6 +93,7 @@ Owners, admins and recruiters of a **verified** company can browse candidates wh
 - **Rate limit (confirmed 2026-12-03):** at most **60 discovery reads per company per minute** (the list, one candidate and the saved list together), in the existing `rate_limit_buckets` table, keyed by company. Over it: `RATE_LIMITED` (429). One company reaching it never affects another. Saving and unsaving are not counted.
 - **Saved candidates** are private to the company. Saving twice is harmless; saving someone the company cannot discover is 404. Save and unsave are audited (`saved_candidate.saved`, `saved_candidate.removed`; IDs only). The saved list shows only candidates who are still discoverable.
 - **The candidate is never told** they were viewed or saved: no notification, and no candidate-facing endpoint shows either.
+- **Never the company's own members** (slice 7). A user with an active or suspended membership in the company, whatever their role, is not a candidate for it: they don't appear in its discovery or saved list, their page and saving them are 404 (the same answer as an unknown profile), and the company can't invite them. Someone saved before joining drops out of the saved list but is not deleted, so they return if they leave. A removed member appears again, and every other verified company sees members like anyone else.
 
 ## Development note
 

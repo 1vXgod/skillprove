@@ -39,7 +39,8 @@ export const GET = withAuth(async (request, user, context: Context) => {
 /**
  * Invites a candidate (by profile ID) to the latest published version of one of the company's own
  * assessments: deadline 3 to 30 days (14 by default), optional passing score. 404 for any candidate
- * the company may not invite (not discoverable, private, suspended, unknown) or assessment it may
+ * the company may not invite (not discoverable, private, suspended, unknown, or one of its own
+ * active or suspended members) or assessment it may
  * not use. INVITATION_OPEN, INVITATION_WAIT, RATE_LIMITED (30 per 24 hours). The candidate is
  * notified; audited (IDs only).
  */
@@ -49,7 +50,7 @@ export const POST = withAuth(async (request, user, context: Context) => {
   const db = requireDb();
   await requireDiscoveryAccess(db, user.id, scope.companyId);
   const body = await parseBody(request, createAssessmentInvitationSchema);
-  const candidateUserId = await discoverableCandidateUserId(db, body.profileId);
+  const candidateUserId = await discoverableCandidateUserId(db, scope.companyId, body.profileId);
   if (!candidateUserId) throw notFound();
   const record = await createAssessmentInvitation(db, user.id, scope.companyId, {
     assessmentId: body.assessmentId,

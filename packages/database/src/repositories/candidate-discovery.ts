@@ -12,6 +12,9 @@ import type { SkillLocale } from "./skills";
  * Everything a company sees, filters on or is ranked by comes from what `getCandidateView` shows a
  * verified company: a hidden location never matches a location filter, and hidden verified skills
  * never count, in filters or in fit. Candidates are never told they were viewed or saved.
+ * A company's own members (active or suspended, any role) are never candidates for it: they do not
+ * appear in its discovery or saved list, and it cannot save or invite them. A removed member can
+ * appear again.
  */
 
 /** How many matching candidates one search ranks. Above this the result says `truncated`. A known limit. */
@@ -37,11 +40,18 @@ export interface DiscoveryFilters {
   availabilityStatuses?: AvailabilityStatus[];
 }
 
-/** Profiles a verified company may discover. */
-const discoverable = {
-  user: { status: "ACTIVE" },
-  privacySettings: { isDiscoverable: true, visibility: { in: ["VERIFIED_COMPANIES", "ALL_COMPANIES", "PUBLIC"] } },
-} satisfies Prisma.CandidateProfileWhereInput;
+/** Membership statuses that make someone part of a company, so never a candidate for it. */
+export const MEMBER_STATUSES_NOT_CANDIDATES = ["ACTIVE", "SUSPENDED"] as const;
+
+/** Profiles this verified company may discover: discoverable, visible to verified companies, and not its own members. */
+const discoverableFor = (companyId: string) =>
+  ({
+    user: {
+      status: "ACTIVE",
+      companyMemberships: { none: { companyId, status: { in: [...MEMBER_STATUSES_NOT_CANDIDATES] } } },
+    },
+    privacySettings: { isDiscoverable: true, visibility: { in: ["VERIFIED_COMPANIES", "ALL_COMPANIES", "PUBLIC"] } },
+  }) satisfies Prisma.CandidateProfileWhereInput;
 
 /** An active recruiting member of a verified company; anything else is refused. */
 export async function requireDiscoveryAccess(db: PrismaClient, actorUserId: string, companyId: string) {
@@ -62,8 +72,8 @@ async function jobFor(db: PrismaClient, companyId: string, jobId: string | undef
 }
 
 /** The SQL step: only fields a verified company is shown. */
-function whereFor(filters: DiscoveryFilters): Prisma.CandidateProfileWhereInput {
-  const and: Prisma.CandidateProfileWhereInput[] = [discoverable];
+function whereFor(companyId: string, filters: DiscoveryFilters): Prisma.CandidateProfileWhereInput {
+  const and: Prisma.CandidateProfileWhereInput[] = [discoverableFor(companyId)];
   const shownVerified = (skillId: string): Prisma.CandidateProfileWhereInput => ({
     privacySettings: { showVerifiedSkills: true },
     user: { verifiedSkillScores: { some: { skillId } } },
@@ -181,7 +191,7 @@ export async function discoverCandidates(
   await requireDiscoveryAccess(db, actorUserId, companyId);
   const job = await jobFor(db, companyId, filters.jobId);
   const matches = await db.candidateProfile.findMany({
-    where: whereFor(filters),
+    where: whereFor(companyId, filters),
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
     take: rankedMax + 1,
     select: profileSelect,
@@ -197,7 +207,7 @@ export async function discoverCandidates(
 export async function getDiscoveredCandidate(db: PrismaClient, actorUserId: string, companyId: string, profileId: string, jobId: string | undefined, locale: SkillLocale) {
   await requireDiscoveryAccess(db, actorUserId, companyId);
   const job = await jobFor(db, companyId, jobId);
-  const profile = await db.candidateProfile.findFirst({ where: { id: profileId, ...discoverable }, select: profileSelect });
+  const profile = await db.candidateProfile.findFirst({ where: { id: profileId, ...discoverableFor(companyId) }, select: profileSelect });
   if (!profile) return null;
   const [entry] = await rank(db, [profile], job);
   const [item] = await present(db, actorUserId, companyId, [entry!], locale);
@@ -209,15 +219,15 @@ export async function listSavedDiscoveredCandidates(db: PrismaClient, actorUserI
   await requireDiscoveryAccess(db, actorUserId, companyId);
   const job = await jobFor(db, companyId, jobId);
   const saved = await db.savedCandidate.findMany({ where: { companyId }, orderBy: [{ createdAt: "desc" }, { candidateUserId: "asc" }], take: DISCOVERY_RANKED_MAX, select: { candidateUserId: true } });
-  const profiles = await db.candidateProfile.findMany({ where: { userId: { in: saved.map((s) => s.candidateUserId) }, ...discoverable }, select: profileSelect });
+  const profiles = await db.candidateProfile.findMany({ where: { userId: { in: saved.map((s) => s.candidateUserId) }, ...discoverableFor(companyId) }, select: profileSelect });
   const byUser = new Map((await rank(db, profiles, job)).map((e) => [e.userId, e]));
   const ordered = saved.flatMap((s) => (byUser.has(s.candidateUserId) ? [byUser.get(s.candidateUserId)!] : []));
   return { items: await present(db, actorUserId, companyId, ordered, locale), job };
 }
 
-/** The candidate user behind a discoverable profile, or null. */
-export async function discoverableCandidateUserId(db: PrismaClient, profileId: string) {
-  const profile = await db.candidateProfile.findFirst({ where: { id: profileId, ...discoverable }, select: { userId: true } });
+/** The candidate user behind a profile this company may discover, or null (also for its own members). */
+export async function discoverableCandidateUserId(db: PrismaClient, companyId: string, profileId: string) {
+  const profile = await db.candidateProfile.findFirst({ where: { id: profileId, ...discoverableFor(companyId) }, select: { userId: true } });
   return profile?.userId ?? null;
 }
 
@@ -228,7 +238,7 @@ const auditSaved = (db: PrismaClient, actorId: string, companyId: string, action
 /** Saves a discoverable candidate for the company. Idempotent; private to the company; nobody is notified. */
 export async function saveDiscoveredCandidate(db: PrismaClient, actorUserId: string, companyId: string, profileId: string, now = new Date()) {
   await requireDiscoveryAccess(db, actorUserId, companyId);
-  const candidateUserId = await discoverableCandidateUserId(db, profileId);
+  const candidateUserId = await discoverableCandidateUserId(db, companyId, profileId);
   if (!candidateUserId) throw new DiscoveryError("not_found");
   const created = await db.savedCandidate.createMany({ data: [{ companyId, candidateUserId, savedById: actorUserId, createdAt: now }], skipDuplicates: true });
   if (created.count > 0) await auditSaved(db, actorUserId, companyId, "saved_candidate.saved", candidateUserId);

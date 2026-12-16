@@ -1,6 +1,6 @@
 # SkillProve: real status
 
-The single place that shows what is built, compared with the long-term [vision](VISION.md). Audited against the code on 2026-11-25 (branch `milestone-6-assessment-generation`), and updated the same day with the CI #6 result. Updated on 2026-11-28 for Milestone 7 slices 14 and 17–19, the design restyle (steps 1–5) and skill medals. Updated on 2026-11-29 for Milestone 8 (company onboarding, PRs #49–#58, each merged after CI passed). Rows not mentioned in those updates still describe 2026-11-25.
+The single place that shows what is built, compared with the long-term [vision](VISION.md). Audited against the code on 2026-11-25 (branch `milestone-6-assessment-generation`), and updated the same day with the CI #6 result. Updated on 2026-11-28 for Milestone 7 slices 14 and 17–19, the design restyle (steps 1–5) and skill medals. Updated on 2026-11-29 for Milestone 8 (company onboarding, PRs #49–#58, each merged after CI passed). Updated on 2026-12-16 for Milestone 12 (discovery and invitations, PRs #91–#98, plus the integrity quick wins in #99–#100). Rows not mentioned in those updates still describe 2026-11-25.
 
 ## What SkillProve is
 
@@ -25,13 +25,13 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Step | Works today? |
 |---|---|
 | 1. Company creates an assessment | ✅ Built and tested in CI #6 (web wizard, editor, AI generation with a mock provider, publish). Since Milestone 8, any user with a verified email can create a company on the web and invite a team |
-| 2. Company invites a candidate | ❌ No assessment invitations. `CompanyInvitation` is for company team members, not candidates |
+| 2. Company invites a candidate | ✅ Milestone 12: a verified company finds discoverable candidates (never its own members) and invites them to one of its published assessments, with a deadline and an optional passing score; the candidate accepts in the app after a preview of exactly what the company will see. Only fully objective assessments can be taken until Milestone 13 |
 | 3. Candidate takes the assessment | ✅ Milestone 7 slices 5–8, 13–14 and 17–18: published, fully objective `PUBLIC` assessments can be browsed and taken on mobile and web, with a server-side time limit. Assessments with short-answer, scenario or practical questions cannot be taken yet; their authors see a notice saying so (slice 20) |
 | 4. Evaluation | ✅ Automatic only, for multiple choice, true/false and multiple select (slices 1–2, 9–10). AI-assisted evaluation with human review is Milestone 13 |
 | 5. Verified score appears in the Skill Passport | ✅ Scoring writes verified scores through `recordVerifiedSkillScore`; the result screens and Skill Passport show them with a level and, from confidence 50, a medal. Checked on an iPhone and on the web |
-| 6. Company reviews and compares | 🔄 For **applicants** (Milestone 10): the company sees what each applicant shared and the dated fit, and shortlists or declines, on the web. No access yet to invited candidates' attempts or results (Milestone 12), and no side-by-side comparison |
+| 6. Company reviews and compares | 🔄 For **applicants** (Milestone 10): what each applicant shared and the dated fit, shortlist or decline. For **invited candidates** (Milestone 12): the result frozen at completion, only the parts the candidate consented to show, with "how this score was produced". Both on the web. No side-by-side comparison yet |
 
-**The loop does not work end to end yet.** Steps 1 and 3–5 work, and step 6 works for applicants; step 2 and results for invited candidates need Milestone 12 (invitations).
+**The loop works end to end** since Milestone 12, for fully objective assessments: a company creates an assessment, invites a discoverable candidate, the candidate takes it on the phone or the web, it is scored automatically, the verified score reaches the Skill Passport, and the company sees the consented result. Written answers (short answer, scenario, practical task) need Milestone 13, and comparing candidates side by side is not built.
 
 ## Status by vision section
 
@@ -45,7 +45,7 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Web: company registration | ❌ | No endpoint or screen creates a `Company`. Companies exist only in test fixtures (`createCompany` in `packages/database/src/tests/support.ts`) |
 | Web: candidate dashboard | ✅ | Candidate Home (`home-dashboard.tsx`, PR #32): stats, verified skills with medals, takeable assessments. Browser tests ran |
 | Web: company dashboard | ❌ | Only the assessment list. The "Candidates" and "Jobs" nav items are shown as not built (`app-shell.tsx`) |
-| Web: candidate discovery and search | ❌ | |
+| Web: candidate discovery and search | ✅ | M12 slice 5: filters, ranking by live fit for a chosen job, saved candidates, invite dialog. Browser tests |
 | Web: skill assessments | 🔄 | Company authoring only (`apps/web/src/app/(auth)/(app)/assessments/`), tested in CI #6 (route, database and browser tests). Candidates cannot take assessments yet |
 | Web: assessment results | ❌ | |
 | Web: Skill Passport | ✅ | `skill-passport/page.tsx`. Browser test "keeps verified, in-assessment and self-reported skills apart" and `skill-passport.db.test.ts` passed in CI #6. No real verified scores exist yet |
@@ -58,7 +58,7 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Mobile: candidate profile and profile editing | ✅ | `app/profile/*`. API tests passed in CI #6. Confirmed by hand on an iPhone (iOS, Expo Go) on 2026-11-25: a profile saved on the phone appears on the web. No automated screen tests; Android not verified |
 | Mobile: Skill Passport | ✅ | `app/skill-passport.tsx`. API tests passed in CI #6. Confirmed by hand on an iPhone (iOS, Expo Go) on 2026-11-25, including adding a skill from the catalogue (after the dev database was seeded). No automated screen tests; Android not verified |
 | Mobile: privacy settings and profile preview | ✅ | `app/profile/privacy.tsx`. API tests passed in CI #6. Toggles and preview confirmed by hand on an iPhone (iOS, Expo Go) on 2026-11-25. No automated screen tests; Android not verified |
-| Mobile: assessment invitations | ❌ | |
+| Mobile: assessment invitations | ✅ | M12 slice 6: the list, the accept preview, accept or decline, then the usual take flow; in "what to do next" and notifications. Checked on an iPhone |
 | Mobile: assessment completion | ❌ | Milestone 7 |
 | Mobile: assessment results | ❌ | Milestone 7 |
 | Mobile: push notifications | 🗄️ | `UserDevice` model. `expo-notifications` is not installed |
@@ -75,7 +75,7 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Create an account | ✅ | Clerk plus identity sync (`webhooks/clerk`, `syncFromClerk`, `identity.ts`). `identity-sync.db.test.ts` (13 tests) passed in CI #6 |
 | Build a profile: experience, education, certificates, portfolio, languages | ✅ | `/me/profile` and `/me/profile/[section]`. `candidate-profile.db.test.ts`, `candidate-routes.db.test.ts` and the web profile browser tests passed in CI #6. Mobile screens have no automated tests |
 | Add skills | ✅ | `/me/skills`, `/skills`. `skills.db.test.ts`, `skill-passport.db.test.ts` and route tests passed in CI #6 |
-| Receive assessment invitations | ❌ | |
+| Receive assessment invitations | ✅ | M12 slices 3 and 6. Answered in the mobile app; the web lists them without a link |
 | Complete assessments | ❌ | Milestone 7 |
 | Assessment history | ❌ | Milestone 7 |
 | See verified skill scores | ✅ | `/me/skill-passport` and both screens, now filled by automatic scoring (Milestone 7). Levels and medals shown from confidence 50 |
@@ -91,10 +91,10 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Register a company account | ✅ | `POST /companies` and `/company/new` on the web (M8). Needs a verified email; 3 per user per 24 hours. Repository, route and browser tests ran (CI) |
 | Company profile and information | ✅ | Company settings → Profile (owners and admins edit, others read), `PUT /companies/:id` with `expectedUpdatedAt`. Initials instead of a logo (no files until M14). See [companies.md](companies.md) |
 | Invite team members | ✅ | Invite links copied by the inviter (no email sent yet), 7-day expiry, accept by link or under "Invitations for you" (web and mobile). Roles, a last-owner rule (API and database trigger) and Leave company. Tested in CI and on an iPhone (2026-11-29) |
-| Search and filter candidates | ❌ | `isDiscoverable` is stored but unused |
+| Search and filter candidates | ✅ | M12 slice 2: only discoverable candidates visible to verified companies, never the company's own members; filters and fit read only what the candidate shows |
 | View a candidate's passport within their privacy settings | 🔄 | `GET /candidates/[profileId]` through `getCandidateView`, tested in CI #6. No company screen |
 | Create assessments, generate with AI, set difficulty and duration | 🔄 | See §6 |
-| Send assessment invitations | ❌ | |
+| Send assessment invitations | ✅ | M12 slices 3 and 5: owners, admins and recruiters of a verified company, from Discover or the saved list, at most 30 per 24 hours |
 | Track progress, review completed assessments, AI evaluation reports | ❌ | |
 | Compare candidates | ❌ | |
 | Review applicants | ✅ | Web (M10 slice 7): applicants per job, what each shared, the dated fit, shortlist and decline. Browser tests (API mocked); checked by hand on 2026-12-01 |
@@ -137,7 +137,7 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 |---|---|---|
 | Company dashboard with statistics | ❌ | |
 | Job posts (draft, publish, close; verified companies only) | ✅ | Milestone 9, web. See [jobs.md](jobs.md) |
-| Candidate discovery with filters | ❌ | |
+| Candidate discovery with filters | ✅ | M12 slices 2 and 5 |
 | Candidate comparison | ❌ | |
 
 ### §6 AI-powered assessment system
@@ -151,7 +151,7 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Question types: multiple choice, true/false, short answer, scenario, practical | ✅ | Authoring only. Codec round-trip tests ran (`assessment-engine/src/engine.test.ts`). Multiple select is also supported |
 | AI generation | ✅ | `packages/ai`, tests ran against a mock provider. Works for real on the website (2026-11-26) after three fixes: CORS allows `Idempotency-Key` (`4ec4444`), 90 s timeout with low thinking (`599f337`), and fallback models when one is busy (`3807875`). Default model `gemini-3.8-flash`; `gemini-2.5-flash` is closed to new API keys. Free-tier Flash models are often busy (503) |
 | Structured, validated AI output | ✅ | Zod schema plus request checks plus repair prompt, `packages/ai/src/ai.test.ts` ran |
-| Company reviews AI output before use | 🔄 | AI output is always a draft; a person must publish. There are no invitations to gate |
+| Company reviews AI output before use | 🔄 | AI output is always a draft; a person must publish before anyone can be invited to it |
 | Candidates open, read, start, answer, submit, see status and results (web and mobile) | ❌ | Milestone 7 |
 | Automatic scoring of objective questions | 🔄 | `scoreObjectiveAttempt` and `calculateVerifiedSkillScore` (`assessment-engine`), tests ran. Not wired to any endpoint |
 | AI evaluation against rubrics, with question scores, strengths, weaknesses, feedback, summary | 🗄️ | `Evaluation`, `EvaluationCriterionScore`, `EvaluationEvidence`, `EvaluationReview` tables and triggers. Planned after Milestone 7 |
@@ -165,7 +165,7 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 
 | Feature | Status | Evidence / notes |
 |---|---|---|
-| Assessment invitations | ❌ | No table. Needs a new model |
+| Assessment invitations | ✅ | `AssessmentInvitation` and `SavedCandidate` (M12 slice 1), with database rules in `20261205100000_assessment_invitations`, `20261206100000_invitation_cancel_visibility` and `20261207100000_invitation_not_own_members` |
 | Candidate and company notification events | ✅ | Invitations, verification decisions, new applications, shortlisted and declined; IDs only in payloads |
 | In-app notifications | ✅ | Web and mobile, with the unread count (M10 slice 5) |
 | Mobile push (Expo) | 🗄️ | `UserDevice` model only |
@@ -248,6 +248,7 @@ These are rules, not features. Current gaps against them: principle 3 (the candi
 | Company: create, edit, AI-generate, publish assessments | ✅ | ❌ by design (web only) |
 | Company: write, publish and close job posts | ✅ | ❌ by design (web only) |
 | Company: applicants, shortlist and decline | ✅ | ❌ by design (web only) |
+| Company: discover, save and invite candidates; invitation results | ✅ | ❌ by design (web only) |
 | Apply, Applied view, withdraw | ❌ by design (mobile first) | ✅ Jobs tab |
 | Company: list and read job posts | ✅ | ✅ read-only, Company tab → Jobs |
 | Jobs feed ranked by fit, job detail, save, follow | ❌ (mobile first) | ✅ Jobs tab |
@@ -291,7 +292,7 @@ M1–M7 stay as they are. Order from 2026-12-01: 11a, then 12, then 11b once a d
 | 10 | **Applications:** one-tap apply with a dated fit snapshot, the candidate's applications, the company applicants table through `getCandidateView`, status changes, in-app notifications | Loop step 6 for applicants | ✅ Done (PRs #74–#80 and slice 8): apply with explicit consent on mobile, applicants on the web, in-app notifications, demo applications. See [jobs.md](jobs.md) and the [summary](#milestone-10-summary) |
 | 11a | **Mobile-first, part 1 (Expo Go):** the "what to do next" Home, the new tabs (Home, Jobs, Skills, Profile, Company for members), a shareable Skill Passport link and QR (verified skills only, revocable) | Candidate engagement; sharing verified skills | ✅ Done (PRs #83–#89 and slice 7). See the [summary](#milestone-11a-summary) |
 | 11b | **Mobile-first, part 2 (development build):** Expo push (opt-in, at most one a day, new jobs only at fit ≥ 70), device registration, a sending job (the queue part of M16 moves here); with the other development-build items (Android sign-in in Expo Go, native Google sign-in, the shrinking tab bar) | Vision §7 push | After Milestone 12, once a development build is decided |
-| 12 | **Discovery and invitations:** discoverable candidates ranked by fit per job, **saved candidates** (private to the company; the candidate is not notified), assessment invitations (accept/decline, deadlines, optional passing score), company results for invited candidates | Loop step 2; Vision §5 | Next: [plan](#milestone-12-plan-decided-2026-12-01) |
+| 12 | **Discovery and invitations:** discoverable candidates ranked by fit per job, **saved candidates** (private to the company; the candidate is not notified), assessment invitations (accept/decline, deadlines, optional passing score), company results for invited candidates | Loop step 2; Vision §5 | ✅ Done 2026-12-16: [summary](#milestone-12-summary) |
 | 13 | AI-assisted evaluation with human review, for short-answer, scenario and practical questions (makes them takeable) | Vision §6 AI evaluation | Not started |
 | 14 | Files and media (Cloudflare R2): profile photos, file submissions | Vision §4 photo, §11 file access | Not started |
 | 15 | Platform administration: users, companies (including verification for publishing jobs), moderation, AI usage, audit log viewer | Vision §3 administrators | Not started |
@@ -498,7 +499,7 @@ Done on 2026-12-01, in PRs #83 to #89, plus this slice.
 
 ## Milestone 12 plan (decided 2026-12-01)
 
-Discovery and invitations: closes loop step 2 (a company invites a candidate to an assessment) and step 6 for invited candidates (the company sees their result). Nothing here is built yet.
+Discovery and invitations: closes loop step 2 (a company invites a candidate to an assessment) and step 6 for invited candidates (the company sees their result). Built; see the [summary](#milestone-12-summary) below.
 
 ### Decided 2026-12-01
 
@@ -521,6 +522,24 @@ Discovery and invitations: closes loop step 2 (a company invites a candidate to 
 5. **Web:** discovery with the job picker and fit, saved candidates, an invite dialog (deadline, passing score), invitations per assessment with status and results. Browser tests and screenshots.
 6. **Mobile:** invitations in "what to do next" and notifications; the accept screen with the preview, the deadline and the passing score; accept leads into the usual take flow. iPhone check.
 7. **Docs, demo data and an M12 summary.**
+
+### Milestone 12 summary
+
+Done on 2026-12-16, in PRs #91 to #98, plus this slice. PR numbers checked against the merge commits.
+
+| Slice | What | Evidence |
+|---|---|---|
+| 1 | Data: `AssessmentInvitation` and `SavedCandidate`, with database rules (one open invitation per candidate and assessment, the 30 and 7 day waits, allowed status changes, deadline 3 to 30 days, verified companies and their own published assessments only) in `20261205100000_assessment_invitations` | PR #91. Database tests on a local database |
+| 2 | Discovery API: discoverable candidates through `getCandidateView`, filters, ranking by live fit for a chosen job, save and unsave, 60 reads per company per minute | PR #92. Route tests on a local database, including that hidden sections never change the ranking and that saving tells the candidate nothing |
+| 3 | Invitations API: invite (role-checked, at most 30 per 24 hours, audited), the accept preview and its fingerprint, accept, decline, cancel, lazy expiry, in-app notifications both ways; visibility and cancel rules in `20261206100000_invitation_cancel_visibility` | PR #93. Route and database tests on a local database |
+| 4 | Results for the company: frozen at completion, only the consented parts, one consent guard for list and detail, reads audited | PR #94. Route tests that nothing else leaks |
+| 5 | Web: Discover with the job picker and fit, saved candidates, the invite dialog, invitations with status and results; then fixes to dialog paging, avatar initials, labels and rows | PRs #95 and #96. Browser tests and screenshots |
+| 6 | Mobile: invitations in "what to do next" and notifications, the accept screen with the preview, deadline and passing score, then the usual take flow | PR #98. Unit tests; checked on an iPhone (invite from the web, accept, take and submit on the phone) |
+| — | Assessment integrity analysis (`docs/assessment-integrity.md`) | PR #97 |
+| — | Integrity quick wins: question and choice order per attempt, a time limit required to take an assessment, "how this score was produced" on company results, and the accept preview saying the company sees how the test was run | PRs #99 and #100. Unit, database, route and browser tests |
+| 7 | A company's own active or suspended members are not candidates for it (not in Discover or the saved list, cannot be saved or invited; database rule `20261207100000_invitation_not_own_members`); demo invitations at every status; "how to demo invitations"; docs and this summary | This slice. Database and route tests on a local database. The migration is applied to the dev database only after this slice is merged |
+
+**Not done in M12:** comparing candidates side by side; push notifications for invitations (Milestone 11b, needs a development build); invitations to assessments with written questions (they can't be taken until Milestone 13); "how this score was produced" on verified skills outside invitation results; search and filters in the candidates' job feed; discovery and inviting on mobile (company features are web only by design). To try invitations, use two accounts: see "How to demo invitations" in [assessments.md](assessments.md#invitations-milestone-12).
 
 ## Milestone 10 plan (decided 2026-11-30)
 

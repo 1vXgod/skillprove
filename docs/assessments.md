@@ -175,9 +175,9 @@ Candidate clients: **Take** on mobile and web (list, confirmation, attempt with 
 
 ## Invitations (Milestone 12)
 
-A company invites a candidate to one of its own published assessments; the candidate accepts or declines in the app. Rules and database checks: [database.md](database.md). Results for the company come in Milestone 12 slice 4.
+A company invites a candidate to one of its own published assessments; the candidate accepts or declines in the app. Rules and database checks: [database.md](database.md). Built in Milestone 12 slices 1 and 3 to 7; [STATUS.md](STATUS.md) has the summary.
 
-**Who and whom.** Owners, admins and recruiters of a verified company invite, by profile ID, candidates who switched on "discoverable" and whose visibility reaches verified companies, the same rule as discovery. Anyone else (not discoverable, private, suspended, unknown) gets the same 404, however the company learned their ID, for example from an application; the database refuses it too.
+**Who and whom.** Owners, admins and recruiters of a verified company invite, by profile ID, candidates who switched on "discoverable" and whose visibility reaches verified companies, the same rule as discovery. Anyone else (not discoverable, private, suspended, unknown, or one of the company's own active or suspended members) gets the same 404, however the company learned their ID, for example from an application; the database refuses it too (migration `20261207100000_invitation_not_own_members`). An invitation sent before the candidate joined the company stays and can finish normally; a removed member can be invited again.
 
 **Limits.** Deadline 3 to 30 days (14 by default); optional passing score 0 to 100. One open invitation per candidate and assessment (`INVITATION_OPEN`); 30 days after a decline and 7 after an expiry (`INVITATION_WAIT`, with `error.details.waitUntil`: when inviting again becomes possible); at most 30 per company per rolling 24 hours, cancelled ones included (`RATE_LIMITED`).
 
@@ -188,6 +188,8 @@ A company invites a candidate to one of its own published assessments; the candi
 **Expiry** is lazy, with no scheduled job: every read, invite, accept, decline, start and cancel first expires overdue invitations, in their own transaction (so the expiry stays even when the action is then refused), in one `UPDATE … RETURNING`, so the company is notified exactly once even when two requests expire the same invitation.
 
 **Notifications** (in-app, type `ASSESSMENT_INVITATION`, IDs only): the candidate on a new invitation and on a cancel; the company's active owners, admins and recruiters on accept, decline, expiry and completion (`assessmentInvitationCompleted`, once, when the invited attempt is scored). The candidate is never told about an expiry. On the web, `companyAssessmentInvitation` opens the invitation (`/candidates/invitations/:id`, switching to that company). `myAssessmentInvitation` opens the invitation in the mobile app (slice 6); the web shows it without a link, since candidates answer invitations in the app.
+
+**How to demo invitations.** Use two accounts. The company side is one account that is a member of SkillProve Demo (`DEMO_MEMBER_EMAIL` in the demo seed makes it an `ADMIN`; see [database.md](database.md)), on the web. The candidate side must be a **second account that is not a member** of SkillProve Demo, signed in on the phone, with a candidate profile set to discoverable and visible to verified companies. One account can't play both sides: a company never sees or invites its own members. Then invite from Candidates → Discover on the web, and accept, take and submit on the phone; the result appears under Candidates → Invitations. The demo seed also adds invitations at every status for the demo candidates, for looking at the screens without taking a test.
 
 | Method and path | Who |
 |---|---|

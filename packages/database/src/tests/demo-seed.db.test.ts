@@ -169,12 +169,21 @@ describe.skipIf(hasNoTestDatabase)("demo seed", () => {
     expect(await db.evaluation.count({ where: { attemptId: { in: artaAttempts.map((a) => a.id) }, status: "COMPLETED" } })).toBe(2);
 
     const invitations = await db.assessmentInvitation.findMany({ where: { companyId: company.id, assessmentId: DEMO_SCREENING.id }, include: { candidate: { select: { email: true } } } });
-    expect(Object.fromEntries(invitations.map((i) => [i.candidate.email, i.status]))).toEqual({
-      "demo.arta@skillprove-demo.invalid": "COMPLETED",
-      "demo.blerim@skillprove-demo.invalid": "PENDING",
-      "demo.drita@skillprove-demo.invalid": "DECLINED",
-      "demo.ilir@skillprove-demo.invalid": "EXPIRED",
-    });
+    // Every status shows: Drita has a cancelled invitation and a later declined one.
+    expect(invitations.map((i) => `${(i.candidate.email ?? "").split("@")[0]}:${i.status}`).sort()).toEqual([
+      "demo.arta:COMPLETED",
+      "demo.blerim:PENDING",
+      "demo.drita:CANCELLED",
+      "demo.drita:DECLINED",
+      "demo.ilir:EXPIRED",
+      "demo.vesa:ACCEPTED",
+    ]);
+    const vesaInvitation = invitations.find((i) => i.status === "ACCEPTED")!;
+    expect(vesaInvitation.consentShown).toMatchObject({ shown: { conditions: { durationMinutes: 20 } } });
+    expect(await db.assessmentAttempt.count({ where: { invitationId: vesaInvitation.id } })).toBe(0);
+    const cancelledInvitation = invitations.find((i) => i.status === "CANCELLED")!;
+    expect(cancelledInvitation.cancelledAt).not.toBeNull();
+    expect(await db.notification.count({ where: { template: "notifications.assessmentInvitationCancelled", payload: { equals: { invitationId: cancelledInvitation.id } } } })).toBe(1);
     const completed = invitations.find((i) => i.status === "COMPLETED")!;
     // JavaScript reaches a level; React (three questions) stays pending.
     const skills = await db.skill.findMany({ where: { slug: { in: ["javascript", "react"] } }, include: { translations: true } });
@@ -190,6 +199,6 @@ describe.skipIf(hasNoTestDatabase)("demo seed", () => {
     const names = (slug: string) => skillName(skills.find((s) => s.slug === slug)!, "sq");
     expect(consent).toEqual(buildInvitationConsent(completed, [{ skillId: idOf("javascript"), name: names("javascript") }, { skillId: idOf("react"), name: names("react") }], { questionCount: await db.assessmentQuestion.count({ where: { assessmentVersionId: completed.assessmentVersionId } }), durationMinutes: 20 }, invitationRetakeNotice("sq")));
     expect(await db.savedCandidate.count({ where: { companyId: company.id } })).toBe(2);
-    expect(await db.assessmentInvitation.count({ where: { companyId: company.id } })).toBe(4);
+    expect(await db.assessmentInvitation.count({ where: { companyId: company.id } })).toBe(6);
   }, 120_000);
 });

@@ -3,12 +3,14 @@ import { skillMedal, verifiedSkillLevel, type DifficultyLevel, type SkillMedal }
 import { Prisma, type PrismaClient } from "../generated/prisma/client";
 import type { CompanyRole } from "../generated/prisma/enums";
 import { attemptDeadline, takeableVersion, toCutoff } from "./attempts";
+import { MEMBER_STATUSES_NOT_CANDIDATES } from "./candidate-discovery";
 import { skillName, skillWithNames, type SkillLocale } from "./skills";
 
 /**
  * Assessment invitations and saved candidates (Milestone 12, decided 2026-12-01).
  *
- * - Owners, admins and recruiters of a verified company invite a discoverable candidate to one of
+ * - Owners, admins and recruiters of a verified company invite a discoverable candidate (never one
+ *   of the company's own active or suspended members) to one of
  *   the company's published assessments: a deadline of 3 to 30 days (14 by default) and an
  *   optional passing score. One open invitation per candidate and assessment; 30 days after a
  *   decline, 7 after an expiry; at most 30 per company per 24 hours.
@@ -221,6 +223,12 @@ export async function createAssessmentInvitation(
         select: { id: true },
       });
       if (!version) throw new InvitationError("assessment");
+      // Never one of the company's own members (active or suspended); the database checks this again.
+      const member = await tx.companyMember.findFirst({
+        where: { companyId, userId: input.candidateUserId, status: { in: [...MEMBER_STATUSES_NOT_CANDIDATES] } },
+        select: { id: true },
+      });
+      if (member) throw new InvitationError("candidate");
       // The waits, checked here to say when they end; the database checks them again.
       const waitUntil = await waitEnds(tx, input.assessmentId, input.candidateUserId, now);
       if (waitUntil) throw new InvitationError("wait", waitUntil);
