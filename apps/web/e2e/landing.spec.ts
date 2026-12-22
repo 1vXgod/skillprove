@@ -18,7 +18,7 @@ test.describe("landing page", () => {
     await expect(hero.getByRole("link", { name: t("auth.signIn") })).toHaveAttribute("href", "/sign-in");
   });
 
-  test("explains both sides, marks companies as coming soon and offers them no button", async ({ page }) => {
+  test("explains both sides, says what companies can do now and offers them no button of their own", async ({ page }) => {
     const t = createTranslator("sq");
     await page.goto("/");
     const candidates = page.locator("#candidates");
@@ -26,7 +26,9 @@ test.describe("landing page", () => {
     await expect(candidates.getByRole("heading", { name: t("landing.candidateSteps.passport.title") })).toBeVisible();
 
     const companies = page.locator("#companies");
-    await expect(companies.getByText(t("landing.comingSoon"))).toBeVisible();
+    await expect(companies.getByText(t("landing.companyIntro"))).toBeVisible();
+    await expect(companies.getByText(t("common.comingSoon"))).toHaveCount(0);
+    await expect(companies.getByRole("heading", { name: t("landing.companySteps.results.title") })).toBeVisible();
     await expect(companies.getByRole("listitem")).toHaveCount(3);
     await expect(companies.getByRole("link")).toHaveCount(0);
     await expect(companies.getByRole("button")).toHaveCount(0);

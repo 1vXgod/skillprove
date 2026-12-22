@@ -17,17 +17,18 @@ const CANDIDATE_STEPS: Step[] = [
   { title: "landing.candidateSteps.passport.title", body: "landing.candidateSteps.passport.body", icon: <SuccessIcon size={20} /> },
 ];
 
-// Company accounts arrive with company onboarding (Milestone 8), so this section only says what is
-// coming and offers no company sign-up.
+// What companies can do since Milestones 8 and 12. Companies start from the same sign-up as
+// everyone and create their company after signing in, so this section has no button of its own.
+// "Results", not "compare": side-by-side comparison is not built.
 const COMPANY_STEPS: Step[] = [
   { title: "landing.companySteps.create.title", body: "landing.companySteps.create.body", icon: <ClipboardIcon size={20} /> },
   { title: "landing.companySteps.invite.title", body: "landing.companySteps.invite.body", icon: <UserIcon size={20} /> },
-  { title: "landing.companySteps.compare.title", body: "landing.companySteps.compare.body", icon: <SuccessIcon size={20} /> },
+  { title: "landing.companySteps.results.title", body: "landing.companySteps.results.body", icon: <SuccessIcon size={20} /> },
 ];
 
 /**
  * The public landing page (Vision §2), in the light style of the visual reference: a serif hero,
- * how it works for candidates, what is coming for companies, and a short footer. Rendered on the
+ * how it works for candidates, what companies can do, and a short footer. Rendered on the
  * server with no API calls. It follows the visitor's theme (light by default). No photo, no other
  * companies' logos, and no features SkillProve does not have.
  */
@@ -88,7 +89,7 @@ export default async function LandingPage() {
         </section>
 
         <StepsSection id="candidates" title={t("landing.forCandidates")} steps={CANDIDATE_STEPS} t={t} />
-        <StepsSection id="companies" title={t("landing.forCompanies")} badge={t("landing.comingSoon")} intro={t("landing.companyIntro")} steps={COMPANY_STEPS} t={t} />
+        <StepsSection id="companies" title={t("landing.forCompanies")} intro={t("landing.companyIntro")} steps={COMPANY_STEPS} t={t} />
       </main>
 
       <footer className="border-t border-border/60 bg-surface/60">

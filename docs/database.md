@@ -224,6 +224,17 @@ Prisma cannot express these, so they live at the end of migration `2026110310000
 - It is safe to repeat: the assessments have fixed IDs and existing ones are left alone, because published versions cannot change. Demo candidates are found by email and their applications by job, so nothing is added twice; a demo job that is no longer open is skipped.
 - **Demo candidates** are users with no `authSubject` (no Clerk account, so nobody can sign in as them), "(demo)" in their names and `@skillprove-demo.invalid` addresses, which can never receive or verify mail. Find them with `email LIKE '%@skillprove-demo.invalid'`.
 - To try it on a phone: `pnpm db:seed`, then `DEMO_ALLOW_DEV_DATABASE=1 pnpm db:seed:demo` (in PowerShell, set `$env:DEMO_ALLOW_DEV_DATABASE = "1"` first).
+- **Never run it against production.** Once production exists, add its host to `PRODUCTION_DATABASE_HOSTS` in your local `packages/database/.env`, so the demo seed and `db:verify-company` refuse it whatever else is set.
+
+### Platform assessments (production)
+
+`pnpm db:seed:platform` adds the six development assessments' questions as **platform-owned** public assessments (`owner_type` PLATFORM, no company), published and fully objective, under their own fixed IDs (`5a700000-…-01` to `-06`), so it never collides with the demo seed. It adds nothing else: no company, users, candidates, jobs, applications or invitations. Each assessment is created in one transaction with an `assessment.platform_seeded` audit record (SYSTEM). It is safe to repeat; existing assessments are left alone. Run `pnpm db:seed` first. Decided 2026-12-22, so real testers have something to take from the first day.
+
+- It reads **only** `PLATFORM_SEED_DATABASE_URL`, never `DATABASE_URL` or `DIRECT_URL`, and loads no `.env` file, so it cannot fall back to the development database.
+- It refuses to connect unless `--confirm-host=<host>` names the host of that URL (the direct and pooled hosts both match), and it refuses any configured application database (`DATABASE_URL` or `DIRECT_URL` in the shell or a repo env file), even when confirmed.
+- Errors and output never contain a URL or a host.
+- `pnpm db:seed:platform --dry-run` lists what it would insert without connecting.
+- Rows per run on an empty database: 6 assessments, 6 published versions, 49 questions, 7 assessment skills, 6 published rubrics with 7 criteria, and 6 audit records. Steps are in [hosting.md](hosting.md#4-platform-assessments-optional).
 
 ## Tests
 
