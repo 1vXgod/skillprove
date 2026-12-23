@@ -79,7 +79,7 @@ If the browser does not return to the app, check the redirect URL Clerk reports 
 
 Email verification uses a code (`email_code`), not a link, so it is not involved.
 
-**Options, neither chosen:**
+**Option 1 was chosen on 2026-12-22** (EAS builds for testers, [decision 12](decisions/README.md#12-mobile-uses-eas-builds-for-testers-replaces-10)). It has not been tried yet: the first Android build is when it gets checked. Sign-in in Expo Go on Android stays broken. The options were:
 
 1. **A development build** (EAS, or a local Android build). The plugin's `clerk://` callback is then registered, and native Google sign-in also becomes possible.
 2. **An in-app email, password and code form** with Clerk's `useSignIn` and `useSignUp`, which needs no browser and works in Expo Go. It means building sign-in, sign-up, the code step and password reset in Albanian and English, and it partly reverses the choice of hosted flows above. Google on Android would still go through the browser and stay broken.

@@ -18,6 +18,7 @@
     "db:migrate:status": "pnpm --filter @skillprove/database db:migrate:status",
     "db:seed": "pnpm --filter @skillprove/database db:seed",
     "db:seed:demo": "pnpm --filter @skillprove/database db:seed:demo",
+    "db:seed:platform": "pnpm --filter @skillprove/database db:seed:platform",
     "db:verify-company": "pnpm --filter @skillprove/database db:verify-company"
   },
   "devDependencies": {

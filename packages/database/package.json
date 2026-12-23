@@ -16,6 +16,7 @@
     "db:migrate:status": "prisma migrate status",
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:demo": "tsx prisma/demo-seed.ts",
+    "db:seed:platform": "tsx prisma/platform-seed.ts",
     "db:verify-company": "tsx prisma/verify-company.ts"
   },
   "dependencies": {

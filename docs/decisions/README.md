@@ -102,6 +102,8 @@ These are still the plan, but they were left out of Milestone 1 because nothing 
 
 ## 10. Mobile uses Expo Go for now
 
+**Replaced on 2026-12-22 by [decision 12](#12-mobile-uses-eas-builds-for-testers-replaces-10)** for builds given to testers. Expo Go stays the everyday development tool.
+
 Nothing in the app needs custom native code. A development build becomes necessary when a dependency includes native code that Expo Go does not bundle. Native Apple and Google sign-in are likely to be the first case, in Milestone 2.
 
 In development, the app finds the API on the same host that served its bundle, port 4000, because a phone cannot reach the computer through `localhost`. Production builds must set `EXPO_PUBLIC_API_URL`, and the app never guesses a production address.
@@ -132,3 +134,11 @@ Six author-facing kinds share four stored types, told apart by a Zod-validated `
 ## 9b. Assessment authoring is web-only; mobile is read-only
 
 Candidates use mobile and companies use web. Mobile shows company members assessment lists, details, versions and job status, and never edits.
+
+## 12. Mobile uses EAS builds for testers (replaces 10)
+
+Decided 2026-12-22. Testers get a real Android build made with EAS, not Expo Go. `apps/mobile/eas.json` has a `preview` profile (an APK to install directly) and a `production` profile (an AAB for Google Play). Both read their `EXPO_PUBLIC_*` values from EAS environments, never from a file in the repo. The version is `0.1.0` with `versionCode` 1 in `app.json` (`appVersionSource: local`), and `versionCode` is raised by hand before every upload to Google Play.
+
+**Why:** the course requires an internal-test build that runs from a real phone against an online API. Expo Go needs the laptop's development server, and on Android it cannot complete Clerk sign-in, because the browser never hands the `exp://` link back ([authentication.md](../authentication.md#known-limitation-sign-in-on-android-in-expo-go)). A real build registers Clerk's own `clerk://` callback.
+
+**Cost:** builds are slow, and EAS's free plan allows 15 Android builds a month in a low-priority queue. A native change needs a new build. The first real build is also the first time the app runs on Android at all. iOS builds are out of scope: they need an Apple developer account, and iOS cannot be tested from Windows.

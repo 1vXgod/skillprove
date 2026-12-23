@@ -1,6 +1,6 @@
 # SkillProve: real status
 
-The single place that shows what is built, compared with the long-term [vision](VISION.md). Audited against the code on 2026-11-25 (branch `milestone-6-assessment-generation`), and updated the same day with the CI #6 result. Updated on 2026-11-28 for Milestone 7 slices 14 and 17–19, the design restyle (steps 1–5) and skill medals. Updated on 2026-11-29 for Milestone 8 (company onboarding, PRs #49–#58, each merged after CI passed). Updated on 2026-12-16 for Milestone 12 (discovery and invitations, PRs #91–#98, plus the integrity quick wins in #99–#100). Rows not mentioned in those updates still describe 2026-11-25.
+The single place that shows what is built, compared with the long-term [vision](VISION.md). Audited against the code on 2026-11-25 (branch `milestone-6-assessment-generation`), and updated the same day with the CI #6 result. Updated on 2026-11-28 for Milestone 7 slices 14 and 17–19, the design restyle (steps 1–5) and skill medals. Updated on 2026-11-29 for Milestone 8 (company onboarding, PRs #49–#58, each merged after CI passed). Updated on 2026-12-16 for Milestone 12 (discovery and invitations, PRs #91–#98, plus the integrity quick wins in #99–#100). Updated on 2026-12-22 with the [beta readiness decisions](#beta-readiness-decisions-2026-12-22) and a correction pass: rows that still said ❌ or "Milestone 7" for things built since (company registration, taking and finishing assessments, results, saved candidates, passing scores and others) now match the code and the milestone summaries below. Rows not mentioned in those updates still describe 2026-11-25.
 
 ## What SkillProve is
 
@@ -31,7 +31,41 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | 5. Verified score appears in the Skill Passport | ✅ Scoring writes verified scores through `recordVerifiedSkillScore`; the result screens and Skill Passport show them with a level and, from confidence 50, a medal. Checked on an iPhone and on the web |
 | 6. Company reviews and compares | 🔄 For **applicants** (Milestone 10): what each applicant shared and the dated fit, shortlist or decline. For **invited candidates** (Milestone 12): the result frozen at completion, only the parts the candidate consented to show, with "how this score was produced". Both on the web. No side-by-side comparison yet |
 
-**The loop works end to end** since Milestone 12, for fully objective assessments: a company creates an assessment, invites a discoverable candidate, the candidate takes it on the phone or the web, it is scored automatically, the verified score reaches the Skill Passport, and the company sees the consented result. Written answers (short answer, scenario, practical task) need Milestone 13, and comparing candidates side by side is not built.
+**The loop works end to end** since Milestone 12, for fully objective assessments: a company creates an assessment, invites a discoverable candidate, the candidate takes it on the phone or the web, it is scored automatically, the verified score reaches the Skill Passport, and the company sees the consented result. Written answers (short answer, scenario, practical task) need Milestone 13, and comparing candidates side by side is not built. **So far the loop has run only in development:** the API on a laptop, the app in Expo Go on an iPhone. Hosting for a closed test and an Android build were decided on 2026-12-22 but are not set up yet (next section).
+
+## Beta readiness decisions (2026-12-22)
+
+The course asked for the core loop on a real phone with real data, the API online, an internal-test Android build, a public privacy page, a Google Play developer account and 12 testers. The deadlines were 16 December (closed test) and 23 December (beta); neither was met on time. Decided on 2026-12-22:
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Android builds | **EAS builds** replace "Mobile uses Expo Go for now" ([decision 12](decisions/README.md#12-mobile-uses-eas-builds-for-testers-replaces-10)). A `preview` profile makes an APK to install directly, a `production` profile an AAB for Google Play (`apps/mobile/eas.json`). Version `0.1.0`, `versionCode` 1, raised by hand for every upload |
+| 2 | Hosting | **Vercel Hobby** for the API and the web, two projects. Fluid compute allows 300 seconds per function on Hobby, which covers every route's `maxDuration` (300, 120 and 300) |
+| 3 | Production database | A **new, empty Neon project**, not a branch of the development database (a branch would copy its demo and test data). `migrate deploy`, then the skill catalogue |
+| 4 | Sign-in | Clerk's **development instance** of a **separate Clerk application** (`SkillProve Beta`), so local development and the closed test never share accounts or webhook events ([hosting.md](hosting.md#6-clerk-development-instance)). A production instance needs a domain we own; later |
+| 5 | Account deletion | Through **Clerk's account portal** first: Clerk's `user.deleted` event already anonymizes the account. To be checked end to end ([hosting.md](hosting.md#account-deletion-check-clerk)) |
+| 6 | AI in production | **`GEMINI_API_KEY` unset**: AI generation answers 503 and assessments are written by hand. Written questions stay off (`WRITTEN_ANSWERS_TAKEABLE=false`) |
+
+**Done in this change (nothing hosted, built or run against a database):**
+- `apps/mobile/eas.json` and the app version.
+- The production setup runbook in [hosting.md](hosting.md), including how to generate `RATE_LIMIT_HASH_KEY` and the Clerk deletion check.
+- `pnpm db:seed:platform` ([database.md](database.md#platform-assessments-production)): six platform-owned public assessments for production, with no company, users or applications. It runs only with an explicit `--confirm-host`. Unit tests ran; its database test runs in CI only.
+- The landing page's company section says what companies can do now instead of "coming soon", in English and Albanian (the Albanian wording is waiting for review).
+
+**Still open (to decide with Albion):**
+- Whose Google Play account (USD 25 and an identity check).
+- What the privacy page says: who runs SkillProve, the contact email, and the services used.
+- How the first platform administrator is created in production and how a company gets verified there (`db:verify-company` refuses production by design).
+- Which real company sees the results.
+- How the remaining work is split between the two of us.
+
+**Not built yet:**
+- The privacy page and the account-deletion page on the web.
+- The account screens' wording about deletion.
+- The Android build itself.
+- Any production setup.
+
+**Android has never been tested; iOS builds are out of scope** (no Apple developer account).
 
 ## Status by vision section
 
@@ -40,30 +74,30 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Feature | Status | Evidence / notes |
 |---|---|---|
 | One backend, one API, one database for web and mobile | ✅ | Only `apps/api` imports `@skillprove/database`. Both apps use `packages/api-client`. Health tests ran |
-| Web: public landing page | 🔄 | `apps/web/src/app/page.tsx` is a connection-status page with sign-in links, language and theme menus. No product or marketing content |
+| Web: public landing page | 🔄 | `apps/web/src/app/page.tsx`: a landing page with how it works for candidates and companies (restyle step 1, PRs #29 and #30). The company section says what companies can do since Milestones 8 and 12, with no "coming soon" badge (2026-12-22); the updated browser test (`e2e/landing.spec.ts`) has not run yet |
 | Web: candidate registration and sign-in | 🔄 | Clerk pages at `/sign-in`, `/sign-up`. Browser tests for the signed-out and missing-key paths passed in CI #6. Real sign-in confirmed by hand on 2026-11-25; there is no automated test with real Clerk keys |
-| Web: company registration | ❌ | No endpoint or screen creates a `Company`. Companies exist only in test fixtures (`createCompany` in `packages/database/src/tests/support.ts`) |
+| Web: company registration | ✅ | Milestone 8: `/company/new` and `POST /companies`, for any user with a verified email. See §3 Companies and [companies.md](companies.md) |
 | Web: candidate dashboard | ✅ | Candidate Home (`home-dashboard.tsx`, PR #32): stats, verified skills with medals, takeable assessments. Browser tests ran |
-| Web: company dashboard | ❌ | Only the assessment list. The "Candidates" and "Jobs" nav items are shown as not built (`app-shell.tsx`) |
+| Web: company dashboard | 🔄 | Company sections for Assessments, Jobs and applicants (M9, M10), Candidates (Discover, Saved, Invitations, M12) and company settings (M8). No overview page with statistics (§5) |
 | Web: candidate discovery and search | ✅ | M12 slice 5: filters, ranking by live fit for a chosen job, saved candidates, invite dialog. Browser tests |
-| Web: skill assessments | 🔄 | Company authoring only (`apps/web/src/app/(auth)/(app)/assessments/`), tested in CI #6 (route, database and browser tests). Candidates cannot take assessments yet |
-| Web: assessment results | ❌ | |
-| Web: Skill Passport | ✅ | `skill-passport/page.tsx`. Browser test "keeps verified, in-assessment and self-reported skills apart" and `skill-passport.db.test.ts` passed in CI #6. No real verified scores exist yet |
+| Web: skill assessments | ✅ | Company authoring (`apps/web/src/app/(auth)/(app)/assessments/`, CI #6) and candidates browsing and taking objective assessments (`take/`, M7 slices 17–18). Route, database and browser tests ran |
+| Web: assessment results | ✅ | The candidate's result screen with the Skill Passport level per skill (M7 slice 19), and company results for invited candidates (M12 slices 4–5). Browser tests ran |
+| Web: Skill Passport | ✅ | `skill-passport/page.tsx`. Browser test "keeps verified, in-assessment and self-reported skills apart" and `skill-passport.db.test.ts` passed in CI #6. Filled by automatic scoring since Milestone 7 |
 | Web: profile management | ✅ | `profile/page.tsx`. `candidate-routes.db.test.ts`, `candidate-profile.db.test.ts` and the profile browser tests passed in CI #6. Profile tab confirmed by hand on 2026-11-25 |
 | Web: notifications | ✅ | Bell with the unread count and `/notifications` (M10 slice 5). Browser tests; checked by hand on 2026-12-01 |
 | Web: account and security settings | 🔄 | `/account` shows email, status and company memberships. Security settings live on Clerk's hosted pages |
 | Web: platform administration | ❌ | See §3 administrators |
-| Mobile: candidate registration and sign-in | ✅ | Clerk hosted pages through the browser (`components/account-panel.tsx`). Confirmed by hand on an iPhone (iOS, Expo Go) on 2026-11-25. No automated test; Android not verified |
-| Mobile: company account access | 🔄 | Read-only assessment list, details and generation status (`app/assessments/`) |
+| Mobile: candidate registration and sign-in | ✅ | Clerk hosted pages through the browser (`components/account-panel.tsx`). Confirmed by hand on an iPhone (iOS, Expo Go) on 2026-11-25. No automated test. **Android:** sign-in cannot complete in Expo Go ([authentication.md](authentication.md#known-limitation-sign-in-on-android-in-expo-go)); a real build (decided 2026-12-22) should fix it but has not been tried |
+| Mobile: company account access | 🔄 | Read-only Company tab: company, verification, team, invitations, assessments and jobs (PRs #71 and #72). Authoring stays on the web by design |
 | Mobile: candidate profile and profile editing | ✅ | `app/profile/*`. API tests passed in CI #6. Confirmed by hand on an iPhone (iOS, Expo Go) on 2026-11-25: a profile saved on the phone appears on the web. No automated screen tests; Android not verified |
 | Mobile: Skill Passport | ✅ | `app/skill-passport.tsx`. API tests passed in CI #6. Confirmed by hand on an iPhone (iOS, Expo Go) on 2026-11-25, including adding a skill from the catalogue (after the dev database was seeded). No automated screen tests; Android not verified |
 | Mobile: privacy settings and profile preview | ✅ | `app/profile/privacy.tsx`. API tests passed in CI #6. Toggles and preview confirmed by hand on an iPhone (iOS, Expo Go) on 2026-11-25. No automated screen tests; Android not verified |
 | Mobile: assessment invitations | ✅ | M12 slice 6: the list, the accept preview, accept or decline, then the usual take flow; in "what to do next" and notifications. Checked on an iPhone |
-| Mobile: assessment completion | ❌ | Milestone 7 |
-| Mobile: assessment results | ❌ | Milestone 7 |
+| Mobile: assessment completion | ✅ | Skills tab → Take a test (M7 slice 14): confirmation, timer, submit. Checked on an iPhone (iOS, Expo Go); Android not verified |
+| Mobile: assessment results | ✅ | Result screen and Skill Passport levels (M7 slice 15). Checked on an iPhone (iOS, Expo Go); Android not verified |
 | Mobile: push notifications | 🗄️ | `UserDevice` model. `expo-notifications` is not installed |
 | Mobile: account settings | 🔄 | `app/settings.tsx`: language and appearance |
-| Mobile: dashboard and activity overview | ❌ | The home screen (`app/index.tsx`) is an API and database connection check |
+| Mobile: dashboard and activity overview | ✅ | Home tab (`app/(tabs)/index.tsx`): "what to do next" above stats and verified skills (M11a slices 1–2). Checked on an iPhone; Android not verified |
 | Web and mobile stay in sync | 🔄 | True by design (one API and database). No cross-platform test |
 
 ### §3 User types and permissions
@@ -76,8 +110,8 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Build a profile: experience, education, certificates, portfolio, languages | ✅ | `/me/profile` and `/me/profile/[section]`. `candidate-profile.db.test.ts`, `candidate-routes.db.test.ts` and the web profile browser tests passed in CI #6. Mobile screens have no automated tests |
 | Add skills | ✅ | `/me/skills`, `/skills`. `skills.db.test.ts`, `skill-passport.db.test.ts` and route tests passed in CI #6 |
 | Receive assessment invitations | ✅ | M12 slices 3 and 6. Answered in the mobile app; the web lists them without a link |
-| Complete assessments | ❌ | Milestone 7 |
-| Assessment history | ❌ | Milestone 7 |
+| Complete assessments | ✅ | Fully objective assessments, on mobile and the web (Milestone 7). Written questions wait for Milestone 13 |
+| Assessment history | 🔄 | Each result is shown after the attempt and kept as verified scores in the Skill Passport; the takeable list shows the attempts used. No list of past attempts |
 | See verified skill scores | ✅ | `/me/skill-passport` and both screens, now filled by automatic scoring (Milestone 7). Levels and medals shown from confidence 50 |
 | Profile visibility and privacy settings | ✅ | `/me/profile/privacy`, `getCandidateView`. Visibility tests in `skill-passport.db.test.ts`, the privacy route test and the privacy browser test passed in CI #6 |
 | Share the Skill Passport | ✅ | Share links (M11a): up to 5 labelled links, hash-only tokens, expiry, revoke, view counts; the public page `/passport#token` shows verified skills with levels and medals only. Route, database and browser tests; checked on an iPhone and the web on 2026-12-01 |
@@ -92,14 +126,14 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Company profile and information | ✅ | Company settings → Profile (owners and admins edit, others read), `PUT /companies/:id` with `expectedUpdatedAt`. Initials instead of a logo (no files until M14). See [companies.md](companies.md) |
 | Invite team members | ✅ | Invite links copied by the inviter (no email sent yet), 7-day expiry, accept by link or under "Invitations for you" (web and mobile). Roles, a last-owner rule (API and database trigger) and Leave company. Tested in CI and on an iPhone (2026-11-29) |
 | Search and filter candidates | ✅ | M12 slice 2: only discoverable candidates visible to verified companies, never the company's own members; filters and fit read only what the candidate shows |
-| View a candidate's passport within their privacy settings | 🔄 | `GET /candidates/[profileId]` through `getCandidateView`, tested in CI #6. No company screen |
+| View a candidate's passport within their privacy settings | ✅ | Through `getCandidateView` on the web: applicant detail (M10) and Discover with the candidate page (M12) |
 | Create assessments, generate with AI, set difficulty and duration | 🔄 | See §6 |
 | Send assessment invitations | ✅ | M12 slices 3 and 5: owners, admins and recruiters of a verified company, from Discover or the saved list, at most 30 per 24 hours |
-| Track progress, review completed assessments, AI evaluation reports | ❌ | |
+| Track progress, review completed assessments, AI evaluation reports | 🔄 | Invitations per assessment with their status, and the consented result once completed (M12). No AI evaluation reports (Milestone 13) |
 | Compare candidates | ❌ | |
 | Review applicants | ✅ | Web (M10 slice 7): applicants per job, what each shared, the dated fit, shortlist and decline. Browser tests (API mocked); checked by hand on 2026-12-01 |
 | Assessment history | ✅ | Version history and restore (`/assessments/[id]/versions`), tested in `assessment-generation.db.test.ts` and route tests (CI #6) |
-| Save candidates | ❌ | |
+| Save candidates | ✅ | M12 slices 2 and 5: private to the company; the candidate is never told |
 | Notifications | ✅ in-app | New applications (owners, admins, recruiters), invitations, verification decisions |
 
 **Platform administrators**
@@ -126,7 +160,7 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Experience, education, certifications, portfolio, languages | ✅ | "manages education, certificates, portfolio and languages", experience date tests and section route tests passed in CI #6 |
 | Technical and soft skills | 🔄 | One skill list grouped by category (for example `communication`). There is no technical/soft split |
 | Skill Passport: verified, being assessed and self-reported kept separate | ✅ | `skill-passport.ts`; `skill-passport.db.test.ts` and the passport browser test passed in CI #6 |
-| Verified skill details (score, date, difficulty, status, verification) | 🔄 | Display tested with sample data (CI #6); no real scores exist until Milestone 7 |
+| Verified skill details (score, date, difficulty, status, verification) | 🔄 | Real scores since Milestone 7: score, level, medal and confidence on the Skill Passport. "How this score was produced" is shown only on company invitation results (M12) |
 | Verified scores are immutable | ✅ | Database triggers plus a single write path (`recordVerifiedSkillScore`). "discards direct edits to a verified score", "refuses a calculation without evidence", "never overwrites a completed evaluation" and related tests passed in CI #6 |
 | Private by default | ✅ | "creates a profile with the most private defaults" and "hides a private profile from every company" passed in CI #6 |
 | Profile preview ("what companies see") | ✅ | `GET /me/profile/preview`, on the privacy screen on web and mobile. "previews the filtered view for the candidate" and the privacy browser test passed in CI #6. Mobile screen confirmed by hand on an iPhone (iOS, Expo Go) (2026-11-25); Android not verified |
@@ -146,15 +180,15 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 |---|---|---|
 | Creation: title, description, skills, difficulty, question count, duration, type | ✅ | Web wizard and editor, API under `/companies/[id]/assessments` and `/assessments/[id]`. Route, database and browser tests (wizard, manual draft, editor) passed in CI #6 |
 | Evaluation criteria | ✅ | Rubric editor; "refuses to publish a rubric whose weights do not total 100" passed in CI #6 |
-| Passing score | ❌ | Not in the schema. Milestone 7 decided on no threshold (see disagreements) |
+| Passing score | ✅ | Optional, per invitation, for the company only, and shown to the candidate before accepting (M12). Public assessments have none |
 | Difficulty levels Beginner, Intermediate, Advanced | ✅ | `ASSESSMENT_DIFFICULTIES` in `packages/shared`, validation tests ran |
 | Question types: multiple choice, true/false, short answer, scenario, practical | ✅ | Authoring only. Codec round-trip tests ran (`assessment-engine/src/engine.test.ts`). Multiple select is also supported |
 | AI generation | ✅ | `packages/ai`, tests ran against a mock provider. Works for real on the website (2026-11-26) after three fixes: CORS allows `Idempotency-Key` (`4ec4444`), 90 s timeout with low thinking (`599f337`), and fallback models when one is busy (`3807875`). Default model `gemini-3.8-flash`; `gemini-2.5-flash` is closed to new API keys. Free-tier Flash models are often busy (503) |
 | Structured, validated AI output | ✅ | Zod schema plus request checks plus repair prompt, `packages/ai/src/ai.test.ts` ran |
 | Company reviews AI output before use | 🔄 | AI output is always a draft; a person must publish before anyone can be invited to it |
-| Candidates open, read, start, answer, submit, see status and results (web and mobile) | ❌ | Milestone 7 |
-| Automatic scoring of objective questions | 🔄 | `scoreObjectiveAttempt` and `calculateVerifiedSkillScore` (`assessment-engine`), tests ran. Not wired to any endpoint |
-| AI evaluation against rubrics, with question scores, strengths, weaknesses, feedback, summary | 🗄️ | `Evaluation`, `EvaluationCriterionScore`, `EvaluationEvidence`, `EvaluationReview` tables and triggers. Planned after Milestone 7 |
+| Candidates open, read, start, answer, submit, see status and results (web and mobile) | ✅ | Milestone 7, for fully objective assessments. Written questions are behind `WRITTEN_ANSWERS_TAKEABLE` (M13 slice 3), which stays off |
+| Automatic scoring of objective questions | ✅ | `scoreObjectiveAttempt` and `calculateVerifiedSkillScore` (`assessment-engine`), run by `scoreAttempt` after every submit (M7 slices 9–10). Unit, route and database tests ran |
+| AI evaluation against rubrics, with question scores, strengths, weaknesses, feedback, summary | 🔄 | Milestone 13 in progress: engine and data (slice 1), the evaluator in `packages/ai` (slice 2), taking written questions behind a switch (slice 3). The pipeline and human review (slices 4–5) are not built, so nothing is evaluated yet |
 | Provider-independent abstraction, Gemini first | ✅ | `AiProvider`, `GeminiProvider`, tests ran (adapter against a fake `fetch`) |
 | JSON responses, schema validation, retries, timeouts, error handling | ✅ | `packages/ai`, tests ran |
 | Usage tracking and cost controls | ✅ | Per-user, per-company and concurrency limits; usage and cost recorded. `assessment-generation.db.test.ts` passed in CI #6 |
@@ -215,18 +249,18 @@ SkillProve helps people prove their skills instead of only claiming them. A cand
 | Company data isolation | ✅ | `companyScope`, composite keys. `isolation.db.test.ts` passed in CI #6 |
 | Candidate privacy | ✅ | `getCandidateView`. Visibility tests and "enforces candidate privacy for other signed-in users" passed in CI #6 |
 | Server-side validation | ✅ | Every route parses input with `packages/validation`. Validation tests ran |
-| Secure authentication | 🔄 | Clerk token verification, `auth.test.ts` ran with mocks. Real sign-in not verified on a device |
-| Rate limiting | 🔄 | AI generation only. No general API rate limiting |
+| Secure authentication | 🔄 | Clerk token verification, `auth.test.ts` ran with mocks. Real sign-in checked by hand on the web and an iPhone (iOS, Expo Go); not on Android |
+| Rate limiting | 🔄 | AI generation, company creation (3 a day), discovery (60 reads a minute), invitations (30 a day) and the public passport route. No general limit per client address (Milestone 16) |
 | Input sanitization | 🔄 | Zod on input, React escapes output, pattern-based content screen for assessments. No HTML is stored |
 | Audit logs | ✅ | Written for key actions, append-only. `audit.db.test.ts` passed in CI #6 |
 | Secure file access | ❌ | No file storage yet |
 | No unauthorized access to assessments | ✅ | Same 403 for missing, foreign and deleted; candidates never receive answer keys. Route tests passed in CI #6 |
-| Submission integrity | 🗄️ | Immutable-submission triggers, tested in `assessments.db.test.ts` (CI #6). No submission endpoints yet |
+| Submission integrity | ✅ | Immutable-submission triggers (`assessments.db.test.ts`, CI #6) and the submit endpoint with a server-side deadline and grace period (M7 slice 8, CI #13) |
 | No unauthorized score changes | ✅ | Triggers plus a single write path. Score tests in `skills.db.test.ts` passed in CI #6 |
 
 ### §12 Principles and §13 development instructions
 
-These are rules, not features. Current gaps against them: principle 3 (the candidate cannot take an assessment yet) and principle 5 (no human review flow yet). §13 is followed through `AGENTS.md` and `CLAUDE.md`.
+These are rules, not features. Current gap against them: principle 5 (human review of AI evaluation is Milestone 13 slice 5, not built). §13 is followed through `AGENTS.md` and `CLAUDE.md`.
 
 ## Web vs mobile
 
@@ -256,7 +290,7 @@ These are rules, not features. Current gaps against them: principle 3 (the candi
 | Home: "what to do next" | ✅ (above today's Home) | ✅ (above today's Home) |
 | Tabs Home, Jobs, Skills, Profile (+ Company) | — | ✅ |
 | Share links (create, list, revoke, QR) | ❌ by design (mobile only); the public page is on the web | ✅ Profile → Share |
-| Dashboard | ❌ | ❌ (home is a connection check) |
+| Company overview with statistics | ❌ | ❌ by design (web only) |
 | Notifications | ✅ | ✅ |
 
 ✅ in this table means the screen exists. It does not mean it has been verified (see the status tables).
@@ -291,12 +325,12 @@ M1–M7 stay as they are. Order from 2026-12-01: 11a, then 12, then 11b once a d
 | 9 | **Jobs and fit:** job posts (web editor), the candidate jobs feed and job detail (mobile first), fit `fit-v1` shown to the candidate (live), **company follow** (candidates follow companies; the feed shows their new jobs and assessments; companies see a follower count only) | Mobile-first jobs | ✅ Done (PRs #60–#67): job posts with publish and close, `fit-v1`, the candidate feed and job detail on mobile, save, follow, demo jobs. Following does not change the feed yet. See [jobs.md](jobs.md) and the [summary](#milestone-9-summary) |
 | 10 | **Applications:** one-tap apply with a dated fit snapshot, the candidate's applications, the company applicants table through `getCandidateView`, status changes, in-app notifications | Loop step 6 for applicants | ✅ Done (PRs #74–#80 and slice 8): apply with explicit consent on mobile, applicants on the web, in-app notifications, demo applications. See [jobs.md](jobs.md) and the [summary](#milestone-10-summary) |
 | 11a | **Mobile-first, part 1 (Expo Go):** the "what to do next" Home, the new tabs (Home, Jobs, Skills, Profile, Company for members), a shareable Skill Passport link and QR (verified skills only, revocable) | Candidate engagement; sharing verified skills | ✅ Done (PRs #83–#89 and slice 7). See the [summary](#milestone-11a-summary) |
-| 11b | **Mobile-first, part 2 (development build):** Expo push (opt-in, at most one a day, new jobs only at fit ≥ 70), device registration, a sending job (the queue part of M16 moves here); with the other development-build items (Android sign-in in Expo Go, native Google sign-in, the shrinking tab bar) | Vision §7 push | After Milestone 12, once a development build is decided |
+| 11b | **Mobile-first, part 2 (development build):** Expo push (opt-in, at most one a day, new jobs only at fit ≥ 70), device registration, a sending job (the queue part of M16 moves here); with the other development-build items (Android sign-in in Expo Go, native Google sign-in, the shrinking tab bar) | Vision §7 push | Development builds decided 2026-12-22 (EAS, see [beta readiness](#beta-readiness-decisions-2026-12-22)); push not started |
 | 12 | **Discovery and invitations:** discoverable candidates ranked by fit per job, **saved candidates** (private to the company; the candidate is not notified), assessment invitations (accept/decline, deadlines, optional passing score), company results for invited candidates | Loop step 2; Vision §5 | ✅ Done 2026-12-16: [summary](#milestone-12-summary) |
 | 13 | AI-assisted evaluation with human review, for short-answer and scenario questions (makes them takeable) | Vision §6 AI evaluation | In progress: [plan](#milestone-13-plan-decided-2026-12-16) |
 | 14 | Files and media (Cloudflare R2): profile photos, file submissions | Vision §4 photo, §11 file access | Not started |
 | 15 | Platform administration: users, companies (including verification for publishing jobs), moderation, AI usage, audit log viewer | Vision §3 administrators | Not started |
-| 16 | Production readiness: monitoring, general rate limiting, production database, toasts, email notifications, a **delete-account endpoint and data export** (GDPR: today a candidate can delete only their profile, and Account and settings points there), a **privacy impact note** for job matching and fit (required before launch), and a **privacy policy and terms of use** (required before real users; the landing page footer links to them once they exist), a **stable public web address** for Skill Passport share links, set as `EXPO_PUBLIC_WEB_URL` in app builds (links point at `<address>/passport#token`; quick tunnels change address on every restart, so links made with one stop working), and **`RATE_LIMIT_HASH_KEY`** set to a long random secret in the production API (the public passport route refuses with 503 without it; development uses a fixed key) | Launch | Not started |
+| 16 | Production readiness: monitoring, general rate limiting, production database, toasts, email notifications, a **delete-account endpoint and data export** (GDPR: today a candidate can delete only their profile, and Account and settings points there), a **privacy impact note** for job matching and fit (required before launch), and a **privacy policy and terms of use** (required before real users; the landing page footer links to them once they exist), a **stable public web address** for Skill Passport share links, set as `EXPO_PUBLIC_WEB_URL` in app builds (links point at `<address>/passport#token`; quick tunnels change address on every restart, so links made with one stop working), and **`RATE_LIMIT_HASH_KEY`** set to a long random secret in the production API (the public passport route refuses with 503 without it; development uses a fixed key) | Launch | Hosting for the closed test decided 2026-12-22 ([hosting.md](hosting.md)), not set up; the rest not started |
 | 17 | Per-company Skill Passport sharing (the public link moved to M11) | Vision §3 sharing | Postponed |
 | 18 | Entitlements, pricing, more countries | Vision §8, §10 | Out of scope for now |
 

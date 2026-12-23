@@ -97,7 +97,7 @@ type DemoQuestion =
   | (QuestionBase & { kind: "multiple_select"; prompt: string; choices: Choice[]; correctChoiceIds: string[] })
   | (QuestionBase & { kind: "true_false"; prompt: string; correct: boolean });
 
-interface DemoAssessment {
+export interface DemoAssessment {
   /** Fixed, so a second run finds the first one's rows instead of adding new ones. */
   id: string;
   title: string;
@@ -112,7 +112,7 @@ interface DemoAssessment {
 }
 
 /** One rubric criterion per skill, so automatic scoring gives each criterion that skill's result. */
-const CRITERION_TITLES: Record<string, string> = { javascript: "JavaScript", sql: "SQL", react: "React", typescript: "TypeScript" };
+export const CRITERION_TITLES: Record<string, string> = { javascript: "JavaScript", sql: "SQL", react: "React", typescript: "TypeScript" };
 
 /** Filled in so the editor shows complete criteria; automatic scoring itself needs neither. */
 export const CRITERION_TEXT = {
@@ -332,7 +332,7 @@ export function demoQuestionContent(question: DemoQuestion, skillId: string, dif
 }
 
 /** Encodes a demo question exactly as the authoring API would store it. */
-function toRow(question: DemoQuestion, skillId: string, difficulty: DemoAssessment["difficulty"]) {
+export function toRow(question: DemoQuestion, skillId: string, difficulty: DemoAssessment["difficulty"]) {
   const row = encodeQuestion(demoQuestionContent(question, skillId, difficulty)) as QuestionRow;
   return { ...row, options: row.options as Prisma.InputJsonValue, answerKey: row.answerKey as Prisma.InputJsonValue };
 }
