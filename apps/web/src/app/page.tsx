@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ClipboardIcon, SuccessIcon, UserIcon } from "../components/icons";
+import { PrivacyLink } from "../components/legal/privacy-link";
 import { LanguageMenu, ThemeMenu } from "../components/shell/preference-menus";
 import { Badge, buttonClasses, GlowBackground, GradientText, LightMark, Logo } from "../components/ui";
 import { getRequestPreferences } from "../lib/preferences-server";
@@ -95,7 +96,10 @@ export default async function LandingPage() {
       <footer className="border-t border-border/60 bg-surface/60">
         <div className="mx-auto flex w-full max-w-[var(--sp-content-max-width)] items-center justify-between gap-4 px-4 py-6 sm:px-6">
           <Logo size="sm" />
-          <p className="type-body-small text-muted-foreground">{t("landing.footer", { year: new Date().getFullYear() })}</p>
+          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+            <PrivacyLink label={t("legal.privacy.title")} />
+            <p className="type-body-small text-muted-foreground">{t("landing.footer", { year: new Date().getFullYear() })}</p>
+          </div>
         </div>
       </footer>
     </div>

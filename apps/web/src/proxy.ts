@@ -1,7 +1,8 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { PROTECTED_ROUTES } from "./lib/protected-routes";
 
-const isProtectedRoute = createRouteMatcher(["/home(.*)", "/account(.*)", "/profile(.*)", "/skill-passport(.*)", "/take(.*)", "/company(.*)", "/invite(.*)"]);
+const isProtectedRoute = createRouteMatcher(PROTECTED_ROUTES);
 
 const clerk = clerkMiddleware(async (auth, request) => {
   // Signed in, the landing page has nothing for you: go to your home.

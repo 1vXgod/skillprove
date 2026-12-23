@@ -1,6 +1,6 @@
 import { useAuth, useUser } from "@clerk/expo";
 import { Feather } from "@expo/vector-icons";
-import { clerkAccountPortalUrl } from "@skillprove/shared";
+import { clerkAccountPortalUrl, SUPPORT_EMAIL } from "@skillprove/shared";
 import { controlHeights, radius, spacing, THEME_PREFERENCES, type ThemePreference } from "@skillprove/shared/design";
 import { formatNumber, LOCALES } from "@skillprove/shared/i18n";
 import { useQuery } from "@tanstack/react-query";
@@ -147,7 +147,7 @@ function SignedInAccount() {
           {t("profile.dangerZone")}
         </AppText>
         <AppText variant="bodySmall" tone="mutedForeground">
-          {t("account.deleteHint")}
+          {t("account.deleteHint", { email: SUPPORT_EMAIL })}
         </AppText>
         <Button label={t("account.goToProfile")} variant="outline" size="sm" onPress={() => router.dismissTo("/profile")} />
       </Card>

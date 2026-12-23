@@ -43,7 +43,7 @@ The course asked for the core loop on a real phone with real data, the API onlin
 | 2 | Hosting | **Vercel Hobby** for the API and the web, two projects. Fluid compute allows 300 seconds per function on Hobby, which covers every route's `maxDuration` (300, 120 and 300) |
 | 3 | Production database | A **new, empty Neon project**, not a branch of the development database (a branch would copy its demo and test data). `migrate deploy`, then the skill catalogue |
 | 4 | Sign-in | Clerk's **development instance** of a **separate Clerk application** (`SkillProve Beta`), so local development and the closed test never share accounts or webhook events ([hosting.md](hosting.md#6-clerk-development-instance)). A production instance needs a domain we own; later |
-| 5 | Account deletion | Through **Clerk's account portal** first: Clerk's `user.deleted` event already anonymizes the account. To be checked end to end ([hosting.md](hosting.md#account-deletion-check-clerk)) |
+| 5 | Account deletion | **By email during the beta** (decided 2026-12-23): users write to the support address, and we delete the user in Clerk, whose `user.deleted` event already anonymizes the account ([hosting.md](hosting.md#deletion-requests-by-email-beta)). Clerk's account portal (self-service deletion) comes later, once it is switched on and checked end to end ([hosting.md](hosting.md#account-deletion-check-clerk)); the pages and app text then change to describe it |
 | 6 | AI in production | **`GEMINI_API_KEY` unset**: AI generation answers 503 and assessments are written by hand. Written questions stay off (`WRITTEN_ANSWERS_TAKEABLE=false`) |
 
 **Done in this change (nothing hosted, built or run against a database):**
@@ -54,16 +54,24 @@ The course asked for the core loop on a real phone with real data, the API onlin
 
 **Still open (to decide with Albion):**
 - Whose Google Play account (USD 25 and an identity check).
-- What the privacy page says: who runs SkillProve, the contact email, and the services used.
 - How the first platform administrator is created in production and how a company gets verified there (`db:verify-company` refuses production by design).
 - Which real company sees the results.
 - How the remaining work is split between the two of us.
 
+**Done on 2026-12-23 (branch `privacy-pages`, not hosted):**
+- Public pages `/privacy` and `/delete-account` on the web, in Albanian and English. They state who runs SkillProve (a course project at "Isa Boletini" University in Mitrovica by Arlind Jashari and Albion Hasani), the support address `skillprove-support@widecode.site`, the services the beta uses (Clerk, Neon in Frankfurt, Vercel, and Google for people who choose Google sign-in), the minimum age of 18, and that scores and audit records are kept without a name or email with no set end date. The address and the pages' date are in `packages/shared/src/legal.ts`.
+- The account screens (web Account, mobile Settings) say to email that address to delete the whole account, and that deleting only the candidate profile keeps the account, skills and verified results.
+- A "Privacy policy" link on the landing page footer, the sign-in and sign-up pages, and web Account settings.
+- Browser tests in `apps/web/e2e/legal.spec.ts`; a unit test keeps both pages outside the proxy's protected routes.
+
 **Not built yet:**
-- The privacy page and the account-deletion page on the web.
-- The account screens' wording about deletion.
 - The Android build itself.
 - Any production setup.
+
+**Account deletion follow-ups (found 2026-12-23 by comparing the pages with `anonymizeIdentity`):**
+- **Team invitations:** `anonymizeIdentity` leaves `company_invitations` rows untouched, so an invitation to a company team keeps the email address the company typed. Delete or blank them there. Until then the privacy and deletion pages say so.
+- **Before written questions go live:** Milestone 13 step 4 must make `anonymizeIdentity` erase the answer quotes in `evaluation_answer_judgements.excerpt` and the AI job input that holds written answers (`ai_jobs.input` for `SUBMISSION_EVALUATION`). Nothing writes either today.
+- **End-to-end test:** the deletion path (delete the user in Clerk → `user.deleted` webhook → `anonymizeIdentity`) has never run. Test it once production has the webhook, before testers arrive ([hosting.md](hosting.md#account-deletion-check-clerk)).
 
 **Android has never been tested; iOS builds are out of scope** (no Apple developer account).
 
@@ -74,7 +82,7 @@ The course asked for the core loop on a real phone with real data, the API onlin
 | Feature | Status | Evidence / notes |
 |---|---|---|
 | One backend, one API, one database for web and mobile | ✅ | Only `apps/api` imports `@skillprove/database`. Both apps use `packages/api-client`. Health tests ran |
-| Web: public landing page | 🔄 | `apps/web/src/app/page.tsx`: a landing page with how it works for candidates and companies (restyle step 1, PRs #29 and #30). The company section says what companies can do since Milestones 8 and 12, with no "coming soon" badge (2026-12-22); the updated browser test (`e2e/landing.spec.ts`) has not run yet |
+| Web: public landing page | ✅ | `apps/web/src/app/page.tsx`: a landing page with how it works for candidates and companies (restyle step 1, PRs #29 and #30). The company section says what companies can do since Milestones 8 and 12, with no "coming soon" badge (2026-12-22). The footer links to the privacy policy (2026-12-23). `e2e/landing.spec.ts` passed locally on 2026-12-23 |
 | Web: candidate registration and sign-in | 🔄 | Clerk pages at `/sign-in`, `/sign-up`. Browser tests for the signed-out and missing-key paths passed in CI #6. Real sign-in confirmed by hand on 2026-11-25; there is no automated test with real Clerk keys |
 | Web: company registration | ✅ | Milestone 8: `/company/new` and `POST /companies`, for any user with a verified email. See §3 Companies and [companies.md](companies.md) |
 | Web: candidate dashboard | ✅ | Candidate Home (`home-dashboard.tsx`, PR #32): stats, verified skills with medals, takeable assessments. Browser tests ran |
