@@ -1,5 +1,6 @@
 "use client";
 
+import { SUPPORT_EMAIL } from "@skillprove/shared";
 import { THEME_PREFERENCES, type ThemePreference } from "@skillprove/shared/design";
 import { LOCALES, formatNumber } from "@skillprove/shared/i18n";
 import { useQuery } from "@tanstack/react-query";
@@ -9,6 +10,7 @@ import { useI18n } from "../../lib/i18n";
 import { useTheme } from "../../lib/theme";
 import { queryKeys, useApiClient } from "../../lib/use-api";
 import { BuildingIcon, ChevronRightIcon, GlobeIcon, LinkIcon, LockIcon, MailIcon, MonitorIcon, MoonIcon, PaletteIcon, ShieldIcon, SignOutIcon, SunIcon, TrashIcon, UserIcon } from "../icons";
+import { PrivacyLink } from "../legal/privacy-link";
 import { Alert, Avatar, Button, buttonClasses, Card, CardContent, Chip, IconTile, Radio, Skeleton } from "../ui";
 
 const USER_STATUSES = ["ACTIVE", "SUSPENDED", "ANONYMIZED"] as const;
@@ -137,12 +139,14 @@ export function AccountSettings({ identity, portalUrl, onSignOut }: { identity: 
               <TrashIcon size={18} />
               {t("profile.dangerZone")}
             </h2>
-            <p className="type-body-small text-muted-foreground">{t("account.deleteHint")}</p>
+            <p className="type-body-small text-muted-foreground">{t("account.deleteHint", { email: SUPPORT_EMAIL })}</p>
             <Link href="/profile" className={buttonClasses({ variant: "outline", size: "sm", className: "self-start" })}>
               {t("account.goToProfile")}
             </Link>
           </CardContent>
         </Card>
+
+        <PrivacyLink label={t("legal.privacy.title")} className="self-start" />
       </div>
     </div>
   );

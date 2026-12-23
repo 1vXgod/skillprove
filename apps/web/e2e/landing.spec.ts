@@ -62,9 +62,13 @@ test.describe("landing page", () => {
     await expect(header.locator('img[src="/brand/skillprove-mark.svg"]')).toBeHidden();
   });
 
-  test("has no links in the footer", async ({ page }) => {
+  test("has only the privacy policy link in the footer", async ({ page }) => {
+    const t = createTranslator("sq");
     await page.goto("/");
-    await expect(page.locator("footer").getByRole("link")).toHaveCount(0);
+    const links = page.locator("footer").getByRole("link");
+    await expect(links).toHaveCount(1);
+    await expect(links.first()).toHaveText(t("legal.privacy.title"));
+    await expect(links.first()).toHaveAttribute("href", "/privacy");
   });
 
   for (const theme of ["light", "dark"] as const) {

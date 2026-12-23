@@ -88,3 +88,4 @@ export * from "./next-steps";
 export * from "./passport-share";
 export * from "./discovery";
 export * from "./assessment-invitation";
+export * from "./legal";

@@ -176,7 +176,7 @@ The hosted pages show a "development mode" badge, and the publishable key starts
 
 ## 8. Before you invite testers
 
-- The privacy page and the account-deletion page (Play needs both URLs) are not built yet.
+- Play needs two URLs: `https://<web>/privacy` and `https://<web>/delete-account` (built 2026-12-23). Both name the support address `skillprove-support@widecode.site` (`packages/shared/src/legal.ts`), so someone must read that mailbox and handle deletion requests (below).
 - Inviting candidates needs a **verified** company, and production has no platform administrator yet. Granting the first one and verifying a company in production needs a decision (STATUS.md, decisions still open).
 
 ## 9. Values the app build needs (EAS, later)
@@ -191,9 +191,20 @@ The app reads three public values at build time. Set them in the Expo dashboard 
 
 Our `.env` files are gitignored, so EAS does not upload them, and local development values cannot leak into a build. `eas init` (adds the Expo project ID to `app.json`) and the first build are separate steps, not started yet.
 
+## Deletion requests by email (beta)
+
+During the beta, `/delete-account`, the privacy page and the app's account screens tell users to email the support address from the address they sign in with. Not tried yet. For each request:
+
+1. Check that the email comes from the address of an account: Clerk dashboard → the instance from step 6 → **Users**, search for it. If it does not match, reply asking them to write from their sign-in address.
+2. Open that user and **Delete user**. Clerk sends `user.deleted`, and the API anonymizes them as described below.
+3. In the webhook endpoint's **Message attempts**, check that `user.deleted` shows **200**.
+4. Reply to confirm the account is deleted (the page promises this).
+
 ## Account-deletion check (Clerk)
 
 Decision 6: account deletion goes through Clerk first. When a user deletes their account in Clerk's account portal, Clerk sends `user.deleted`. The API then reads the user from Clerk, gets a 404, and anonymizes them (`anonymizeIdentity`, see [database.md](database.md)). Not yet tried end to end.
+
+**Run this on production before testers arrive.** The email deletion requests above depend on the same path (Clerk → `user.deleted` webhook → `anonymizeIdentity`), and it has never run. Until the portal is switched on, do steps 2 to 6 with **Delete user** in the Clerk dashboard instead of step 4, so the email route is the one checked.
 
 1. **Turn it on:** Clerk dashboard → the instance from step 6 → **User & authentication** (account settings) → allow users to **delete their own accounts**. Clerk's own wording may differ slightly.
 2. **Webhook ready:** step 6.2 is done, and `user.deleted` is one of the endpoint's events.
@@ -205,4 +216,4 @@ Decision 6: account deletion goes through Clerk first. When a user deletes their
    - A share link made before deletion now shows "This link does not work".
    - A company that had an application or invitation from that candidate no longer lists it.
 7. **Record the result** in STATUS.md (date, app and web). Only then answer "users can delete their account" in Play's data safety form and Account deletion section.
-8. **Still needed afterwards** (not built): the app and web screens still say "Deleting the whole account is not available yet" and must point to the portal instead. Play also needs a public web page explaining how to delete an account.
+8. **Afterwards:** `/delete-account`, the privacy page and the account screens (`account.deleteHint`) still say to email us. Change them to describe the portal, and update `LEGAL_PAGES_UPDATED` in `packages/shared/src/legal.ts`.

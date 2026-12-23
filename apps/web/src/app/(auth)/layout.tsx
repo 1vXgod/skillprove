@@ -3,6 +3,7 @@ import { radius } from "@skillprove/shared/design";
 import { createTranslator } from "@skillprove/shared/i18n";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { PrivacyLink } from "../../components/legal/privacy-link";
 import { buttonClasses } from "../../components/ui";
 import { isClerkConfigured } from "../../lib/auth-config";
 import { getRequestPreferences } from "../../lib/preferences-server";
@@ -38,6 +39,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
         <Link href="/" className={buttonClasses({ variant: "link", className: "self-start" })}>
           {t("auth.backToHome")}
         </Link>
+        <PrivacyLink label={t("legal.privacy.title")} className="self-start" />
       </main>
     );
   }
